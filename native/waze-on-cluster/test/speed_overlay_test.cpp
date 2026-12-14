@@ -676,9 +676,70 @@ int main()
         std::vector<uint8_t> oem_fg;
         guidance_overlay_content(oem, &oem_fg);
         check(oem_fg.size() == (size_t)360 * 116, "OEM turn box matches requested dimensions");
-        check(region(oem_fg, 360, 14, 10, 66, 70) > 100, "OEM turn box draws primary maneuver arrow on left");
+        /* The first row is centred -- its x comes from the row's own width --
+         * so an x copied out of the old left-aligned layout lands on nothing.
+         * Read the row's structure off the mask instead: the maneuver arrow is
+         * the leftmost run of ink on it, and the compact follow-up badge is the
+         * run that closes it. Both are measured, so a re-centred row cannot
+         * make them lie, and the sizes checked are the card's own. */
+        struct InkRun { uint32_t x0, x1, cap; };
+        auto header_runs = [](const std::vector<uint8_t> &m, uint32_t w, uint32_t h) {
+            uint32_t top = h, bot = 0;
+            for (uint32_t y = 0; y < h; y++) {
+                bool any = false;
+                for (uint32_t x = 0; x < w && !any; x++)
+                    if (m[(size_t)y * w + x]) any = true;
+                if (any) {
+                    if (y < top) top = y;
+                    if (y >= bot) bot = y + 1;
+                } else if (bot) {
+                    break;   /* the first row ends where the ink stops */
+                }
+            }
+            std::vector<InkRun> runs;
+            uint32_t x = 0;
+            while (x < w && top < bot) {
+                bool any = false;
+                for (uint32_t y = top; y < bot && !any; y++)
+                    if (m[(size_t)y * w + x]) any = true;
+                if (!any) {
+                    x++;
+                    continue;
+                }
+                const uint32_t s = x;
+                uint32_t y1 = top, y0 = bot;
+                while (x < w) {
+                    bool hit = false;
+                    for (uint32_t y = top; y < bot; y++)
+                        if (m[(size_t)y * w + x]) {
+                            hit = true;
+                            if (y < y1) y1 = y;
+                            if (y >= y0) y0 = y + 1;
+                        }
+                    if (!hit) break;
+                    x++;
+                }
+                runs.push_back(InkRun{s, x, y0 > y1 ? y0 - y1 : 0});
+            }
+            return runs;
+        };
+        const std::vector<InkRun> oem_runs = header_runs(oem_fg, 360, 116);
+        check(!oem_runs.empty() && oem_runs[0].x0 >= 8 && oem_runs[0].cap * 5 > 116,
+              "OEM turn box opens the centred row with the maneuver arrow");
         check(region(oem_fg, 360, 80, 10, 310, 70) > 100, "OEM turn box draws distance and road on right");
-        check(region(oem_fg, 360, 320, 8, 350, 42) > 40, "OEM turn box draws compact next-turn badge");
+        /* The badge is the only ink the follow-up maneuver adds, and the row
+         * re-centres when it goes away -- so compare the same card drawn with
+         * and without one: the badge is what reaches further to the right, and
+         * it stays a compact mark rather than a second reading. */
+        GuidanceOverlaySpec no_badge = oem;
+        no_badge.data.next_turn = kTurnNone;
+        std::vector<uint8_t> nb_fg;
+        guidance_overlay_content(no_badge, &nb_fg);
+        const std::vector<InkRun> nb_runs = header_runs(nb_fg, 360, 116);
+        check(!nb_runs.empty() && !oem_runs.empty() &&
+                  oem_runs.back().x1 > nb_runs.back().x1 + 6 &&
+                  oem_runs.back().x1 - oem_runs.back().x0 <= 34,
+              "OEM turn box closes the row with a compact next-turn badge");
         check(region(oem_fg, 360, 60, 84, 300, 114) > 80, "OEM turn box draws bottom multi-branch lane strip");
 
         /* Fullscreen now uses 360x116 (migrated to top-center) and HUD uses 228x84. */
@@ -687,7 +748,9 @@ int main()
         fs.data.road = "\xe4\xba\xba\xe6\xb0\x91\xe5\x8d\x97\xe8\xb7\xaf RENMIN";
         std::vector<uint8_t> fs_fg;
         guidance_overlay_content(fs, &fs_fg);
-        check(region(fs_fg, 360, 10, 6, 76, 78) > 100, "Fullscreen 360x116 OEM box draws enlarged primary arrow");
+        const std::vector<InkRun> fs_runs = header_runs(fs_fg, 360, 116);
+        check(!fs_runs.empty() && fs_runs[0].cap * 5 > 116,
+              "Fullscreen 360x116 OEM box keeps its enlarged primary arrow");
         check(region(fs_fg, 360, 82, 6, 316, 78) > 120, "Fullscreen 360x116 OEM box draws enlarged distance and CJK+EN road");
         check(region(fs_fg, 360, 50, 80, 310, 114) > 80, "Fullscreen 360x116 OEM box draws bottom lane strip");
 
@@ -706,7 +769,9 @@ int main()
         hud.data.road = "\xe5\x8c\x97\xe4\xba\xac\xe8\xb7\xaf";
         std::vector<uint8_t> hud_fg;
         guidance_overlay_content(hud, &hud_fg);
-        check(region(hud_fg, 228, 6, 4, 58, 55) > 50, "HUD 228x84 OEM box draws enlarged primary arrow");
+        const std::vector<InkRun> hud_runs = header_runs(hud_fg, 228, 84);
+        check(!hud_runs.empty() && hud_runs[0].cap * 5 > 84,
+              "HUD 228x84 OEM box keeps its enlarged primary arrow");
         check(region(hud_fg, 228, 56, 4, 200, 55) > 50, "HUD 228x84 OEM box draws enlarged distance and CJK road");
         check(region(hud_fg, 228, 30, 56, 198, 83) > 40, "HUD 228x84 OEM box draws bottom lane strip");
         /* Confirm top/bottom edge rows stay clean (no vertical clipping). */

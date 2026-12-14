@@ -372,6 +372,15 @@ bool FullViewEngine::load_profile(const std::string &path, std::string *err)
     cfg.define("bc_pod_fps", "1");
     cfg.define("bc_pod_liquid", "1");
     cfg.define("bc_pod_plate", "1");
+    /* The square of map between the two HUD cards: the map layer's own frame,
+     * cut square to the gap the cards leave and laid in it. Its rect, its crop
+     * and its size all follow from the cards' own rects, so this is a switch
+     * and nothing else. 0: no square (the gap stays black). */
+    cfg.define("hud_mini_pod", "0");
+    /* Where that square goes, hud: px "x,y,w,h". Unset: the gap the two cards
+     * leave (so the cards must be stacked over it). Set, the square is placed
+     * on its own -- the cards can sit beside it instead of above and below. */
+    cfg.define("hud_square_rect", "");
     /* The stock navigation slot on the panel, and the tongue that carries the
      * middle of its bottom edge down to the cluster's own bottom. Set, the
      * small map is drawn on the panel target over this rectangle; unset, it
@@ -937,6 +946,31 @@ bool FullViewEngine::load_profile(const std::string &path, std::string *err)
         p.bc_pod.liquid = (liquid == 1);
         p.bc_pod.plate = (plate == 1);
     }
+    /* The square of map between the HUD's two cards. Without hud_square_rect
+     * it is whatever gap the cards leave, so the profile says whether to
+     * draw it; with one the profile places and sizes it outright and the
+     * cards need not be stacked over it. A bad value is still a profile
+     * error the car hears at start. */
+    {
+        long v = 0;
+        if (!whole(cfg.str("hud_mini_pod"), 0, 1, &v)) {
+            *err = "hud_mini_pod must be 0 or 1";
+            return false;
+        }
+        p.hud_mini = (v == 1);
+        if (!cfg.str("hud_square_rect").empty()) {
+            const char *why = parse_map_rect(cfg.str("hud_square_rect"), &p.hud_square);
+            if (why) {
+                *err = std::string("hud_square_rect: ") + why;
+                return false;
+            }
+            const MapRect &hq = p.hud_square;
+            if (!hq.set() || (hq.w & 3u) || hq.w != hq.h || hq.w < 64 || hq.w > 720) {
+                *err = "hud_square_rect needs a square W = H, a multiple of 4, 64 to 720";
+                return false;
+            }
+        }
+    }
     /* The card places a dash variant needs. A preset only moves a card, so
      * a bad number is a profile error the car should hear about at start,
      * not a silent zero. */
@@ -1198,6 +1232,10 @@ FullViewPlan FullViewEngine::plan(uint32_t tw, uint32_t th, uint32_t tex_w, uint
         return p;
     const FullViewMode mode = resolved_mode();
     p.enabled = true;
+    /* The HUD's square of map is a property of the profile, not of the path
+     * this plan took, so it rides here rather than on one branch's tail. */
+    p.hud_mini = profile_.hud_mini;
+    p.hud_square = profile_.hud_square;
     /* The small map's soft edges travel with every plan: plan() picks the
      * target further down, and the map one needs them (panel modes ignore it). */
     p.map_shape = profile_.map_shape;

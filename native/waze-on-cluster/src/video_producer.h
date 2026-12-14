@@ -226,7 +226,7 @@ private:
     void on_nal(const uint8_t *data, size_t len, bool end_of_au);
     /* Under decode_mutex_. */
     bool start_decoder(std::string *err);
-    void decode(const uint8_t *data, size_t len, bool end_of_au);
+    void decode(const uint8_t *data, size_t len, bool end_of_au, bool raw_nal);
     /* Decoder callback, each decoded frame: the pace's record of it, then
      * on_frame. Under decode_mutex_. */
     void on_decoded(const VideoFrame &f);

@@ -77,6 +77,9 @@ private:
 
 struct BcOverlaySpec {
     uint32_t w = 0, h = 0;
+    /* Where this layer sits on the panel. The media page's artwork wash is
+     * clipped by the wing's contour in panel pixels, so it needs the origin. */
+    int32_t ox = 0, oy = 0;
     uint32_t blur = 20;
     uint32_t feather = 14;
     uint8_t alpha = 214;

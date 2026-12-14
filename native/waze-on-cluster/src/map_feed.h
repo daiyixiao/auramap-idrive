@@ -556,6 +556,9 @@ private:
     std::vector<uint8_t> pattern_atlas_;
     unsigned guidance_rr_ = 0;
     bool show_due_ = false;   /* visible once the frame waiting has gone */
+    /* Where the HUD's square of map goes, when the profile asks for one: the
+     * map layer's quad there, so the crop below can be read back from it. */
+    MapRect hud_square_;
     /* The newest frame, while held_new_; on a layer that scales, once there
      * is one, unless another feed or the worker has it. */
     std::vector<uint8_t> held_;

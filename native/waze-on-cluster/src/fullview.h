@@ -383,6 +383,12 @@ struct FullViewProfile {
     GuidancePod guidance_pod;    /* top: arrow + distance + the road */
     GuidancePod trip_pod;        /* top right: what is left, and when we arrive */
     BcPod bc_pod;               /* right dial: OEM BC (Trip/TPMS/Media) */
+    /* hud_mini_pod: the square of map between the two HUD cards. Its place
+     * and size come from those cards' rects (see hud_square_rect in
+     * map_feed.cpp) unless hud_square_rect names them here, so the conf
+     * carries the switch alone. */
+    bool hud_mini = false;
+    MapRect hud_square;         /* unset: the gap between the two cards */
     InfoPods info_pods;         /* maneuver card and arrival time, as glass */
     /* Where the three cards sit on this bezel: a preset per dash variant and
      * the one in force. The rects above are the measured place; a preset
@@ -419,6 +425,11 @@ struct FullViewPlan {
     GuidancePod guidance_pod;           /* top: arrow, distance, road */
     GuidancePod trip_pod;               /* top right: remaining and arrival */
     BcPod bc_pod;                       /* right dial: OEM BC (Trip/TPMS/Media) */
+    bool hud_mini = false;              /* the square of map between the HUD cards */
+    /* The square of map the HUD shows, hud: px. Unset: the gap the two cards
+     * happen to leave. Set, the profile places it wherever it likes -- the
+     * cards no longer have to be stacked over it for it to have a size. */
+    MapRect hud_square;
     InfoPods info_pods;                /* maneuver card and arrival time, as glass */
     std::string warning;
 };

@@ -25,6 +25,12 @@ bool first_of_au(const uint8_t *nal, size_t len)
 
 void NalReader::push(const uint8_t *data, size_t len, bool end_of_au, const Sink &sink)
 {
+    static const size_t kChunk = 256u << 10;
+    while (len > kChunk) {
+        push(data, kChunk, false, sink);
+        data += kChunk;
+        len -= kChunk;
+    }
     buf_.insert(buf_.end(), data, data + len);
     size_t nal_start = 0;   /* buf_ starts at the NAL unit in progress */
     size_t i = scan_;
@@ -47,7 +53,10 @@ void NalReader::push(const uint8_t *data, size_t len, bool end_of_au, const Sink
     if (end_of_au) {
         if (in_nal_)
             end_nal(buf_.data() + nal_start, buf_.size() - nal_start, sink);
-        buf_.clear();
+        if (buf_.capacity() > kMaxNalBytes)
+            std::vector<uint8_t>().swap(buf_);
+        else
+            buf_.clear();
         scan_ = 0;
         in_nal_ = false;
         if (au_vcl_)
@@ -65,6 +74,39 @@ void NalReader::push(const uint8_t *data, size_t len, bool end_of_au, const Sink
     size_t keep = in_nal_ ? nal_start : (buf_.size() > 2 ? buf_.size() - 2 : 0);
     buf_.erase(buf_.begin(), buf_.begin() + keep);
     scan_ = i - keep;
+    if (in_nal_ && buf_.size() > kMaxNalBytes) {
+        std::vector<uint8_t> tail(buf_.end() - 2, buf_.end());
+        buf_.swap(tail);
+        scan_ = 0;
+        in_nal_ = false;
+    }
+}
+
+void NalReader::push_nal(const uint8_t *nal, size_t len, const Sink &sink)
+{
+    /* A NAL unit left in progress belongs to the byte stream (the FIFO's
+     * Annex-B input), never to a framed one: a framed NAL does not continue
+     * it, and handing its bytes over would join two different streams into
+     * one access unit. The two inputs do not alternate inside a stream, so
+     * the tail is simply dropped. */
+    if (in_nal_) {
+        buf_.clear();
+        scan_ = 0;
+        in_nal_ = false;
+    }
+    end_nal(nal, len, sink);
+}
+
+void NalReader::end_au(const Sink &sink)
+{
+    /* Framed input only (feed_nal): a byte-stream tail is not part of it. */
+    if (in_nal_) {
+        buf_.clear();
+        scan_ = 0;
+        in_nal_ = false;
+    }
+    if (au_vcl_)
+        emit(sink);
 }
 
 void NalReader::flush(const Sink &sink)
@@ -94,6 +136,14 @@ void NalReader::end_nal(const uint8_t *nal, size_t len, const Sink &sink)
 
     if (first_of_au(nal, len) && au_vcl_)
         emit(sink);
+
+    if (len > kMaxNalBytes)
+        return;
+    if (au_.size() + 4 + len > kMaxAuBytes) {
+        std::vector<uint8_t>().swap(au_);
+        au_vcl_ = au_sps_ = au_idr_ = au_b_ = false;
+        return;
+    }
 
     unsigned type = nal[0] & 0x1f;
     bool b = false;

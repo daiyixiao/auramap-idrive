@@ -185,6 +185,46 @@ void put_text(std::vector<uint8_t> *mask, uint32_t w, uint32_t h, const char *te
     }
 }
 
+/* A sub-pixel spread over a rect that already carries ink, horizontally
+ * stronger than vertically: the face is a medium weight, and the reading the
+ * driver acts on comes out a notch lighter than the maneuver arrow beside it.
+ * The phone's cards solve this by using a heavier face for the distance; one
+ * face has to serve the whole card here, so the run is thickened where it
+ * matters instead of being re-cut. The neighbours are sampled with the same
+ * bilinear filter the glyphs are drawn with, so the result gains weight
+ * without gaining jaggies. */
+void thicken_run(std::vector<uint8_t> *mask, uint32_t w, uint32_t h,
+                 uint32_t rx0, uint32_t ry0, uint32_t rx1, uint32_t ry1)
+{
+    if (!mask || rx1 <= rx0 || ry1 <= ry0 || w == 0)
+        return;
+    rx1 = std::min(rx1, w);
+    ry1 = std::min(ry1, h);
+    const std::vector<uint8_t> src(*mask);
+    auto at = [&](int x, int y) -> double {
+        if (x < 0 || y < 0 || x >= (int)w || y >= (int)h)
+            return 0.0;
+        return src[(size_t)y * w + x];
+    };
+    auto sample = [&](double fx, double fy) {
+        const int x0 = (int)std::floor(fx), y0 = (int)std::floor(fy);
+        const double ax = fx - x0, ay = fy - y0;
+        const double a = at(x0, y0) * (1 - ax) + at(x0 + 1, y0) * ax;
+        const double b = at(x0, y0 + 1) * (1 - ax) + at(x0 + 1, y0 + 1) * ax;
+        return a * (1 - ay) + b * ay;
+    };
+    for (uint32_t y = ry0; y < ry1; y++) {
+        for (uint32_t x = rx0; x < rx1; x++) {
+            const double cx = x + 0.5, cy = y + 0.5;
+            uint8_t &d = (*mask)[(size_t)y * w + x];
+            d = (uint8_t)std::min(255.0,
+                 std::max({(double)d, 0.92 * sample(cx - 0.55, cy),
+                           0.92 * sample(cx + 0.55, cy), 0.70 * sample(cx, cy - 0.20),
+                           0.70 * sample(cx, cy + 0.20)}));
+        }
+    }
+}
+
 uint8_t sat(int v)
 {
     return (uint8_t)(v < 0 ? 0 : (v > 255 ? 255 : v));
@@ -1633,10 +1673,13 @@ bool guidance_spec_valid(const GuidanceOverlaySpec &spec)
  * Left aligned on an inset, not centred: a card whose text slides sideways
  * as the number gets shorter reads as an animation, not an instrument. The
  * three digit slots are reserved so the unit and the road never move. */
-/* Draws a compact horizontal row of BMW-style lane guidance arrows centred in
- * [y_top .. y_top + strip_h). Format: comma-separated "<dirs>:<0|1>" tokens
- * (L left, l slight-left, S straight, r slight-right, R right, U uturn; :1
- * recommended bright white, :0 inactive dimmed grey). Returns true if drawn. */
+/* Draws the lane row centred in [y_top .. y_top + strip_h): the arrows the
+ * phone's own navigation card shows, which is what the cluster is imitating
+ * here -- heavy square-ended stems, solid triangular heads, the lane to be in
+ * in full white and the rest in grey. Format: comma-separated "<dirs>:<0|1>"
+ * tokens (L left, l slight-left, S straight, r slight-right, R right,
+ * U uturn; :1 recommended bright white, :0 inactive dimmed grey) or
+ * "<active>/<passive>" for a lane that offers both. Returns true if drawn. */
 static bool draw_lane_strip(std::vector<uint8_t> *mask, uint32_t w, uint32_t h,
                             uint32_t y_top, uint32_t strip_h, const std::string &lanes,
                             uint32_t pad_x = 8)
@@ -1677,8 +1720,20 @@ static bool draw_lane_strip(std::vector<uint8_t> *mask, uint32_t w, uint32_t h,
     const uint32_t n = (uint32_t)items.size();
     pad_x = std::max<uint32_t>(8u, pad_x);
     const uint32_t avail_w = w > 2 * pad_x ? w - 2 * pad_x : w;
-    const uint32_t cell_w = std::min<uint32_t>(std::max<uint32_t>(18u, strip_h), avail_w / n);
-    if (cell_w < 10)
+    /* One cell per lane, and a lane is never given less room than a turn arrow
+     * needs: stem, arm and head come to about 1.26 of the arrow's height, so a
+     * row that has to carry seven lanes into a narrow card shrinks the arrows
+     * rather than letting them run into each other. On a wide card the arrows
+     * take the height the bar gives them and the cells sit a shade wider than
+     * that, which is the ratio the phone's own lane row uses. */
+    const double strip_inner = std::max(8.0, (double)strip_h - 4.0);
+    const uint32_t per_lane = n ? avail_w / n : avail_w;
+    double arr_h = std::min(strip_inner, (double)per_lane / 1.26);
+    if (arr_h < 9.0)
+        arr_h = std::min(strip_inner, 9.0);
+    uint32_t cell_w = (uint32_t)std::lround(std::min(strip_inner * 1.50, (double)per_lane));
+    cell_w = std::max<uint32_t>(12u, cell_w);
+    if (cell_w < 12)
         return false;
     const uint32_t total_w = cell_w * n;
     const uint32_t x0 = total_w < w ? (w - total_w) / 2 : 0;
@@ -1688,44 +1743,103 @@ static bool draw_lane_strip(std::vector<uint8_t> *mask, uint32_t w, uint32_t h,
         uint8_t &d = (*mask)[(size_t)py * w + (size_t)px];
         if (a > d) d = a;
     };
-    auto draw_seg = [&](double ax, double ay, double bx, double by, double rad, uint8_t lum) {
+    /* One thick stroke with either round or square ends. The lane arrows are
+     * square-ended: a rounded cap at this weight turns the stem into a pill and
+     * the joins between a stem and its arm into blobs. */
+    auto draw_seg = [&](double ax, double ay, double bx, double by, double rad, uint8_t lum,
+                        bool round_caps = true) {
         const int x_lo = std::max(0, (int)std::floor(std::min(ax, bx) - rad - 1.0));
         const int x_hi = std::min((int)w - 1, (int)std::ceil(std::max(ax, bx) + rad + 1.0));
         const int y_lo = std::max(0, (int)std::floor(std::min(ay, by) - rad - 1.0));
         const int y_hi = std::min((int)h - 1, (int)std::ceil(std::max(ay, by) + rad + 1.0));
         const double dx = bx - ax, dy = by - ay;
-        const double l2 = dx * dx + dy * dy;
+        const double len = std::hypot(dx, dy);
+        const double ux = len > 1e-6 ? dx / len : 0.0, uy = len > 1e-6 ? dy / len : 0.0;
         for (int py = y_lo; py <= y_hi; py++) {
             for (int px = x_lo; px <= x_hi; px++) {
-                double t = l2 > 1e-6 ? ((px + 0.5 - ax) * dx + (py + 0.5 - ay) * dy) / l2 : 0.0;
-                t = std::max(0.0, std::min(1.0, t));
-                const double dist = std::hypot(px + 0.5 - (ax + t * dx), py + 0.5 - (ay + t * dy));
-                if (dist < rad + 0.75) {
-                    const double cov = std::max(0.0, std::min(1.0, (rad + 0.75 - dist) / 1.5));
+                const double rx = px + 0.5 - ax, ry = py + 0.5 - ay;
+                const double along = rx * ux + ry * uy;
+                const double perp = std::fabs(ry * ux - rx * uy);
+                const double over = std::max(-along, along - len);
+                double dist;
+                if (round_caps) {
+                    dist = std::hypot(perp, std::max(0.0, over)) - rad;
+                } else {
+                    /* Signed distance to the bare rectangle: negative inside,
+                     * so the middle of a stem stays fully inked. */
+                    const double qx = perp - rad;
+                    dist = (qx < 0.0 && over < 0.0)
+                               ? std::max(qx, over)
+                               : std::hypot(std::max(qx, 0.0), std::max(over, 0.0));
+                }
+                if (dist < 0.75) {
+                    const double cov = std::max(0.0, std::min(1.0, (0.75 - dist) / 1.5));
                     blend_px(px, py, (uint8_t)(cov * lum));
                 }
             }
         }
     };
 
-    const bool has_bar = strip_h >= 18;
-    const double cy_bot = (double)(y_top + strip_h - (has_bar ? 6 : 2));
-    const double cy_top = (double)(y_top + 2);
-    const double arr_h = std::max(8.0, cy_bot - cy_top);
-    const double cy_mid = cy_top + arr_h * 0.50;
-    /* draw_seg takes radius (half-width), so 0.068 * arr_h gives a crisp ~3 px stroke. */
-    const double stroke = std::max(1.15, arr_h * 0.068);
-    const double head = std::max(3.2, arr_h * 0.24);
+    /* The row follows the phone's own lane guidance rather than a diagram:
+     *   - a stem ~0.21 of the arrow's height (a hairline reads as a sketch);
+     *   - a solid wedge head ~0.47 h wide, ~0.32 h long, built from two wings
+     *     whose bases are joined so the head is one filled triangle;
+     *   - square ends everywhere;
+     *   - no lane dividers and no underline bar: full white marks the lane to
+     *     be in and grey marks the rest, which is the whole signal. The
+     *     dividers and the bar were the "CAD drawing" look. */
+    /* Vertically centred in the bar: when the arrows had to shrink to fit a
+     * narrow card, a bottom-aligned row would leave a dead band above it. */
+    const double cy_mid = (double)y_top + (double)strip_h * 0.5 - 0.5;
+    const double cy_top = cy_mid - arr_h * 0.5;
+    const double cy_bot = cy_mid + arr_h * 0.5;
+    const double stroke = std::max(1.5, arr_h * 0.105);      /* radius, so ~0.21 h wide */
+    const double head_len = std::max(3.2, arr_h * 0.33);
+    const double head_half = std::max(2.0, arr_h * 0.235);   /* head ~0.47 h wide */
+    const double reach = std::min(arr_h * 0.58, (double)cell_w * 0.42);
+    const double turn_y = cy_top + arr_h * 0.30;
 
-    auto draw_arrow_tip = [&](double tip_x, double tip_y, double ux, double uy, uint8_t lum) {
-        /* Symmetric V-wings angled back along (-ux, -uy) by ~38 deg. */
-        const double ca = 0.788, sa = 0.616;
-        const double bx = -ux * head, by = -uy * head;
-        draw_seg(tip_x, tip_y, tip_x + bx * ca - by * sa, tip_y + bx * sa + by * ca, stroke, lum);
-        draw_seg(tip_x, tip_y, tip_x + bx * ca + by * sa, tip_y - bx * sa + by * ca, stroke, lum);
+    /* A filled triangle, 2x2 supersampled. Drawing the head as two thick wings
+     * leaves a round blob where they meet -- the tip has to be a point, which
+     * only a filled shape gives. */
+    auto fill_tri = [&](double ax, double ay, double bx, double by, double cx, double cy,
+                        uint8_t lum) {
+        const int x_lo = std::max(0, (int)std::floor(std::min({ax, bx, cx})));
+        const int x_hi = std::min((int)w - 1, (int)std::ceil(std::max({ax, bx, cx})));
+        const int y_lo = std::max(0, (int)std::floor(std::min({ay, by, cy})));
+        const int y_hi = std::min((int)h - 1, (int)std::ceil(std::max({ay, by, cy})));
+        auto inside = [&](double px, double py) {
+            const double d1 = (px - bx) * (ay - by) - (ax - bx) * (py - by);
+            const double d2 = (px - cx) * (by - cy) - (bx - cx) * (py - cy);
+            const double d3 = (px - ax) * (cy - ay) - (cx - ax) * (py - ay);
+            const bool neg = d1 < 0 || d2 < 0 || d3 < 0;
+            const bool pos = d1 > 0 || d2 > 0 || d3 > 0;
+            return !(neg && pos);
+        };
+        for (int py = y_lo; py <= y_hi; py++) {
+            for (int px = x_lo; px <= x_hi; px++) {
+                int hits = 0;
+                for (int sy = 0; sy < 2; sy++)
+                    for (int sx = 0; sx < 2; sx++)
+                        if (inside(px + 0.25 + 0.5 * sx, py + 0.25 + 0.5 * sy))
+                            hits++;
+                if (hits)
+                    blend_px(px, py, (uint8_t)(lum * hits / 4));
+            }
+        }
     };
 
-    auto draw_branches = [&](double cx, double span, const std::string &dirs, uint8_t lum) {
+    auto draw_head = [&](double tip_x, double tip_y, double ux, double uy, uint8_t lum) {
+        const double px = -uy, py = ux;
+        const double bx = tip_x - ux * head_len, by = tip_y - uy * head_len;
+        /* Swallow the last half stroke into the head so stem and head meet
+         * without a gap and without a step. */
+        fill_tri(tip_x + ux * stroke, tip_y + uy * stroke,
+                 bx + px * head_half, by + py * head_half,
+                 bx - px * head_half, by - py * head_half, lum);
+    };
+
+    auto draw_branches = [&](double cx, const std::string &dirs, uint8_t lum, double from_y) {
         uint8_t seen = 0;
         for (char c : dirs) {
             const uint8_t bit = c == 'S' ? 1 : c == 'L' ? 2 : c == 'l' ? 4
@@ -1734,67 +1848,43 @@ static bool draw_lane_strip(std::vector<uint8_t> *mask, uint32_t w, uint32_t h,
                 continue;
             seen |= bit;
             if (c == 'S') {
-                draw_seg(cx, cy_mid, cx, cy_top, stroke, lum);
-                draw_arrow_tip(cx, cy_top, 0.0, -1.0, lum);
-            } else if (c == 'L') {
-                const double tx = cx - span;
-                const double ty = cy_mid - arr_h * 0.10;
-                draw_seg(cx, cy_mid, cx, ty, stroke, lum);
-                draw_seg(cx, ty, tx, ty, stroke, lum);
-                draw_arrow_tip(tx, ty, -1.0, 0.0, lum);
-            } else if (c == 'l') {
-                const double tx = cx - span * 0.85;
-                const double ty = cy_top + 1.0;
-                const double dx = tx - cx, dy = ty - cy_mid;
+                draw_seg(cx, from_y, cx, cy_top, stroke, lum, false);
+                draw_head(cx, cy_top, 0.0, -1.0, lum);
+            } else if (c == 'L' || c == 'R') {
+                const double sgn = c == 'L' ? -1.0 : 1.0;
+                const double tx = cx + sgn * reach;
+                draw_seg(cx, from_y, cx, turn_y, stroke, lum, false);
+                draw_seg(cx, turn_y, tx, turn_y, stroke, lum, false);
+                draw_head(tx, turn_y, sgn, 0.0, lum);
+            } else if (c == 'l' || c == 'r') {
+                const double sgn = c == 'l' ? -1.0 : 1.0;
+                const double tx = cx + sgn * reach * 0.78;
+                const double ty = cy_top + arr_h * 0.06;
+                const double dx = tx - cx, dy = ty - from_y;
                 const double len = std::hypot(dx, dy);
-                draw_seg(cx, cy_mid, tx, ty, stroke, lum);
-                if (len > 1e-3) draw_arrow_tip(tx, ty, dx / len, dy / len, lum);
-            } else if (c == 'R') {
-                const double tx = cx + span;
-                const double ty = cy_mid - arr_h * 0.10;
-                draw_seg(cx, cy_mid, cx, ty, stroke, lum);
-                draw_seg(cx, ty, tx, ty, stroke, lum);
-                draw_arrow_tip(tx, ty, 1.0, 0.0, lum);
-            } else if (c == 'r') {
-                const double tx = cx + span * 0.85;
-                const double ty = cy_top + 1.0;
-                const double dx = tx - cx, dy = ty - cy_mid;
-                const double len = std::hypot(dx, dy);
-                draw_seg(cx, cy_mid, tx, ty, stroke, lum);
-                if (len > 1e-3) draw_arrow_tip(tx, ty, dx / len, dy / len, lum);
+                draw_seg(cx, from_y, tx, ty, stroke, lum, false);
+                if (len > 1e-3)
+                    draw_head(tx, ty, dx / len, dy / len, lum);
             } else if (c == 'U') {
-                const double ux = cx - span * 0.85;
-                draw_seg(cx, cy_mid, cx, cy_top + 2.0, stroke, lum);
-                draw_seg(cx, cy_top + 2.0, ux, cy_top + 2.0, stroke, lum);
-                draw_seg(ux, cy_top + 2.0, ux, cy_mid + 2.0, stroke, lum);
-                draw_arrow_tip(ux, cy_mid + 2.0, 0.0, 1.0, lum);
+                const double ux = cx - reach * 0.72;
+                draw_seg(cx, from_y, cx, cy_top, stroke, lum, false);
+                draw_seg(cx, cy_top, ux, cy_top, stroke, lum, false);
+                draw_seg(ux, cy_top, ux, cy_top + arr_h * 0.45, stroke, lum, false);
+                draw_head(ux, cy_top + arr_h * 0.45, 0.0, 1.0, lum);
             }
         }
     };
 
     for (uint32_t i = 0; i < n; i++) {
         const double cx = (double)(x0 + i * cell_w) + (double)cell_w * 0.5;
-        const double span = std::min((double)cell_w * 0.36, arr_h * 0.38);
-
-        /* Subtle vertical lane divider between adjacent lanes */
-        if (i > 0) {
-            const double dx = (double)(x0 + i * cell_w);
-            for (uint32_t py = y_top + 2; py + 4 < y_top + strip_h; py += 5)
-                blend_px((int)dx, (int)py, 84);
-        }
-
-        /* Common stem from bottom up to split point, then passive & active branches */
-        draw_seg(cx, cy_bot, cx, cy_mid, stroke, items[i].rec ? 255 : 132);
-        draw_branches(cx, span, items[i].pas, 132);
-        draw_branches(cx, span, items[i].act, 255);
-        /* BMW OEM recommended lane underline bar */
-        if (has_bar && items[i].rec) {
-            const double bx0 = (double)(x0 + i * cell_w) + 3.0;
-            const double bx1 = (double)(x0 + (i + 1) * cell_w) - 3.0;
-            const double by = (double)(y_top + strip_h) - 2.5;
-            if (bx1 > bx0)
-                draw_seg(bx0, by, bx1, by, 1.1, 255);
-        }
+        /* A lane that both goes straight and forks leaves the fork point at mid
+         * height; a lane with a single branch grows from the bottom edge. */
+        const bool fork = !items[i].act.empty() && !items[i].pas.empty();
+        if (fork)
+            draw_branches(cx, items[i].pas, 132, cy_top + arr_h * 0.46);
+        else
+            draw_branches(cx, items[i].pas, 132, cy_bot);
+        draw_branches(cx, items[i].act, 255, cy_bot);
     }
     return true;
 }
@@ -1961,6 +2051,11 @@ static void turn_card_content(const GuidanceOverlaySpec &spec, std::vector<uint8
             const uint32_t nw = text_width(num, dh);
             put_text(mask, w, h, num, dist_x, dist_y, dh);
             put_text(mask, w, h, unit, dist_x + nw + ugap, dist_y + dh - ucap, ucap);
+            /* The reading is the one line the driver acts on: give it the
+             * weight of the phone's own card, where the distance is set in a
+             * heavier face than everything around it. */
+            thicken_run(mask, w, h, dist_x, dist_y, dist_x + nw + ugap + text_width(unit, ucap),
+                        dist_y + dh + 1);
         } else {
             hseg(mask, w, h, (double)dist_x, (double)(dist_y + dh / 2 - 1), 24.0, 3.0);
         }
@@ -2139,6 +2234,11 @@ static void turn_card_content(const GuidanceOverlaySpec &spec, std::vector<uint8
             const uint32_t nw = text_width(num, dh);
             put_text(mask, w, h, num, dist_x, dist_y, dh);
             put_text(mask, w, h, unit, dist_x + nw + ugap, dist_y + dh - ucap, ucap);
+            /* The reading is the one line the driver acts on: give it the
+             * weight of the phone's own card, where the distance is set in a
+             * heavier face than everything around it. */
+            thicken_run(mask, w, h, dist_x, dist_y, dist_x + nw + ugap + text_width(unit, ucap),
+                        dist_y + dh + 1);
         } else {
             hseg(mask, w, h, (double)dist_x, (double)(dist_y + dh / 2 - 1), 24.0, 3.0);
         }
@@ -2416,8 +2516,22 @@ static void trip_card_content(const GuidanceOverlaySpec &spec, std::vector<uint8
 
     /* One baseline for the whole strip, its ink window centred in the card.
      * The Han labels sit exactly on it; the Latin readings hang from it by
-     * their cap height, and the unit by its own. */
-    const int baseline = (int)((h + ink_h) / 2);
+     * their cap height, and the unit by its own.
+     *
+     * The ink is not symmetric about the baseline: the Han labels hang
+     * kCnInkBottom rows below it while every Latin reading stops on it. On
+     * the 44 px HUD strip that put the line 2 px low -- 11 rows above it,
+     * 9 below -- which is visible on a windshield. Centre the window the ink
+     * actually occupies, counting the descender for half its nominal depth
+     * the way type is optically centred, and both margins come out equal. */
+    const uint32_t ink_below = small_han ? (uint32_t)((kCnInkBottom * han_em + 16) / 32)
+                                         : (uint32_t)kCnInkBottom * cn_s;
+    const uint32_t ink_above = std::max(ink_h, cap);
+    int baseline = (int)((h + ink_above - ink_below / 2) / 2);
+    if (baseline - (int)ink_above < 0)
+        baseline = (int)ink_above;
+    if (baseline + (int)ink_below > (int)h)
+        baseline = (int)h - (int)ink_below;
     const uint32_t y_num = (uint32_t)baseline - cap;
     const uint32_t y_unit = (uint32_t)baseline - ucap;
     const uint32_t t = std::max<uint32_t>(3u, cap / 9);
@@ -2589,6 +2703,10 @@ GuidanceStore &GuidanceStore::instance()
 void GuidanceStore::set(const GuidanceData &d, int64_t now_ms)
 {
     std::lock_guard<std::mutex> lock(mu_);
+    if (d.active()) {
+        held_ = d;
+        held_ms_ = now_ms;
+    }
     d_ = d;
     at_ms_ = now_ms;
 }
@@ -2607,8 +2725,16 @@ GuidanceData GuidanceStore::get(int64_t now_ms) const
         d.nav_active = 1;
         return d;
     }
-    if (test_ == 0 || !d.active() || at_ms_ == 0 || now_ms - at_ms_ > kGuidanceStaleMs)
+    if (test_ == 0 || at_ms_ == 0 || now_ms - at_ms_ > kGuidanceStaleMs)
         return GuidanceData();
+    if (!d.active()) {
+        /* Nothing to show this poll. Ride out the gap on the last reading
+         * that had something rather than blinking the card out; past the
+         * hold, the route really is gone. */
+        if (held_.active() && held_ms_ > 0 && now_ms - held_ms_ <= kGuidanceHoldMs)
+            return held_;
+        return GuidanceData();
+    }
     return d;
 }
 

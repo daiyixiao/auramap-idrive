@@ -156,12 +156,17 @@ int main()
         check(whole.set_mode("auto", &err), std::string(car) + " auto parses: " + err);
         const auto p = whole.plan(1920, 720, 1088, 480);
         /* The uploaded picture is the visible band alone: the contour keeps
-         * alpha at 0 above panel y=32 and below y=640, so those rows were
-         * paid for and never shown. The crop is the map picture itself
-         * (crop_output), so the decoder converts 608 rows instead of 720. */
+         * alpha at 0 above panel y=32 and below y=640, so rows there were
+         * paid for and never shown. The band starts at frame row 32, which is
+         * where the ego marker (two thirds down the frame) lands on the
+         * panel's own centre line; 112 rows of shift put the car visibly high
+         * on the windshield and was pulled back. 608 rows fit from row 32 to
+         * row 640, inside the 720-row frame. The crop is the map picture
+         * itself (crop_output), so the decoder converts 608 rows instead of
+         * 720. */
         check(p.crop.enabled() && p.crop.seq_w == 1632 && p.crop.seq_h == 720 && p.crop.x == 0 &&
                   p.crop.y == 32 && p.crop.w == 1632 && p.crop.h == 608,
-              std::string(car) + " uploads the visible band: a 1632x608 crop of the 1632x720 frame");
+              std::string(car) + " uploads the visible band: 608 rows from row 32 of the 1632x720 frame");
         check(!p.crop.applies(1632, 608) && p.crop.applies(1632, 720),
               std::string(car) + " applies the crop to the frame it was measured on, not to the crop itself");
         check(p.fit == 1, std::string(car) + " asks for a centre crop, not a stretched frame");
@@ -180,8 +185,8 @@ int main()
                   p.guidance_pod.rect.w == 416 && p.guidance_pod.rect.h == 132 &&
                   p.trip_pod.rect.x == 720 && p.trip_pod.rect.y == 584 &&
                   p.trip_pod.rect.w == 480 && p.trip_pod.rect.h == 68 &&
-                  p.bc_pod.rect.x == 1296 && p.bc_pod.rect.y == 204 &&
-                  p.bc_pod.rect.w == 336 && p.bc_pod.rect.h == 320 &&
+                  p.bc_pod.rect.x == 1244 && p.bc_pod.rect.y == 88 &&
+                  p.bc_pod.rect.w == 536 && p.bc_pod.rect.h == 520 &&
                   (p.bc_pod.rect.w & 3u) == 0 && (p.bc_pod.rect.h & 1u) == 0 &&
                   p.speed_pod.blur == 20 && p.guidance_pod.blur == 20 &&
                   p.trip_pod.blur == 20 && p.bc_pod.blur == 20 &&
@@ -206,12 +211,12 @@ int main()
                 std::string(car) + " keeps the speed pod at the 1:1 band source");
         rect_is(p_band.guidance_pod.rect, 752, 112, 416, 132,
                 std::string(car) + " keeps the turn pod at top-center for the 1:1 band source");
-        rect_is(p_band.bc_pod.rect, 1296, 204, 336, 320,
+        rect_is(p_band.bc_pod.rect, 1244, 88, 536, 520,
                 std::string(car) + " keeps the right-dial BC pod at the 1:1 band source");
         rect_is(p_band.trip_pod.rect, 720, 584, 480, 68,
                 std::string(car) + " keeps the trip bar on the map's bottom edge at the 1:1 band source");
         check(whole.profile().shape.top_rx == 342 && whole.profile().shape.top_ry == 354 &&
-                  whole.profile().shape.bottom_rx == 360 && whole.profile().shape.bottom_ry == 168 &&
+                  whole.profile().shape.bottom_rx == 384 && whole.profile().shape.bottom_ry == 130 &&
                   whole.profile().shape.arch == 400,
               std::string(car) + " carries the ID7 inner-arc parameters, re-based on the band quad");
         check(whole.profile().shape_mask.empty(),
@@ -255,7 +260,7 @@ int main()
              "map_rect = 144,32,1632,608\n"
              "safe_rect = 144,32,1632,608\n"
              "shape_top = 342x354\n"
-             "shape_bottom = 360x168\n"
+             "shape_bottom = 384x130\n"
              "shape_arch = 400\n"
              "alert_band = 80\n"
              "compatibility = verified\n";
@@ -270,7 +275,7 @@ int main()
     check(child.load_profile(child_path, &err), "loads a profile that names a base: " + err);
     check(child.profile().car_code == "CHILD", "the child's own identity wins over its base's");
     check(child.profile().shape.arch == 400 && child.profile().shape.top_rx == 342 &&
-              child.profile().shape.top_ry == 354 && child.profile().shape.bottom_rx == 360,
+              child.profile().shape.top_ry == 354 && child.profile().shape.bottom_rx == 384,
           "geometry the child does not set comes from its base");
     check(child.profile().shape.alert_band == 96, "a key the child sets overrides its base");
     check(child.profile().compatibility == "verified", "compatibility is inherited from the base");
@@ -556,7 +561,7 @@ int main()
      * alone. It means nothing without a crop to name, and a flag that is not
      * 0 or 1 is a typo, not a setting. */
     const std::string crop_out_path = source_root() + "build/host/fullview-crop-output.conf";
-    std::ofstream(crop_out_path) << "car_code = COUT\nsrc_crop = 1632x720:0,32,1632,608\ncrop_output = 1\n";
+    std::ofstream(crop_out_path) << "car_code = COUT\nsrc_crop = 1632x720:0,112,1632,608\ncrop_output = 1\n";
     FullViewEngine crop_out;
     check(crop_out.load_profile(crop_out_path, &err), "a profile whose crop is the picture loads: " + err);
     check(crop_out.profile().crop_output && crop_out.profile().crop.h == 608,
@@ -566,7 +571,7 @@ int main()
     check(!crop_out_bare.load_profile(crop_out_path, &err) &&
               err.find("crop_output needs a src_crop") != std::string::npos,
           "crop_output without a crop is refused: " + err);
-    std::ofstream(crop_out_path) << "car_code = COUT\nsrc_crop = 1632x720:0,32,1632,608\ncrop_output = 2\n";
+    std::ofstream(crop_out_path) << "car_code = COUT\nsrc_crop = 1632x720:0,112,1632,608\ncrop_output = 2\n";
     FullViewEngine crop_out_bad;
     check(!crop_out_bad.load_profile(crop_out_path, &err) &&
               err.find("crop_output must be 0 or 1") != std::string::npos,
@@ -595,8 +600,8 @@ int main()
      * (centre y, ry above, ry below, feather) in quad-local pixels, not corner
      * ellipses, and there is no r8 silhouette at all. */
     check(g08.profile().shape.set() && g08.profile().shape.top_rx == 342 &&
-              g08.profile().shape.top_ry == 354 && g08.profile().shape.bottom_rx == 360 &&
-              g08.profile().shape.bottom_ry == 168 && g08.profile().shape.arch == 400,
+              g08.profile().shape.top_ry == 354 && g08.profile().shape.bottom_rx == 384 &&
+              g08.profile().shape.bottom_ry == 130 && g08.profile().shape.arch == 400,
           "G08 carries the inner-arc parameters: cy / ry_top / ry_bottom / feather");
     /* The two straight ramps are quad px now (the quad is 608 rows, not
      * 720): 108 holds the top ramp at panel rows 32..140, 64 runs the bottom
@@ -657,8 +662,8 @@ int main()
               g08.profile().guidance_pod.rect.w == 416 && g08.profile().guidance_pod.rect.h == 132 &&
               g08.profile().trip_pod.rect.x == 720 && g08.profile().trip_pod.rect.y == 584 &&
               g08.profile().trip_pod.rect.w == 480 && g08.profile().trip_pod.rect.h == 68 &&
-              g08.profile().bc_pod.rect.x == 1296 && g08.profile().bc_pod.rect.y == 204 &&
-              g08.profile().bc_pod.rect.w == 336 && g08.profile().bc_pod.rect.h == 320,
+              g08.profile().bc_pod.rect.x == 1244 && g08.profile().bc_pod.rect.y == 88 &&
+              g08.profile().bc_pod.rect.w == 536 && g08.profile().bc_pod.rect.h == 520,
           "turn moves to top-center, trip on bottom, BC card centred inside right dial");
 
     /* Standard view is the small map, and the cards belong on it. The plan
@@ -680,6 +685,27 @@ int main()
               g08_stock.trip_pod.map_rect.x == 304 && g08_stock.trip_pod.map_rect.y == 412 &&
               g08_stock.trip_pod.map_rect.w == 480 && g08_stock.trip_pod.map_rect.h == 60,
           "the small map cards use their own rects (OEM turn box at top, trip on bottom)");
+
+    /* A/B for upload cost. stock puts the video on the native map target
+     * (the renderer fits it into 1088x480); panel-safe puts it on the panel
+     * band (1632x608). Packed carries a 4x4 block as 8 B, half a byte a
+     * pixel, so stock uploads ~53% of the panel's bytes -- that is the whole
+     * point of the stock experiment, and why it is worth measuring on the car.
+     * Freeze both targets and areas here so a future change that routes stock
+     * through the panel (or changes either quad) cannot pass silently. */
+    FullViewEngine ab;
+    check(ab.load_profile(source_root() + "vehicles/ID7.conf", &err) && ab.set_mode("panel-safe", &err),
+          "A/B panel-safe profile: " + err);
+    const FullViewPlan ab_panel = ab.plan(1920, 720, 1088, 480);
+    check(ab.set_mode("stock", &err), "A/B stock mode: " + err);
+    const FullViewPlan ab_stock = ab.plan(1088, 480, 1088, 480);
+    check(ab_panel.target == "panel" && ab_panel.rect.set() && ab_panel.rect.w == 1632 && ab_panel.rect.h == 608,
+          "A/B panel-safe uploads the 1632x608 band on the panel target");
+    check(ab_stock.target == "map" && !ab_stock.rect.set(),
+          "A/B stock uploads the renderer's fitted 1088x480 map area");
+    const uint64_t panel_px = 1632ull * 608, stock_px = 1088ull * 480;
+    check(stock_px * 10 > panel_px * 5 && stock_px * 10 < panel_px * 6,
+          "A/B stock is ~53% of the panel's pixels, i.e. about half the packed upload bytes");
 
     /* Every card is measured against the map's OWN alpha, not against a
      * hand-rounded rectangle. This is the check the 380,40 placement failed:
@@ -773,11 +799,17 @@ int main()
         return n ? sum / n : 0.0;
     };
     {
-        /* The BC page sits centred in the right dial (336x320 at 1296,204),
-         * inside the lit map core where the readings are drawn. */
+        /* The BC layer is the reference's whole right wing (536x520 at 1244,88).
+         * Its content box is that widget's own 356x354 at layer (42,98), and
+         * the readings live in the lower two thirds of it -- the caption and
+         * the top row sit close to the arc's upper edge, and the box's bottom
+         * right corner is already past the lower-right of the 1.6 superellipse,
+         * where the map has faded out and the dial itself shows through -- the
+         * reference draws on that face too, so this measures the middle of the
+         * box and the readings' own core, not the whole of the box. */
         const MapRect &bc = g08.profile().bc_pod.rect;
-        const MapRect core{bc.x + bc.w / 4, bc.y + bc.h / 4, bc.w / 2, bc.h / 2};
-        check(map_alpha(bc.x + bc.w / 2.0, bc.y + bc.h / 2.0) > 0.95 && mean_alpha(core) > 0.90,
+        const MapRect band{bc.x + 56, bc.y + 212, 300, 170};
+        check(map_alpha(bc.x + 220.0, bc.y + 274.0) > 0.95 && mean_alpha(band) > 0.95,
               "the right-dial BC page's readings sit on the lit map inside the dial");
     }
     /* The speed card is the one card on fully lit map (99.8 % of its area).
@@ -838,16 +870,22 @@ int main()
         const MapRect &sp = g08.profile().speed_pod.rect;
         const MapRect &t = g08.profile().trip_pod.rect;
         const MapRect &bc = g08.profile().bc_pod.rect;
-        check(sp.x + sp.w / 2 == 490 && g.x + g.w / 2 == 960 && bc.x + bc.w / 2 == 1464,
-              "speed centres on left dial (490), turn centres top-middle (960), BC centres on right dial (1464)");
+        check(sp.x + sp.w / 2 == 490 && g.x + g.w / 2 == 960 && bc.x + 220 == 1464,
+              "speed centres on left dial (490), turn centres top-middle (960), BC's content box "
+              "(the reference's 220th layer column) centres on the right dial (1464)");
         auto disjoint = [](const MapRect &a, const MapRect &b) {
             return a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
         };
         check(disjoint(sp, g) && disjoint(sp, t) && disjoint(sp, bc) &&
                   disjoint(g, t) && disjoint(g, bc) && disjoint(t, bc),
               "no two cards overlap on the panel");
-        check(g.x >= 144 && g.x + g.w <= 1776 && bc.x + bc.w <= 1776 && t.x > 144 && t.x + t.w < 1776,
-              "all four cards stay inside the map quad");
+        /* The BC layer is the whole right wing, not a card in it: the reference
+         * measures it 1244..1780, four pixels past the map quad's right edge
+         * (1776), where the contour has already faded to nothing -- so it is
+         * checked against the panel's wing, not against the quad. */
+        check(g.x >= 144 && g.x + g.w <= 1776 && bc.x >= 1244 && bc.x + bc.w <= 1780 &&
+                  t.x > 144 && t.x + t.w < 1776,
+              "the three cards stay inside the map quad and the BC layer fills the wing to 1780");
     }
     check(g08.profile().guidance_pod.kind == 0 && g08.profile().trip_pod.kind == 1 &&
               g08_safe.guidance_pod.kind == 0 && g08_safe.trip_pod.kind == 1,
@@ -944,22 +982,47 @@ int main()
         const FullViewPlan sp = g08_slot.plan(1088, 480, 1632, 608);
         check(!sp.slot_mode && sp.target == "map" && sp.map_shape.fade_bottom == 20,
               "G08 small map uses the same native 0x100 slot");
-        /* The HUD carries both cards: the OEM turn + lane box at top-right of
-         * the HUD visible projection (264x116, gap 104, nudged -16/+12) and
-         * the arrival strip below it (280x44, cap 20, -16/+212), clear of the
-         * factory speed readout at the bottom. */
+        /* The HUD is the square of map with both cards INSIDE it, right side
+         * of the frame: the turn box (304x104, anchor 0 = the map's own top,
+         * gap 8) sits at x 408..712, y 124..228 and the arrival strip
+         * (304x44, cap 20, anchor 1 = the map's own bottom, gap 8) at
+         * x 408..712, y 384..428, leaving 156 px of road between them. The
+         * left 400 px of the frame stays clear for the stock ADAS, speed and
+         * SLI readouts. The map itself is 320x320 at 400,116 (x 400..720),
+         * inside the visible band the cards used to overrun. */
         check(sp.guidance_pod.hud && sp.trip_pod.hud &&
-                  sp.guidance_pod.hud_w == 264 && sp.guidance_pod.hud_h == 116 &&
-                  sp.guidance_pod.hud_gap == 104 && sp.guidance_pod.hud_dx == -16 &&
-                  sp.guidance_pod.hud_dy == 12 && sp.guidance_pod.hud_cap == 0 &&
-                  sp.trip_pod.hud_anchor == 2 && sp.trip_pod.hud_w == 280 && sp.trip_pod.hud_h == 44 &&
-                  sp.trip_pod.hud_gap == 104 && sp.trip_pod.hud_dx == -16 &&
-                  sp.trip_pod.hud_dy == 212 && sp.trip_pod.hud_cap == 20 &&
+                  sp.guidance_pod.hud_w == 304 && sp.guidance_pod.hud_h == 104 &&
+                  sp.guidance_pod.hud_gap == 8 && sp.guidance_pod.hud_anchor == 0 &&
+                  sp.guidance_pod.hud_dx == 0 && sp.guidance_pod.hud_dy == 0 &&
+                  sp.guidance_pod.hud_cap == 0 &&
+                  sp.trip_pod.hud_anchor == 1 && sp.trip_pod.hud_w == 304 && sp.trip_pod.hud_h == 44 &&
+                  sp.trip_pod.hud_gap == 8 && sp.trip_pod.hud_dx == 0 &&
+                  sp.trip_pod.hud_dy == 0 && sp.trip_pod.hud_cap == 20 && sp.hud_mini &&
+                  sp.hud_square.x == 400 && sp.hud_square.y == 116 &&
+                  sp.hud_square.w == 320 && sp.hud_square.h == 320 &&
                   sp.guidance_pod.enabled && sp.guidance_pod.map_rect.set() &&
-                  g08_slot.profile().bc_pod.rect.x == 1296 &&
-                  g08_slot.profile().bc_pod.rect.y == 204 &&
-                  g08_slot.profile().bc_pod.rect.w == 336 && g08_slot.profile().bc_pod.rect.h == 320,
-              "HUD draws the turn box and the arrival strip on the right, and BC fills the 336x320 right wing");
+                  g08_slot.profile().bc_pod.rect.x == 1244 &&
+                  g08_slot.profile().bc_pod.rect.y == 88 &&
+                  g08_slot.profile().bc_pod.rect.w == 536 && g08_slot.profile().bc_pod.rect.h == 520,
+              "HUD draws the turn box and the arrival strip on the right, and BC fills the 536x520 right wing");
+    }
+    /* The square of map between the two HUD cards is off unless a profile
+     * asks for it, and a value that is not 0 or 1 is refused rather than
+     * guessed at. */
+    {
+        const std::string plain = source_root() + "build/host/fullview-no-mini.conf";
+        std::ofstream f(plain);
+        f << "car_code = NOMINI\ncompatibility = verified\n";
+        f.close();
+        FullViewEngine ne;
+        check(ne.load_profile(plain, &err) && ne.set_mode("stock", &err) && !ne.plan(800, 480, 1632, 720).hud_mini,
+              "the square of map stays off unless the profile asks for it: " + err);
+        const std::string bad = source_root() + "build/host/fullview-bad-mini.conf";
+        std::ofstream bf(bad);
+        bf << "car_code = BADMINI\ncompatibility = verified\nhud_mini_pod = 2\n";
+        bf.close();
+        FullViewEngine be;
+        check(!be.load_profile(bad, &err), "hud_mini_pod must be 0 or 1: " + err);
     }
     check(!centre.profile().map_shape.arc(), "a platform without the pairs keeps the plain rectangle");
     /* A slot with no tongue is a plain rectangle; a tongue that could not

@@ -847,6 +847,28 @@ bool Decoder::feed(const uint8_t *data, size_t len, const FrameSink &cb, std::st
     return true;
 }
 
+bool Decoder::feed_nal(const uint8_t *nal, size_t len, const FrameSink &cb, std::string *err, bool end_of_au,
+                       bool picture)
+{
+    if (!s_) {
+        *err = "decoder not initialised";
+        return false;
+    }
+    State &s = *s_;
+    s.error.clear();
+    s.picture = picture;
+    auto sink = [&](const AccessUnit &au) { s.access_unit(au, cb); };
+    if (len > 0)
+        s.nal.push_nal(nal, len, sink);
+    if (end_of_au)
+        s.nal.end_au(sink);
+    if (!s.error.empty()) {
+        *err = s.error;
+        return false;
+    }
+    return true;
+}
+
 void Decoder::flush(const FrameSink &cb)
 {
     if (!s_)

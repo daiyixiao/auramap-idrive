@@ -295,6 +295,12 @@ struct GuidanceData {
  * itself after 12 s, so this is one missed clear. */
 const int64_t kGuidanceStaleMs = 15000;
 
+/* How long a reading with nothing to show may hide behind the last one that
+ * had something. Long enough to ride out a reroute or a maneuver-to-maneuver
+ * gap in the event list, short enough that a cancelled route takes the card
+ * away while the driver still remembers cancelling it. */
+const int64_t kGuidanceHoldMs = 3000;
+
 /* Plain key=value lines, world readable, written atomically by the feed.
  * Keeping it text (not JSON) means the native side needs no parser. */
 const char *const kGuidanceSharedPath = "/dev/shm/waze-on-cluster-guidance";
@@ -319,6 +325,14 @@ private:
     GuidanceData d_;
     int64_t at_ms_ = 0;
     int test_ = -1;
+    /* The last reading that had something to show, and when it arrived. The
+     * feed republishes on every GuidanceEventList change and a reroute, a
+     * gantry, or a straight run between two maneuvers can report a reading
+     * with nothing in it for a poll or two. Blanking the card on that one
+     * poll made the turn card blink out mid-drive; holding the last reading
+     * for kGuidanceHoldMs keeps a card that is still true on screen. */
+    GuidanceData held_;
+    int64_t held_ms_ = 0;
 };
 
 /* Same glass as SpeedOverlaySpec, with a turn arrow, the distance and the

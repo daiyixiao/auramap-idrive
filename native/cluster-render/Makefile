@@ -119,6 +119,8 @@ test-x86:
 		make -s BUILD=$(BUILD)/x86 CXX=g++ JOBS=$(JOBS) test-x86-in-docker
 
 test-x86-in-docker:
+	@grep -rnE '(->|\.)(wait_for|wait_until)[[:space:]]*\(' src kit dcsm client include; [ $$? -eq 1 ] || { \
+		echo "FAIL: std::condition_variable timed waits hang on iDrive 7 (CLOCK_MONOTONIC libstdc++)" >&2; exit 1; }
 	$(MAKE) -j$(JOBS) $(KIT_TESTS) $(CPP_TESTS)
 	$(MAKE) -j1 test-kit test-cpp
 

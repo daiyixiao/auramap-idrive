@@ -225,10 +225,12 @@ void VideoProducer::decode_loop()
 
 int VideoProducer::late_wait_ms() const
 {
-    if (!cfg_.picture_fps)
-        return 500;
+    /* Nothing paced: only a packet or a paced frame (each wakes the queue)
+     * gives the decode thread work. */
+    if (!paced_)
+        return -1;
     std::lock_guard<std::mutex> lock(decode_mutex_);
-    return paced_ ? (int)std::min<int64_t>(pace_.late_in_ms(cld::now_ms()), 500) : 500;
+    return (int)std::min<int64_t>(pace_.late_in_ms(cld::now_ms()), 500);
 }
 
 void VideoProducer::picture_paced()
@@ -306,15 +308,15 @@ void VideoProducer::feed_fifo(const uint8_t *data, size_t len, const char *sourc
         }
         log_info("waze: stream started, decoder up");
     }
-    decode(data, len, false);
+    decode(data, len, false, false);
 }
 
 void VideoProducer::on_nal(const uint8_t *data, size_t len, bool end_of_au)
 {
     if (len > 0) {
         au_last_us_ = packet_->arrived_us;
-        probe_.nal(data[4]);
-        const GapSettler::Outcome o = gaps_.nal(data[4] & 0x1f);
+        probe_.nal(data[0]);
+        const GapSettler::Outcome o = gaps_.nal(data[0] & 0x1f);
         if (o != GapSettler::None) {
             const RtpH264::Gap &g = gaps_.settled();
             const char *src = source_name(gaps_.source());
@@ -332,7 +334,7 @@ void VideoProducer::on_nal(const uint8_t *data, size_t len, bool end_of_au)
     if (!decoder_up_) {
         /* The stream starts at its SPS; nothing before it decodes. A failed
          * start is retried at the next SPS. */
-        if (len == 0 || (data[4] & 0x1f) != 7)
+        if (len == 0 || (data[0] & 0x1f) != 7)
             return;
         std::string err;
         if (!start_decoder(&err)) {
@@ -345,7 +347,7 @@ void VideoProducer::on_nal(const uint8_t *data, size_t len, bool end_of_au)
         std::lock_guard<std::mutex> lock(frame_mutex_);
         timing_.access_unit(rtp_.ended_by_marker(), au_last_us_, PacketQueue::now_us());
     }
-    decode(data, len, end_of_au);
+    decode(data, len, end_of_au, true);
 }
 
 bool VideoProducer::start_decoder(std::string *err)
@@ -365,7 +367,7 @@ bool VideoProducer::start_decoder(std::string *err)
     return true;
 }
 
-void VideoProducer::decode(const uint8_t *data, size_t len, bool end_of_au)
+void VideoProducer::decode(const uint8_t *data, size_t len, bool end_of_au, bool raw_nal)
 {
     std::string derr;
     catching_up_ = packet_ && packet_->later_frame;
@@ -379,7 +381,9 @@ void VideoProducer::decode(const uint8_t *data, size_t len, bool end_of_au)
     pace_skip_ = picture && !pace_.due(cld::now_ms());
     if (pace_skip_)
         picture = false;
-    const bool ok = decoder_.feed(data, len, [this](const VideoFrame &f) { on_decoded(f); }, &derr, end_of_au, picture);
+    auto sink = [this](const VideoFrame &f) { on_decoded(f); };
+    const bool ok = raw_nal ? decoder_.feed_nal(data, len, sink, &derr, end_of_au, picture)
+                            : decoder_.feed(data, len, sink, &derr, end_of_au, picture);
     const bool decoding = decoder_.decoding();
     if (ok && decoding == decoding_)
         return;

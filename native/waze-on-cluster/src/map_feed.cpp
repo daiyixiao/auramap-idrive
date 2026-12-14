@@ -412,6 +412,9 @@ MapFeed::MapFeed(const FeedConfig &cfg)
     };
 }
 
+/* The HUD's square of map: defined below, where the cards' own places are. */
+bool hud_square_rect(const FullViewPlan &fv, uint32_t tw, uint32_t th, const crk::QuadRect &q, MapRect *out);
+
 void MapFeed::make_layer()
 {
     /* A re-made map gets a re-made overlay: the asset has to go after the
@@ -509,6 +512,17 @@ void MapFeed::make_layer()
     vo.shape_fade_top = vo.shape_fade_bottom = vo.shape_feather_top = 0;
     vo.shape_fade_black = false;
     const FullViewPlan fv = cfg_.fullview.plan(tw, th, cfg_.video.w, cfg_.video.h);
+    /* On the HUD the map is the square between the two cards, not the stock
+     * 453x200 picture beside them: the wide picture was taken out and the map
+     * itself cut square into the gap, so this quad IS the square and the crop
+     * below is what makes it square instead of squeezed. */
+    hud_square_ = MapRect();
+    if (cfg_.target == "hud" && fv.enabled && fv.hud_mini &&
+        hud_square_rect(fv, tw, th, q, &hud_square_))
+        q = crk::QuadRect{hud_square_.x, hud_square_.y, hud_square_.w, hud_square_.h};
+    if (hud_square_.set() && !cfg_.scale_down)
+        log_warn("render: the HUD's square of map needs hud_scale_down = 1; without it the "
+                 "picture is not cropped to the square");
     /* The profile decides how the frame covers the quad. cover keeps the
      * frame's own aspect and centre-crops the overflow in the renderer's
      * shader; stretch (the default for every other profile) is the old
@@ -705,6 +719,17 @@ void MapFeed::make_layer()
         shape_.level_bits = cfg_.scaled_level_bits;
         shape_.radius = cfg_.hud_round_corners ? (sh / 12 > 6 ? sh / 12 : 6) : 0;
         shape_.black = cfg_.hud_black_background;
+        if (hud_square_.set()) {
+            /* A square of map, not the whole frame squeezed into one: the
+       * bottom-aligned 84% square of the picture, skipping the phone's
+       * top banner rows so the ego arrow sits cleanly in the lower-middle
+       * clear band between the top turn card and bottom arrival strip. */
+      const uint32_t sq = std::min(cfg_.video.w, std::max(sw, (cfg_.video.h * 84u / 100u) & ~3u));
+            shape_.crop_w = sq;
+            shape_.crop_h = sq;
+            shape_.crop_x = ((cfg_.video.w - sq) / 2u) & ~1u;
+      shape_.crop_y = (cfg_.video.h - sq) & ~1u;
+        }
     } else if (drawn_target() == "map" && !cfg_.rect.set() && cfg_.video.w > sw && cfg_.video.h > sh &&
                sw >= 64 && sh >= 32) {
         /* Crop ~75% width, bottom-aligned of the 1632x720 frame and scale to
@@ -1151,6 +1176,36 @@ MapRect hud_card_rect(const GuidancePod &pod, uint32_t tw, uint32_t th, const cr
 }
 
 }  // namespace
+
+bool hud_square_rect(const FullViewPlan &fv, uint32_t tw, uint32_t th, const crk::QuadRect &q, MapRect *out)
+{
+    if (!out || !fv.guidance_pod.enabled || !fv.trip_pod.enabled)
+        return false;
+    /* The profile's own place for the square wins: the cards may sit beside
+     * it rather than above and below, so their gap says nothing about it. */
+    if (fv.hud_square.set()) {
+        const MapRect r = fv.hud_square;
+        if (!r.w || r.w != r.h || !r.fits(tw, th))
+            return false;
+        *out = r;
+        return true;
+    }
+    const MapRect turn = hud_card_rect(fv.guidance_pod, tw, th, q);
+    const MapRect trip = hud_card_rect(fv.trip_pod, tw, th, q);
+    const long top = (long)turn.y + (long)turn.h;
+    long side = (long)trip.y - top;
+    if (side < 64)
+        return false;              /* the cards are stacked: nothing to fill */
+    side &= ~3L;                   /* a video frame's width is a multiple of 4 */
+    long x = (long)trip.x + ((long)trip.w - side) / 2;
+    x &= ~1L;
+    const long y = top & ~1L;
+    const MapRect r{(uint32_t)x, (uint32_t)y, (uint32_t)side, (uint32_t)side};
+    if (!r.w || !r.h || !r.fits(tw, th))
+        return false;
+    *out = r;
+    return true;
+}
 
 void MapFeed::make_speed_pod(const FullViewPlan &fv, const crk::QuadRect &q, uint32_t tw, uint32_t th)
 {
@@ -1604,6 +1659,8 @@ void MapFeed::make_bc_pod(const FullViewPlan &fv, const crk::QuadRect &q, uint32
     BcOverlaySpec spec;
     spec.w = rect.w;
     spec.h = rect.h;
+    spec.ox = (int32_t)rect.x;
+    spec.oy = (int32_t)rect.y;
     spec.blur = pod.blur;
     spec.feather = pod.feather;
     spec.alpha = (uint8_t)pod.alpha;
@@ -1802,6 +1859,15 @@ void MapFeed::show_info_pod(unsigned i, bool want)
     client_.set(ps.layer, ps.lo);
 }
 
+/* The square of map between the HUD's two cards. It is the picture already
+ * arriving -- the map layer's own frame, at its own scale -- cut to a square
+ * and laid in the gap the cards leave, so the driver gets a window of the map
+ * beside the readings without a second stream or a second decode. Both its
+ * place and its size come from the cards' rects: move either card and the
+ * square follows into the new gap; stack them and there is no square. Its
+ * crop is taken from the map layer's quad through the same cover mapping, so
+ * it stays on the ground the picture above it is showing, at one output pixel
+ * per pixel on the glass. */
 void MapFeed::ask_info_pods(int64_t now_ms)
 {
     if (!client_.connected())
@@ -2362,6 +2428,13 @@ void MapFeed::update_bc_pod(const uint8_t *src, uint32_t src_w, uint32_t src_h,
         BcOverlaySpec spec;
         spec.w = bc_.pod.rect.w;
         spec.h = bc_.pod.rect.h;
+        /* The media page's artwork wash is clipped by the wing's contour in
+         * panel pixels, so it needs the layer's place on the panel -- the same
+         * origin make_bc_pod measured. Leaving it 0,0 silently drew nothing:
+         * every wing polyline is around x 1245..1772, y 91..599, so the whole
+         * layer fell outside the shape and the page came up bare. */
+        spec.ox = (int32_t)bc_.pod.rect.x;
+        spec.oy = (int32_t)bc_.pod.rect.y;
         spec.blur = bc_.pod.blur;
         spec.feather = bc_.pod.feather;
         spec.alpha = (uint8_t)bc_.pod.alpha;

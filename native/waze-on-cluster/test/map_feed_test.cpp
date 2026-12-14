@@ -1368,22 +1368,33 @@ static void id7_guidance_visibility_and_crop()
     pump(1400, true);
     const crs::Layer *p_turn = find_layer(1, "video", 416, 132);
     const crs::Layer *p_trip = find_layer(1, "video", 480, 68);
-    const crs::Layer *h_turn = find_layer(2, "image", 264, 116);
-    const crs::Layer *h_trip = find_layer(2, "image", 280, 44);
-    ok("id7 e2e: panel-safe shows turn, trip, and both HUD cards at 416,116 and 400,316",
+    const crs::Layer *h_turn = find_layer(2, "image", 304, 104);
+    const crs::Layer *h_trip = find_layer(2, "image", 304, 44);
+    /* The square of map on the HUD is the map layer itself now: a content
+     * layer at the profile's own 320x320 place, on the right of the frame,
+     * with both cards drawn inside its top and bottom edges. */
+    const crs::Layer *h_mini = nullptr;
+    for (const crs::Layer *x : b.svc->compositor().layers())
+        if (x->target() == 2 && std::string(x->kind()) == "video" &&
+            x->params.klass == crs::Klass::Content && x->params.rect.w == 320 &&
+            x->params.rect.h == 320)
+            h_mini = x;
+    ok("id7 e2e: panel-safe shows turn, trip, and both HUD cards at 408,124 and 408,384, "
+       "inside the 320x320 square of map at 400,116",
        p_turn && p_turn->params.visible &&
        p_trip && p_trip->params.visible &&
        h_turn && h_turn->params.visible &&
-       h_turn->params.rect.x == 416 && h_turn->params.rect.y == 116 &&
+       h_turn->params.rect.x == 408 && h_turn->params.rect.y == 124 &&
        h_trip && h_trip->params.visible &&
-       h_trip->params.rect.x == 400 && h_trip->params.rect.y == 316);
+       h_trip->params.rect.x == 408 && h_trip->params.rect.y == 384 &&
+       h_mini && h_mini->params.rect.x == 400 && h_mini->params.rect.y == 116);
 
     ok("id7 e2e: switch to stock map", feeds.set_fullview(fv_stock, &err));
     /* Stationary stream (repeat only) AND moving stream must both show turn & trip cards. */
     pump(1400, false);
     const crs::Layer *m_turn = find_layer(0, "video", 416, 128);
     const crs::Layer *m_trip = find_layer(0, "video", 480, 60);
-    h_trip = find_layer(2, "image", 280, 44);
+    h_trip = find_layer(2, "image", 304, 44);
     ok("id7 e2e: stock stationary repeat shows map turn, map trip, and HUD arrival strip",
        m_turn && m_turn->params.visible && m_trip && m_trip->params.visible &&
        h_trip && h_trip->params.visible);

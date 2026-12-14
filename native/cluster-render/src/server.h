@@ -14,6 +14,7 @@
 
 #include <poll.h>
 
+#include <deque>
 #include <map>
 #include <string>
 #include <vector>
@@ -66,7 +67,22 @@ private:
         std::map<uint32_t, std::string> frame_error;  /* by ref: the last frame error sent */
         std::string budget_sent;
         bool closing = false;
+        /* Descriptors it passed, not taken by an op yet (oldest first). */
+        std::deque<int> fds;
+        /* By video layer ref: its shared frames (PROTOCOL.md "Shared frames"). */
+        struct Shm {
+            uint8_t *map = nullptr;
+            size_t size = 0, slot_bytes = 0;
+            unsigned slots = 0;
+            uint64_t frames = 0;   /* taken from it */
+        };
+        std::map<uint32_t, Shm> shm;
     };
+    /* A shared frame buffer for video layer ref, from the oldest descriptor
+     * c passed ("shm"); and its slot k as the layer's next frame ("slot"). */
+    void op_shm(Client &c, uint32_t ref, Layer *l, const cr::Json &j);
+    void op_slot(Client &c, uint32_t ref, Layer *l, const cr::Json &j, int64_t now_ms);
+    static void unmap(Client::Shm *m);
 
     void accept_client(int64_t now_ms);
     void read_client(Client &c, int64_t now_ms);

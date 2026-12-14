@@ -478,137 +478,388 @@ void rgba_radial_glow(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h,
     }
 }
 
-void rgba_fill_slant_bar(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h,
-                         int x0, int y0, int bw, int bh, int fill_w, RgbaCol c)
-{
-    const int fw = std::min(bw, std::max(0, fill_w));
-    const double skew = 0.55;
-    for (int row = 0; row < bh; row++) {
-        const int yy = y0 + row;
-        if (yy < 0 || yy >= (int)h)
-            continue;
-        const int shift = (int)std::round((double)(bh - 1 - row) * skew);
-        const int rx0 = x0 + shift;
-        const int rx1 = rx0 + fw;
-        for (int xx = std::max(0, rx0); xx < std::min((int)w, rx1); xx++)
-            blend_px(rgba, w, h, xx, yy, c.r, c.g, c.b, c.a);
-    }
-}
-
 enum TextAlign {
     kAlignLeft = 0,
     kAlignCenter = 1,
     kAlignRight = 2
 };
 
-void rgba_text(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h,
-               const std::string &text, int x, int baseline_y,
-               uint32_t cap, uint32_t han_em, RgbaCol col, TextAlign align)
+/* ---------------------------------------------------------------------------
+ * The right-wing widget, transcribed from Hyperionism/idrive7-cockpit-plus.
+ *
+ * That widget is authored on the 536x520 right wing with a 356x354 content box
+ * at (42,98). Every number below is the reference's own -- its 176 px cover,
+ * its 32/28/25 px readings, its 356 px slant rail at y 440 -- and `RwFrame` is
+ * the only adaptation: it fits that box onto whatever card the profile asked
+ * for, so the page keeps the reference's proportions at any size.
+ * ------------------------------------------------------------------------- */
+
+/* The reference's palette, exactly (#f2f5fa, #45d6ff, #7fb8f0, ...). */
+const RgbaCol kColWhite    = {242, 245, 250, 255};
+const RgbaCol kColCyan     = {56, 199, 255, 255};
+const RgbaCol kColMediaCy  = {69, 214, 255, 255};
+const RgbaCol kColIcyBlue  = {91, 200, 255, 255};
+const RgbaCol kColSoftBlu  = {158, 197, 235, 255};
+const RgbaCol kColTagBlue  = {127, 184, 240, 255};
+const RgbaCol kColTagGray  = {180, 188, 198, 255};
+const RgbaCol kColMediaSub = {203, 210, 220, 255};
+const RgbaCol kColMediaTme = {212, 219, 228, 255};
+const RgbaCol kColAmber    = {255, 179, 71, 255};
+const RgbaCol kColRed      = {239, 68, 68, 255};
+const RgbaCol kColDivider  = {80, 125, 175, 105};
+const RgbaCol kColProgTrk  = {36, 56, 78, 175};
+const RgbaCol kColTileBg   = {16, 28, 46, 235};
+const RgbaCol kColTileRim  = {68, 112, 160, 180};
+
+/* The reference's own layer is 536 x 520 at panel 1244,88 -- the whole right
+ * wing. Its pages are drawn in that layer's pixels, 1:1; this frame only keeps
+ * the numbers honest if a profile ever asks for another rect, in which case
+ * everything scales together and stays centred. */
+struct RwFrame {
+    double s = 1.0;      /* one reference pixel, in this layer's pixels */
+    double ox = 0.0, oy = 0.0;
+
+    int X(double v) const { return (int)std::lround(v * s + ox); }
+    int Y(double v) const { return (int)std::lround(v * s + oy); }
+    int L(double v) const { return (int)std::lround(v * s); }
+    uint32_t cap(double size) const
+    {
+        return (uint32_t)std::max(8.0, std::round(0.72 * size * s));
+    }
+    uint32_t han(double size) const { return (uint32_t)std::max(9.0, std::round(size * s)); }
+};
+
+const double kRwW = 536.0, kRwH = 520.0;
+
+RwFrame rw_frame(uint32_t w, uint32_t h)
 {
-    if (text.empty())
-        return;
-    const uint32_t tw = han_em ? overlay_run_width_scaled(text.c_str(), cap, han_em)
-                               : overlay_text_width(text.c_str(), cap);
-    int x0 = x;
+    RwFrame f;
+    f.s = std::min((double)w / kRwW, (double)h / kRwH);
+    if (f.s > 1.0)
+        f.s = 1.0;
+    f.ox = ((double)w - kRwW * f.s) * 0.5;
+    f.oy = ((double)h - kRwH * f.s) * 0.5;
+    return f;
+}
+
+double smoothstep01(double e0, double e1, double x)
+{
+    double t = (x - e0) / (e1 - e0);
+    t = t < 0.0 ? 0.0 : (t > 1.0 ? 1.0 : t);
+    return t * t * (3.0 - 2.0 * t);
+}
+
+/* One run of text, rasterised once and kept as a small tile: the reference
+ * draws every reading seven times (six shadow passes and the ink), so the
+ * glyphs are fetched once and only blended seven times. */
+struct InkMask {
+    std::vector<uint8_t> a;
+    int w = 0, h = 0;
+    int x0 = 0, y0 = 0;
+};
+
+InkMask text_ink(uint32_t w, uint32_t h, const std::string &text, int x, int baseline,
+                 uint32_t cap, uint32_t han, TextAlign align)
+{
+    InkMask ink;
+    if (text.empty() || cap == 0 || w == 0 || h == 0)
+        return ink;
+    const uint32_t tw = han ? overlay_run_width_scaled(text.c_str(), cap, han)
+                            : overlay_text_width(text.c_str(), cap);
+    int pen = x;
     if (align == kAlignCenter)
-        x0 = x - (int)tw / 2;
+        pen = x - (int)tw / 2;
     else if (align == kAlignRight)
-        x0 = x - (int)tw;
-    if (x0 < 0)
-        x0 = 0;
+        pen = x - (int)tw;
+    if (pen < 0)
+        pen = 0;
 
     std::vector<uint8_t> mask((size_t)w * h, 0);
-    if (han_em) {
-        overlay_put_run_scaled(&mask, w, h, (uint32_t)x0, baseline_y, cap, han_em, text.c_str());
+    if (han) {
+        overlay_put_run_scaled(&mask, w, h, (uint32_t)pen, baseline, cap, han, text.c_str());
     } else {
-        const int y_top = std::max(0, baseline_y - (int)cap);
-        overlay_put_text(&mask, w, h, text.c_str(), (uint32_t)x0, (uint32_t)y_top, cap);
+        const int top = std::max(0, baseline - (int)cap);
+        overlay_put_text(&mask, w, h, text.c_str(), (uint32_t)pen, (uint32_t)top, cap);
     }
 
-    int min_x = (int)w, max_x = -1, min_y = (int)h, max_y = -1;
+    int mx0 = (int)w, mx1 = -1, my0 = (int)h, my1 = -1;
     for (int y = 0; y < (int)h; y++) {
-        for (int x_i = 0; x_i < (int)w; x_i++) {
-            if (mask[(size_t)y * w + (size_t)x_i]) {
-                min_x = std::min(min_x, x_i);
-                max_x = std::max(max_x, x_i);
-                min_y = std::min(min_y, y);
-                max_y = std::max(max_y, y);
-            }
+        for (int xi = 0; xi < (int)w; xi++) {
+            if (!mask[(size_t)y * w + xi])
+                continue;
+            if (xi < mx0) mx0 = xi;
+            if (xi > mx1) mx1 = xi;
+            if (y < my0) my0 = y;
+            if (y > my1) my1 = y;
         }
     }
-    if (max_x < min_x)
+    if (mx1 < mx0)
+        return ink;
+
+    const int pad = 3;
+    mx0 = std::max(0, mx0 - pad);
+    my0 = std::max(0, my0 - pad);
+    mx1 = std::min((int)w - 1, mx1 + pad);
+    my1 = std::min((int)h - 1, my1 + pad);
+    ink.w = mx1 - mx0 + 1;
+    ink.h = my1 - my0 + 1;
+    ink.x0 = mx0;
+    ink.y0 = my0;
+    ink.a.assign((size_t)ink.w * ink.h, 0);
+    for (int y = 0; y < ink.h; y++) {
+        for (int xi = 0; xi < ink.w; xi++) {
+            ink.a[(size_t)y * ink.w + xi] = mask[(size_t)(my0 + y) * w + (mx0 + xi)];
+        }
+    }
+    return ink;
+}
+
+void ink_blend(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, const InkMask &ink,
+               int dx, int dy, RgbaCol c)
+{
+    if (ink.w <= 0 || c.a == 0)
         return;
-
-    const int ox0 = std::max(0, min_x - 2);
-    const int ox1 = std::min((int)w - 1, max_x + 2);
-    const int oy0 = std::max(0, min_y - 2);
-    const int oy1 = std::min((int)h - 1, max_y + 2);
-
-    /* Crisp dark halo first, then colored ink so text always reads cleanly over map tiles. */
-    for (int y = oy0; y <= oy1; y++) {
-        for (int xi = ox0; xi <= ox1; xi++) {
-            uint8_t peak = 0;
-            for (int dy = -1; dy <= 1; dy++) {
-                const int yy = y + dy;
-                if (yy < 0 || yy >= (int)h)
-                    continue;
-                for (int dx = -1; dx <= 1; dx++) {
-                    const int xx = xi + dx;
-                    if (xx < 0 || xx >= (int)w)
-                        continue;
-                    const uint8_t v = mask[(size_t)yy * w + (size_t)xx];
-                    if (v > peak)
-                        peak = v;
-                }
-            }
-            if (peak > 0) {
-        const uint8_t oa = (uint8_t)((int)peak * 205 / 255);
-                blend_px(rgba, w, h, xi, y, 8, 14, 24, oa);
-            }
-        }
-    }
-    for (int y = min_y; y <= max_y; y++) {
-        for (int xi = min_x; xi <= max_x; xi++) {
-            const uint8_t f = mask[(size_t)y * w + (size_t)xi];
-            if (f > 0) {
-                const uint8_t a = (uint8_t)((int)f * (int)col.a / 255);
-                blend_px(rgba, w, h, xi, y, col.r, col.g, col.b, a);
-            }
+    for (int y = 0; y < ink.h; y++) {
+        const int py = ink.y0 + y + dy;
+        if (py < 0 || py >= (int)h)
+            continue;
+        for (int x = 0; x < ink.w; x++) {
+            const uint8_t v = ink.a[(size_t)y * ink.w + x];
+            if (!v)
+                continue;
+            blend_px(rgba, w, h, ink.x0 + x + dx, py, c.r, c.g, c.b,
+                     (uint8_t)((int)v * (int)c.a / 255));
         }
     }
 }
 
-/* Shared page colors matching Cluster+ (idrive7-cluster-metrics). */
-const RgbaCol kColWhite   = {255, 255, 255, 255};
-const RgbaCol kColSoftWht = {242, 247, 255, 255};
-const RgbaCol kColSubTxt = {238, 244, 252, 255};
-const RgbaCol kColCyan = {82, 214, 255, 255};
-const RgbaCol kColTagBlue = {152, 204, 250, 255};
-const RgbaCol kColTagGray = {182, 198, 216, 255};
-const RgbaCol kColMuted = {168, 186, 208, 255};
-const RgbaCol kColAmber   = {255, 179, 71, 255};
-const RgbaCol kColRed     = {239, 68, 68, 255};
-const RgbaCol kColSoftBlu = {192, 218, 248, 255};
-const RgbaCol kColDivider = {112, 164, 220, 140};
+/* The reference's text weight: a far pass, a near one, then a four-way ring at
+ * 130, all in near-black -- what lets its readings sit straight on the gauge
+ * face with nothing behind them. */
+void rgba_text_bold(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h,
+                    const std::string &text, int x, int baseline, uint32_t cap,
+                    uint32_t han, RgbaCol col, TextAlign align)
+{
+    const InkMask ink = text_ink(w, h, text, x, baseline, cap, han, align);
+    if (ink.w <= 0)
+        return;
+    static const struct { int dx, dy; uint8_t a; } kShadow[] = {
+        {2, 2, 115}, {1, 1, 165}, {-1, 0, 130}, {1, 0, 130}, {0, -1, 130}, {0, 1, 130}
+    };
+    for (const auto &p : kShadow)
+        ink_blend(rgba, w, h, ink, p.dx, p.dy, {0, 2, 6, p.a});
+    ink_blend(rgba, w, h, ink, 0, 0, col);
+}
+
+/* BMW's '/' slash on the trailing edge: the top row reaches furthest right and
+ * every row below steps back a pixel, with a one-pixel dark cut along that
+ * edge so the fill keeps an edge over a picture. */
+void rgba_slant_bar(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h,
+                    int x0, int y, int bw, int bh, int fill_w, RgbaCol c)
+{
+    if (bw <= 0 || bh <= 0 || fill_w <= 0)
+        return;
+    const int max_w = std::min(bw, std::max(1, fill_w));
+    for (int row = 0; row < bh; row++) {
+        const int py = y + row;
+        if (py < 0 || py >= (int)h)
+            continue;
+        const int end = std::min(x0 + bw, std::max(x0 + 1, x0 + max_w - row));
+        for (int px = std::max(0, x0); px < std::min((int)w, end); px++)
+            blend_px(rgba, w, h, px, py, c.r, c.g, c.b, c.a);
+        if (end >= x0 && end < (int)w) {
+            const uint8_t a = (*rgba)[((size_t)py * w + (size_t)end) * 4 + 3];
+            if (a < 220)
+                blend_px(rgba, w, h, end, py, 2, 6, 12, 220);
+        }
+    }
+}
+
+/* The right wing's own contour, measured by the reference on a live G30
+ * KOMBI4 and used there as the alpha of the artwork wash: two vertical
+ * polylines (y -> x) along the inner boomerang seam and the outer bezel, and
+ * one horizontal (x -> y) along the eyebrow's top edge. Panel pixels -- the
+ * layer is placed at 1244,88, so these are read in the panel's own space. */
+struct WingPoint { double a, b; };
+
+const WingPoint kWingTopY[] = {
+    {1245, 91}, {1295, 94}, {1350, 99}, {1390, 104}, {1430, 110},
+    {1470, 116}, {1508, 123}, {1545, 134}, {1585, 151}, {1625, 177},
+    {1665, 210}, {1702, 240}, {1740, 285}, {1762, 325}, {1772, 358},
+};
+const WingPoint kWingOuterX[] = {
+    {91, 1390}, {104, 1390}, {116, 1470}, {123, 1508}, {134, 1545},
+    {151, 1585}, {177, 1625}, {210, 1665}, {240, 1702}, {275, 1734},
+    {305, 1756}, {335, 1769}, {360, 1772}, {385, 1768}, {410, 1759},
+    {445, 1741}, {485, 1717}, {525, 1690}, {560, 1660}, {585, 1633},
+    {599, 1612},
+};
+const WingPoint kWingInnerX[] = {
+    {91, 1245}, {104, 1249}, {117, 1255}, {122, 1356}, {136, 1372},
+    {164, 1392}, {205, 1417}, {250, 1444}, {295, 1471}, {335, 1496},
+    {360, 1505}, {380, 1504}, {415, 1493}, {460, 1476}, {520, 1455},
+    {575, 1437}, {599, 1430},
+};
+const double kWingBottomY = 599.0;
+
+/* Piecewise linear lookup, the reference's pwl(): hold the ends, interpolate
+ * between neighbours. */
+template <size_t N>
+double wing_pwl(const WingPoint (&pts)[N], double x)
+{
+    if (x <= pts[0].a)
+        return pts[0].b;
+    if (x >= pts[N - 1].a)
+        return pts[N - 1].b;
+    for (size_t i = 1; i < N; i++) {
+        if (x <= pts[i].a) {
+            const double t = (x - pts[i - 1].a) / (pts[i].a - pts[i - 1].a);
+            return pts[i - 1].b + (pts[i].b - pts[i - 1].b) * t;
+        }
+    }
+    return pts[N - 1].b;
+}
+
+/* The reference's buildStockBackdrop, ported line for line: the artwork is
+ * smoothed once with a 3x3 kernel, zoomed over a 524 px square centred on the
+ * Power % gauge face (world 1552,344), and written across the whole wing at
+ * 98/255 -- clipped by the three polylines above, not by a rounded card. A
+ * compact elliptical shadow (124 x 148 at layer 220,252) pools behind the
+ * cover and the readings only, never over the outer bezel. */
+void fill_wing_backdrop(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h,
+                        const uint8_t *cov, uint32_t side, int ox, int oy)
+{
+    /* cov may be null: the media source ships no artwork far more often than
+     * it does, and the wash is the page's only body -- without it the title
+     * and the rail hang in the dark. The same contour then carries a cool
+     * gradient instead of the artwork, so the widget always reads as a wing. */
+    if (w < 8 || h < 8 || (cov && side < 4))
+        return;
+    std::vector<uint8_t> blur;
+    if (cov)
+        blur.resize((size_t)side * side * 3);
+    for (uint32_t y = 0; cov && y < side; y++) {
+        const uint32_t ym = y ? y - 1u : 0u;
+        const uint32_t yp = (y + 1u < side) ? y + 1u : side - 1u;
+        for (uint32_t x = 0; x < side; x++) {
+            const uint32_t xm = x ? x - 1u : 0u;
+            const uint32_t xp = (x + 1u < side) ? x + 1u : side - 1u;
+            uint32_t r = 0, g = 0, b = 0;
+            for (uint32_t ry = 0; ry < 3; ry++) {
+                const uint32_t row = (ry == 0 ? ym : (ry == 1 ? y : yp)) * side;
+                for (uint32_t cp = 0; cp < 3; cp++) {
+                    const uint32_t col = cp == 0 ? xm : (cp == 1 ? x : xp);
+                    const uint8_t *sp = &cov[((size_t)row + col) * 4];
+                    r += sp[0];
+                    g += sp[1];
+                    b += sp[2];
+                }
+            }
+            uint8_t *o = &blur[((size_t)y * side + x) * 3];
+            o[0] = (uint8_t)(r / 9u);
+            o[1] = (uint8_t)(g / 9u);
+            o[2] = (uint8_t)(b / 9u);
+        }
+    }
+
+    const double art_w = 524.0;
+    const double art_x0 = 1552.0 - 262.0;   /* world, left edge of the artwork */
+    const double art_y0 = 344.0 - 262.0;
+    const double span = ((double)side - 1.0) / art_w;
+    const double lim = (double)side - 1.0;
+    const double vx = 220.0, vy = 252.0;    /* layer-local shadow centre */
+    const double rx_vig = 124.0, ry_vig = 148.0;
+
+    for (uint32_t y = 0; y < h; y++) {
+        const double wy = (double)oy + (double)y;
+        const bool in_band = wy >= 91.0 && wy <= kWingBottomY;
+        const double bot_aa = in_band ? smoothstep01(kWingBottomY, kWingBottomY - 3.0, wy) : 0.0;
+        const double inner_x = in_band ? wing_pwl(kWingInnerX, wy) : 9999.0;
+        const double outer_x = in_band ? wing_pwl(kWingOuterX, wy) : -1.0;
+        const double fade_lo = inner_x - 1.5;
+        const double fade_hi = inner_x + 2.0;
+        const double vdy = ((double)y - vy) / ry_vig;
+        for (uint32_t x = 0; x < w; x++) {
+            const double wx = (double)ox + (double)x;
+            double ar = 0.0, ag = 0.0, ab = 0.0, art_a = 0.0;
+            if (in_band && wx >= fade_lo && wx <= outer_x) {
+                const double top_y = wing_pwl(kWingTopY, wx);
+                if (wy >= top_y) {
+                    const double top_aa = smoothstep01(top_y, top_y + 3.0, wy);
+                    const double right_aa = smoothstep01(outer_x, outer_x - 3.0, wx);
+                    const double inner_fade = smoothstep01(fade_lo, fade_hi, wx);
+                    const double mask = top_aa * bot_aa * right_aa * inner_fade;
+                    if (!cov) {
+                        /* No artwork: a slate gradient, lighter at the top of
+                         * the wing and going to near-black at its foot. */
+                        const double t = std::min(1.0, std::max(0.0, ((double)y - 80.0) / 380.0));
+                        ar = 34.0 - 20.0 * t;
+                        ag = 50.0 - 34.0 * t;
+                        ab = 82.0 - 56.0 * t;
+                        art_a = 132.0 * mask;
+                    } else if (mask > 0.005) {
+                        const double sx = std::min(lim, std::max(0.0, (wx - art_x0) * span));
+                        const double sy = std::min(lim, std::max(0.0, (wy - art_y0) * span));
+                        const uint32_t ix0 = (uint32_t)sx, iy0 = (uint32_t)sy;
+                        const uint32_t ix1 = std::min(side - 1, ix0 + 1u);
+                        const uint32_t iy1 = std::min(side - 1, iy0 + 1u);
+                        const double fx = sx - (double)ix0, fy = sy - (double)iy0;
+                        const uint8_t *p00 = &blur[((size_t)iy0 * side + ix0) * 3];
+                        const uint8_t *p10 = &blur[((size_t)iy0 * side + ix1) * 3];
+                        const uint8_t *p01 = &blur[((size_t)iy1 * side + ix0) * 3];
+                        const uint8_t *p11 = &blur[((size_t)iy1 * side + ix1) * 3];
+                        const double w00 = (1.0 - fx) * (1.0 - fy), w10 = fx * (1.0 - fy);
+                        const double w01 = (1.0 - fx) * fy, w11 = fx * fy;
+                        ar = p00[0] * w00 + p10[0] * w10 + p01[0] * w01 + p11[0] * w11;
+                        ag = p00[1] * w00 + p10[1] * w10 + p01[1] * w01 + p11[1] * w11;
+                        ab = p00[2] * w00 + p10[2] * w10 + p01[2] * w01 + p11[2] * w11;
+                        art_a = 98.0 * mask;
+                    }
+                }
+            }
+
+            const double vdx = ((double)x - vx) / rx_vig;
+            const double v_dist = std::sqrt(vdx * vdx + vdy * vdy);
+            const double vig = (v_dist < 1.0 && wx >= 1276.0) ? smoothstep01(1.0, 0.25, v_dist) : 0.0;
+            if (art_a <= 0.5 && vig <= 0.005)
+                continue;
+
+            const double art_dim = 1.0 - 0.72 * vig;
+            const double d_art = (art_a / 255.0) * art_dim;
+            const double dark = 0.46 * vig;
+            const double out_a = dark + d_art * (1.0 - dark);
+            if (out_a <= 0.002)
+                continue;
+
+            const double sr = (4.0 * dark + ar * d_art * (1.0 - dark)) / out_a;
+            const double sg = (7.0 * dark + ag * d_art * (1.0 - dark)) / out_a;
+            const double sb = (12.0 * dark + ab * d_art * (1.0 - dark)) / out_a;
+            uint8_t *dst = &(*rgba)[((size_t)y * w + x) * 4];
+            dst[0] = (uint8_t)std::min(255.0, sr + 0.5);
+            dst[1] = (uint8_t)std::min(255.0, sg + 0.5);
+            dst[2] = (uint8_t)std::min(255.0, sb + 0.5);
+            dst[3] = (uint8_t)std::min(255.0, out_a * 255.0 + 0.5);
+        }
+    }
+}
+
 
 void draw_oem_trip_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, const BcData &d)
 {
-    const int mid_x = (int)w / 2;
-    const int left_x = std::max(20, (int)w * 10 / 100);
-    const int right_x = (int)w - std::max(24, (int)w * 11 / 100);
-    const int header_y = std::max(32, (int)h * 13 / 100);
-    const uint32_t hdr_cap = std::max<uint32_t>(18u, h / 17u);
-    const uint32_t hdr_han = std::max<uint32_t>(22u, h / 14u);
-    const uint32_t tag_cap = std::max<uint32_t>(15u, h / 22u);
-    const uint32_t tag_han = std::max<uint32_t>(19u, h / 17u);
-    const uint32_t num_cap = std::max<uint32_t>(22u, h / 13u);
-    const int tag_lift = (int)num_cap + std::max(12, (int)h / 26);
+    /* The reference's trip page: a caption, a printed rule, then three rows of a
+     * small blue label over a large reading, the left column flush left and the
+     * right one flush right. Its own rows are EFFICIENCY / RANGE / TRIP DIST /
+     * GEARBOX / TRIP AVG / 12V AUX; this car reports no gearbox or 12 V value,
+     * so the six cells carry what bc_feed.js does send. */
+    const RwFrame f = rw_frame(w, h);
+    const int mid_x = f.X(194);
+    const int left_x = f.X(48);
+    const int right_x = f.X(340);
 
-    rgba_radial_glow(rgba, w, h, (double)mid_x, (double)h * 0.52, (double)std::min(w, h) * 0.46,
-                     56, 178, 246, 22);
-    rgba_text(rgba, w, h, "\xe8\xa1\x8c\xe8\xbd\xa6\xe7\x94\xb5\xe8\x84\x91", mid_x, header_y,
-              hdr_cap, hdr_han, kColWhite, kAlignCenter); /* 行车电脑 */
-    rgba_fill_rect(rgba, w, h, left_x, header_y + std::max(8, (int)h / 45), right_x - left_x, 2, kColDivider);
+    rgba_text_bold(rgba, w, h, "行车电脑", mid_x, f.Y(122), f.cap(17), f.han(17),
+                   kColTagGray, kAlignCenter);
+    rgba_fill_rect(rgba, w, h, left_x, f.Y(136), right_x - left_x, 2, {0, 2, 6, 125});
+    rgba_fill_rect(rgba, w, h, left_x, f.Y(134), right_x - left_x, 2, kColDivider);
 
     char ev_str[32] = "-- km";
     if (d.ev_range_km >= 0)
@@ -645,35 +896,33 @@ void draw_oem_trip_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, cons
     const bool is_phev = has_ev && has_ice;
     const bool is_bev = has_ev && !is_phev;
 
-    const int r1 = header_y + std::max(38, (int)h * 11 / 100);
-    const int r_step = std::max(76, ((int)h - r1 - 24) / 3);
-    const int r2 = r1 + r_step;
-    const int r3 = r2 + r_step;
-
-    auto draw_cell = [&](const char *lbl, const char *val, int x, int y, TextAlign align, RgbaCol vc) {
-        rgba_text(rgba, w, h, lbl, x, y, tag_cap, tag_han, kColTagBlue, align);
-        rgba_text(rgba, w, h, val, x, y + tag_lift, num_cap, 0, vc, align);
+    /* A cell is its label at the reference's 168 / 254 / 340 and its reading 34
+     * further down, both on the column's own edge. */
+    auto cell = [&](const char *lbl, const char *val, int x, double y, TextAlign align,
+                    RgbaCol vc, double vsize) {
+        rgba_text_bold(rgba, w, h, lbl, x, f.Y(y), f.cap(15), f.han(15), kColTagBlue, align);
+        rgba_text_bold(rgba, w, h, val, x, f.Y(y + 34), f.cap(vsize), f.han(vsize), vc, align);
     };
 
     if (is_bev) {
-        draw_cell("\xe7\xba\xaf\xe7\x94\xb5\xe7\xbb\xad\xe8\x88\xaa", ev_str, left_x, r1, kAlignLeft, kColCyan);     /* 纯电续航 */
-        draw_cell("\xe5\xb9\xb3\xe5\x9d\x87\xe7\x94\xb5\xe8\x80\x97", elec_str, right_x, r1, kAlignRight, kColWhite); /* 平均电耗 */
-        draw_cell("\xe8\xa1\x8c\xe9\xa9\xb6\xe9\x87\x8c\xe7\xa8\x8b", dist_str, left_x, r2, kAlignLeft, kColWhite); /* 行驶里程 */
-        draw_cell("\xe8\xa1\x8c\xe9\xa9\xb6\xe6\x97\xb6\xe9\x97\xb4", dur_str, right_x, r2, kAlignRight, kColWhite); /* 行驶时间 */
-        draw_cell("\xe5\xb9\xb3\xe5\x9d\x87\xe8\xbd\xa6\xe9\x80\x9f", spd_str, left_x, r3, kAlignLeft, kColSoftWht); /* 平均车速 */
+        cell("平均电耗", elec_str, left_x, 168, kAlignLeft, kColWhite, 24);
+        cell("纯电续航", ev_str, right_x, 168, kAlignRight, kColCyan, 28);
+        cell("行驶里程", dist_str, left_x, 254, kAlignLeft, kColWhite, 28);
+        cell("行驶时间", dur_str, right_x, 254, kAlignRight, kColWhite, 28);
+        cell("平均车速", spd_str, left_x, 340, kAlignLeft, kColWhite, 28);
     } else if (is_phev) {
-        draw_cell("\xe7\xba\xaf\xe7\x94\xb5\xe7\xbb\xad\xe8\x88\xaa", ev_str, left_x, r1, kAlignLeft, kColCyan);          /* 纯电续航 */
-        draw_cell("\xe7\x87\x83\xe6\xb2\xb9\xe7\xbb\xad\xe8\x88\xaa", fuel_range_str, right_x, r1, kAlignRight, kColWhite); /* 燃油续航 */
-        draw_cell("\xe5\xb9\xb3\xe5\x9d\x87\xe7\x94\xb5\xe8\x80\x97", elec_str, left_x, r2, kAlignLeft, kColWhite);       /* 平均电耗 */
-        draw_cell("\xe5\xb9\xb3\xe5\x9d\x87\xe6\xb2\xb9\xe8\x80\x97", fuel_str, right_x, r2, kAlignRight, kColWhite);     /* 平均油耗 */
-        draw_cell("\xe8\xa1\x8c\xe9\xa9\xb6\xe9\x87\x8c\xe7\xa8\x8b", dist_str, left_x, r3, kAlignLeft, kColSoftWht);     /* 行驶里程 */
-        draw_cell("\xe8\xa1\x8c\xe9\xa9\xb6\xe6\x97\xb6\xe9\x97\xb4", dur_str, right_x, r3, kAlignRight, kColSoftWht);    /* 行驶时间 */
+        cell("纯电续航", ev_str, left_x, 168, kAlignLeft, kColCyan, 28);
+        cell("燃油续航", fuel_range_str, right_x, 168, kAlignRight, kColWhite, 28);
+        cell("平均电耗", elec_str, left_x, 254, kAlignLeft, kColWhite, 28);
+        cell("平均油耗", fuel_str, right_x, 254, kAlignRight, kColWhite, 28);
+        cell("行驶里程", dist_str, left_x, 340, kAlignLeft, kColWhite, 28);
+        cell("行驶时间", dur_str, right_x, 340, kAlignRight, kColWhite, 28);
     } else {
-        draw_cell("\xe7\x87\x83\xe6\xb2\xb9\xe7\xbb\xad\xe8\x88\xaa", fuel_range_str, left_x, r1, kAlignLeft, kColCyan);  /* 燃油续航 */
-        draw_cell("\xe5\xb9\xb3\xe5\x9d\x87\xe6\xb2\xb9\xe8\x80\x97", fuel_str, right_x, r1, kAlignRight, kColWhite);     /* 平均油耗 */
-        draw_cell("\xe8\xa1\x8c\xe9\xa9\xb6\xe9\x87\x8c\xe7\xa8\x8b", dist_str, left_x, r2, kAlignLeft, kColWhite);       /* 行驶里程 */
-        draw_cell("\xe8\xa1\x8c\xe9\xa9\xb6\xe6\x97\xb6\xe9\x97\xb4", dur_str, right_x, r2, kAlignRight, kColWhite);      /* 行驶时间 */
-        draw_cell("\xe5\xb9\xb3\xe5\x9d\x87\xe8\xbd\xa6\xe9\x80\x9f", spd_str, left_x, r3, kAlignLeft, kColSoftWht);      /* 平均车速 */
+        cell("平均油耗", fuel_str, left_x, 168, kAlignLeft, kColWhite, 24);
+        cell("燃油续航", fuel_range_str, right_x, 168, kAlignRight, kColWhite, 28);
+        cell("行驶里程", dist_str, left_x, 254, kAlignLeft, kColWhite, 28);
+        cell("行驶时间", dur_str, right_x, 254, kAlignRight, kColWhite, 28);
+        cell("平均车速", spd_str, left_x, 340, kAlignLeft, kColWhite, 28);
     }
 }
 
@@ -705,93 +954,130 @@ int corner_severity(const BcData &d, int i)
 
 void draw_oem_tpms_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, const BcData &d)
 {
-    const int mid_x = (int)w / 2;
-    const int left_x = std::max(18, (int)w * 8 / 100);
-    const int right_x = (int)w - std::max(22, (int)w * 9 / 100);
-    const int header_y = std::max(32, (int)h * 13 / 100);
-    const uint32_t hdr_cap = std::max<uint32_t>(18u, h / 17u);
-    const uint32_t hdr_han = std::max<uint32_t>(22u, h / 14u);
-    const uint32_t tag_cap = std::max<uint32_t>(15u, h / 22u);
-    const uint32_t tag_han = std::max<uint32_t>(19u, h / 17u);
-    const uint32_t num_cap = std::max<uint32_t>(22u, h / 14u);
-    const uint32_t temp_cap = std::max<uint32_t>(16u, h / 20u);
+    /* The reference's tire page: a caption over a printed rule, then its own
+     * top-down chassis between two columns of wheel readings -- label, pressure,
+     * temperature, each on the column's edge. A wheel that is off turns its own
+     * column amber or red and puts a banner over the caption, which is the one
+     * thing this page adds to the reference: it carries the warning as text. */
+    const RwFrame f = rw_frame(w, h);
+    const int mid_x = f.X(198);
+    const int left_x = f.X(42);
+    const int right_x = f.X(354);
+    const int banner_x = f.X(48);
+    const int banner_w = f.L(300);
 
-    rgba_radial_glow(rgba, w, h, (double)mid_x, (double)h * 0.54, (double)std::min(w, h) * 0.46,
-                     56, 178, 246, 22);
-    rgba_text(rgba, w, h, "\xe8\x83\x8e\xe5\x8e\x8b\xe4\xb8\x8e\xe8\x83\x8e\xe6\xb8\xa9", mid_x, header_y,
-              hdr_cap, hdr_han, kColWhite, kAlignCenter); /* 胎压与胎温 */
-    rgba_fill_rect(rgba, w, h, left_x, header_y + std::max(8, (int)h / 45), right_x - left_x, 2, kColDivider);
-
-    const int car_w = std::max(54, (int)w * 13 / 100);
-    const int car_h = std::max(132, (int)h * 42 / 100);
-    const int car_x = mid_x - car_w / 2;
-    const int car_y = header_y + std::max(38, (int)h * 13 / 100);
-
-    /* Top-down BMW chassis silhouette, inner glasshouse, axles (Cluster+ proportions). */
-    rgba_fill_round_rect(rgba, w, h, car_x, car_y, car_w, car_h, 18.0, {16, 28, 46, 225});
-    rgba_stroke_round_rect(rgba, w, h, car_x, car_y, car_w, car_h, 18.0, 2.0, {92, 142, 198, 205});
-    rgba_fill_round_rect(rgba, w, h, car_x + 9, car_y + car_h * 24 / 100, car_w - 18, car_h * 49 / 100,
-                         9.0, {9, 16, 28, 225});
-    rgba_stroke_round_rect(rgba, w, h, car_x + 9, car_y + car_h * 24 / 100, car_w - 18, car_h * 49 / 100,
-                           9.0, 1.5, {76, 122, 174, 160});
-    rgba_fill_rect(rgba, w, h, car_x - 8, car_y + car_h * 18 / 100, 8, 3, {92, 142, 198, 180});
-    rgba_fill_rect(rgba, w, h, car_x + car_w, car_y + car_h * 18 / 100, 8, 3, {92, 142, 198, 180});
-    rgba_fill_rect(rgba, w, h, car_x - 8, car_y + car_h * 78 / 100, 8, 3, {92, 142, 198, 180});
-    rgba_fill_rect(rgba, w, h, car_x + car_w, car_y + car_h * 78 / 100, 8, 3, {92, 142, 198, 180});
-
-    /* 左前, 右前, 左后, 右后 */
-    const char *tags[4] = {
-        "\xe5\xb7\xa6\xe5\x89\x8d",
-        "\xe5\x8f\xb3\xe5\x89\x8d",
-        "\xe5\xb7\xa6\xe5\x90\x8e",
-        "\xe5\x8f\xb3\xe5\x90\x8e"
-    };
-    const int whl_h = std::max(24, car_h * 19 / 100);
-    const int wx[4] = {car_x - 13, car_x + car_w + 2, car_x - 13, car_x + car_w + 2};
-    const int wy[4] = {car_y + car_h * 9 / 100, car_y + car_h * 9 / 100,
-                       car_y + car_h * 69 / 100, car_y + car_h * 69 / 100};
-    const int tx[4] = {left_x, right_x, left_x, right_x};
-    const int ty[4] = {car_y - 4, car_y - 4, car_y + car_h * 60 / 100, car_y + car_h * 60 / 100};
-
-    bool any_live = false;
+    int worst = 0, worst_i = -1;
     for (int i = 0; i < 4; i++) {
         const int sev = corner_severity(d, i);
-        if (sev > 0)
-            any_live = true;
-        const RgbaCol w_col = sev == 3 ? RgbaCol{239, 68, 68, 255}
-                            : sev == 2 ? RgbaCol{255, 179, 71, 255}
-                            : sev == 1 ? RgbaCol{56, 199, 255, 240}
-                                       : RgbaCol{86, 104, 128, 185};
-        if (sev >= 2) {
-            const RgbaCol glow = sev == 3 ? RgbaCol{239, 68, 68, 95} : RgbaCol{255, 179, 71, 95};
-            rgba_fill_round_rect(rgba, w, h, wx[i] - 3, wy[i] - 3, 17.0, (double)whl_h + 6.0, 5.0, glow);
+        if (sev > worst) {
+            worst = sev;
+            worst_i = i;
         }
-        rgba_fill_round_rect(rgba, w, h, wx[i], wy[i], 11.0, (double)whl_h, 3.0, w_col);
+    }
+    const bool alert = (worst >= 2 && worst_i >= 0);
 
-        const TextAlign align = (i & 1) ? kAlignRight : kAlignLeft;
-        const RgbaCol p_col = sev == 3 ? kColRed : sev == 2 ? kColAmber : kColWhite;
-        const RgbaCol t_col = (sev >= 2 && d.temp_c[i] >= 70) ? (sev == 3 ? kColRed : kColAmber) : kColSoftBlu;
-        const RgbaCol l_col = sev >= 2 ? p_col : kColTagBlue;
+    const int car_w = f.L(58);
+    const int car_h = f.L(148);
+    const int car_x = mid_x - car_w / 2;
 
-        char pbuf[24] = "-- bar";
-        if (d.press_kpa[i] > 0) {
-            const int tenths = (d.press_kpa[i] + 5) / 10;
-            std::snprintf(pbuf, sizeof pbuf, "%d.%d bar", tenths / 10, tenths % 10);
+    auto wheel_block = [&](int top_y, int front_row, int rear_row) {
+        /* Chassis silhouette, glasshouse, axles, then the four wheels and their
+         * readings -- every offset the reference's. */
+        rgba_fill_round_rect(rgba, w, h, car_x, top_y, car_w, car_h, 18.0 * f.s, {16, 28, 46, 225});
+        rgba_stroke_round_rect(rgba, w, h, car_x, top_y, car_w, car_h, 18.0 * f.s, std::max(1, f.L(2)),
+                               {92, 142, 198, 205});
+        rgba_fill_round_rect(rgba, w, h, car_x + f.L(9), top_y + f.L(36), car_w - f.L(18), f.L(72),
+                             9.0 * f.s, {9, 16, 28, 225});
+        rgba_stroke_round_rect(rgba, w, h, car_x + f.L(9), top_y + f.L(36), car_w - f.L(18), f.L(72),
+                               9.0 * f.s, std::max(1, f.L(1)), {76, 122, 174, 160});
+        rgba_fill_rect(rgba, w, h, car_x - f.L(8), top_y + f.L(27), std::max(2, f.L(8)), std::max(2, f.L(3)),
+                       {92, 142, 198, 180});
+        rgba_fill_rect(rgba, w, h, car_x + car_w, top_y + f.L(27), std::max(2, f.L(8)), std::max(2, f.L(3)),
+                       {92, 142, 198, 180});
+        rgba_fill_rect(rgba, w, h, car_x - f.L(8), top_y + f.L(115), std::max(2, f.L(8)), std::max(2, f.L(3)),
+                       {92, 142, 198, 180});
+        rgba_fill_rect(rgba, w, h, car_x + car_w, top_y + f.L(115), std::max(2, f.L(8)), std::max(2, f.L(3)),
+                       {92, 142, 198, 180});
+
+        const int wx[4] = {car_x - f.L(13), car_x + car_w + f.L(2), car_x - f.L(13), car_x + car_w + f.L(2)};
+        const int wy[4] = {top_y + f.L(14), top_y + f.L(14), top_y + f.L(102), top_y + f.L(102)};
+        const int tx[4] = {left_x, right_x, left_x, right_x};
+        const int ty[4] = {front_row, front_row, rear_row, rear_row};
+        const char *keys[4] = {"左前", "右前", "左后", "右后"};
+
+        for (int i = 0; i < 4; i++) {
+            const int sev = corner_severity(d, i);
+            const RgbaCol w_col = sev == 3 ? RgbaCol{239, 68, 68, 255}
+                                : sev == 2 ? RgbaCol{255, 179, 71, 255}
+                                : sev == 1 ? RgbaCol{56, 199, 255, 240}
+                                           : RgbaCol{86, 104, 128, 185};
+            if (sev >= 2) {
+                const RgbaCol glow = sev == 3 ? RgbaCol{239, 68, 68, 95} : RgbaCol{255, 179, 71, 95};
+                rgba_fill_round_rect(rgba, w, h, wx[i] - f.L(3), wy[i] - f.L(3), (double)f.L(17),
+                                     (double)f.L(34), 5.0 * f.s, glow);
+            }
+            rgba_fill_round_rect(rgba, w, h, wx[i], wy[i], (double)f.L(11), (double)f.L(28), 3.0 * f.s, w_col);
+
+            const TextAlign align = (i & 1) ? kAlignRight : kAlignLeft;
+            const RgbaCol p_col = sev == 3 ? kColRed : (sev == 2 ? kColAmber : kColWhite);
+            const RgbaCol t_col = (sev >= 2 && d.temp_c[i] >= 70) ? (sev == 3 ? kColRed : kColAmber) : kColSoftBlu;
+            const RgbaCol l_col = (sev >= 2) ? p_col : kColTagBlue;
+
+            char pbuf[24] = "-- bar";
+            if (d.press_kpa[i] > 0) {
+                const int tenths = (d.press_kpa[i] + 5) / 10;
+                std::snprintf(pbuf, sizeof pbuf, "%d.%d bar", tenths / 10, tenths % 10);
+            }
+            char tbuf[24] = "--C";
+            if (d.temp_c[i] > -99 && d.temp_c[i] < 160)
+                std::snprintf(tbuf, sizeof tbuf, "%dC", d.temp_c[i]);
+
+            rgba_text_bold(rgba, w, h, keys[i], tx[i], ty[i], f.cap(14), f.han(14), l_col, align);
+            rgba_text_bold(rgba, w, h, pbuf, tx[i], ty[i] + f.L(31), f.cap(30), f.han(30), p_col, align);
+            rgba_text_bold(rgba, w, h, tbuf, tx[i], ty[i] + f.L(56), f.cap(20), f.han(20), t_col, align);
         }
-        char tbuf[24] = "--C";
-        if (d.temp_c[i] > -99 && d.temp_c[i] < 160)
-            std::snprintf(tbuf, sizeof tbuf, "%dC", d.temp_c[i]);
+    };
 
-        rgba_text(rgba, w, h, tags[i], tx[i], ty[i] + (int)tag_han, tag_cap, tag_han, l_col, align);
-        rgba_text(rgba, w, h, pbuf, tx[i], ty[i] + (int)tag_han + (int)num_cap + 10, num_cap, 0, p_col, align);
-        rgba_text(rgba, w, h, tbuf, tx[i], ty[i] + (int)tag_han + (int)num_cap + (int)temp_cap + 16,
-                  temp_cap, 0, t_col, align);
+    if (!alert) {
+        rgba_radial_glow(rgba, w, h, (double)mid_x, (double)f.Y(244), (double)f.L(156), 56, 178, 246, 24);
+        rgba_text_bold(rgba, w, h, "胎压与胎温", mid_x, f.Y(114), f.cap(18), f.han(18),
+                       kColTagGray, kAlignCenter);
+        rgba_fill_rect(rgba, w, h, banner_x + f.L(8), f.Y(130), banner_w - f.L(16), 2, {0, 2, 6, 195});
+        rgba_fill_rect(rgba, w, h, banner_x + f.L(8), f.Y(128), banner_w - f.L(16), 2, kColDivider);
+        wheel_block(f.Y(166), f.Y(168), f.Y(276));
+
+        bool any_live = false;
+        for (int i = 0; i < 4; i++)
+            if (corner_severity(d, i) > 0)
+                any_live = true;
+        if (!any_live)
+            rgba_text_bold(rgba, w, h, "行驶后更新", mid_x, f.Y(396), f.cap(17), f.han(17),
+                           kColTagGray, kAlignCenter);
+        return;
     }
 
-    if (!any_live && (int)h > car_y + car_h + 24) {
-        rgba_text(rgba, w, h, "\xe8\xa1\x8c\xe9\xa9\xb6\xe5\x90\x8e\xe6\x9b\xb4\xe6\x96\xb0",
-                  mid_x, (int)h - 20, 15, 17, kColMuted, kAlignCenter); /* 行驶后更新 */
+    /* A warning banner over the caption, the chassis lifted to make room for it,
+     * and the worst wheel named in the banner. */
+    const RgbaCol fill = (worst >= 3) ? RgbaCol{88, 16, 22, 232} : RgbaCol{78, 48, 10, 232};
+    const RgbaCol rim = (worst >= 3) ? RgbaCol{239, 68, 68, 245} : RgbaCol{255, 179, 71, 245};
+    rgba_radial_glow(rgba, w, h, (double)mid_x, (double)f.Y(242), (double)f.L(176),
+                     worst >= 3 ? 239 : 255, worst >= 3 ? 68 : 179, worst >= 3 ? 68 : 71, 44);
+    rgba_fill_round_rect(rgba, w, h, banner_x, f.Y(92), banner_w, f.L(40), 8.0 * f.s, fill);
+    rgba_stroke_round_rect(rgba, w, h, banner_x, f.Y(92), banner_w, f.L(40), 8.0 * f.s,
+                           std::max(1, f.L(2)), rim);
+
+    const char *tag = worst_i == 0 ? "左前" : worst_i == 1 ? "右前" : worst_i == 2 ? "左后" : "右后";
+    char line[48] = "!  胎压告警";
+    if (d.press_kpa[worst_i] > 0) {
+        const int tenths = (d.press_kpa[worst_i] + 5) / 10;
+        std::snprintf(line, sizeof line, "!  %s %d.%d bar", tag, tenths / 10, tenths % 10);
     }
+    rgba_text_bold(rgba, w, h, line, mid_x, f.Y(120), f.cap(20), f.han(20),
+                   (worst >= 3) ? RgbaCol{255, 214, 214, 255} : RgbaCol{255, 240, 199, 255}, kAlignCenter);
+
+    wheel_block(f.Y(154), f.Y(156), f.Y(260));
+    rgba_text_bold(rgba, w, h, "按BC键关闭", mid_x, f.Y(398), f.cap(17), f.han(17),
+                   kColTagGray, kAlignCenter);
 }
 
 struct DecodedCover {
@@ -814,8 +1100,9 @@ const DecodedCover *load_cached_cover(int rev, uint32_t side)
         return (cache.side == side && cache.rgba.size() == (size_t)side * side * 4) ? &cache : nullptr;
     };
     struct stat st;
-    if (stat(path, &st) != 0 || st.st_size <= 0 || st.st_size > 2 * 1024 * 1024)
+    if (stat(path, &st) != 0 || st.st_size <= 0 || st.st_size > 2 * 1024 * 1024) {
         return fallback_cache();
+    }
     FILE *f = fopen(path, "rb");
     if (!f)
         return fallback_cache();
@@ -903,96 +1190,119 @@ void blit_cover_rounded(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h,
     }
 }
 
-void draw_oem_media_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, const BcData &d)
+void draw_oem_media_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, const BcData &d,
+                         int ox, int oy)
 {
-    const int mid_x = (int)w / 2;
-    const uint32_t art_sz = std::min<uint32_t>(160u, h * 42u / 100u);
-    const int art_x = mid_x - (int)art_sz / 2;
-    const int art_y = std::max(18, (int)h * 11 / 100);
-    const double glow_cy = (double)art_y + (double)art_sz * 0.5;
-    const DecodedCover *cov = (!d.title.empty() && d.cover_rev > 0) ? load_cached_cover(d.cover_rev, art_sz) : nullptr;
+    /* The reference's media page, its numbers unchanged: the artwork is the
+     * wing's own wash (fill_wing_backdrop), the cover sits on it at 176 px with
+     * a 4 px corner, then title, artist and the slant rail with the time left
+     * -- its four reads at its own rows, so the page looks the same whether or
+     * not a cover arrived. */
+    const RwFrame f = rw_frame(w, h);
+    const int mid_x = f.X(220);
+    const int cover_side = std::max(16, f.L(176));
+    const int cover_x = f.X(132);
+    const int cover_y = f.Y(98);
+    const double cover_r = (double)std::max(3, f.L(4));
+    const bool has_media = !d.title.empty();
+    const DecodedCover *cov = (has_media && d.cover_rev > 0)
+                                  ? load_cached_cover(d.cover_rev, (uint32_t)cover_side)
+                                  : nullptr;
 
-    rgba_radial_glow(rgba, w, h, (double)mid_x, glow_cy, (double)std::min(w, h) * 0.38,
-                     cov ? cov->glow_r : 56, cov ? cov->glow_g : 178, cov ? cov->glow_b : 246,
-                     cov ? 48 : (d.title.empty() ? 24 : 36));
-
-    if (cov) {
-        blit_cover_rounded(rgba, w, h, art_x, art_y, art_sz, 8.0, cov->rgba);
-        rgba_stroke_round_rect(rgba, w, h, art_x, art_y, art_sz, art_sz, 8.0, 1.5, {180, 210, 240, 90});
-    } else {
-        /* Centered cover placeholder square with double-eighth music note vector graphic. */
-        rgba_fill_round_rect(rgba, w, h, art_x, art_y, art_sz, art_sz, 8.0, {16, 28, 46, 225});
-        rgba_stroke_round_rect(rgba, w, h, art_x, art_y, art_sz, art_sz, 8.0, 2.0, {92, 142, 198, 205});
-        const double s = (double)art_sz / 176.0;
-        const RgbaCol note = {110, 205, 255, 245};
-        rgba_fill_round_rect(rgba, w, h, mid_x - 29 * s, art_y + 98 * s, 26 * s, 22 * s, 11 * s, note);
-        rgba_fill_round_rect(rgba, w, h, mid_x + 7 * s, art_y + 90 * s, 26 * s, 22 * s, 11 * s, note);
-        rgba_fill_rect(rgba, w, h, (int)(mid_x - 8 * s), (int)(art_y + 52 * s),
-                       std::max(3, (int)(5 * s)), std::max(10, (int)(56 * s)), note);
-        rgba_fill_rect(rgba, w, h, (int)(mid_x + 28 * s), (int)(art_y + 46 * s),
-                       std::max(3, (int)(5 * s)), std::max(10, (int)(54 * s)), note);
-        rgba_fill_rect(rgba, w, h, (int)(mid_x - 8 * s), (int)(art_y + 46 * s),
-                       std::max(10, (int)(41 * s)), std::max(4, (int)(8 * s)), note);
+    /* The wing wash first, artwork or not. The glow underneath is only for
+     * the empty tile: with a cover the artwork itself carries the light. */
+    fill_wing_backdrop(rgba, w, h, cov ? cov->rgba.data() : nullptr, cov ? cov->side : 0u, ox, oy);
+    if (!cov) {
+        rgba_radial_glow(rgba, w, h, (double)mid_x, (double)cover_y + cover_side * 0.5,
+                         (double)f.L(138), 56, 178, 246, has_media ? 38 : 24);
+    }
+    /* One line per change, so a bare-looking page can be told apart from a
+     * page whose source simply ships no artwork. */
+    static int seen_rev = -1, seen_art = -1;
+    const int art = cov ? 1 : 0;
+    if (d.cover_rev != seen_rev || art != seen_art) {
+        seen_rev = d.cover_rev;
+        seen_art = art;
+        std::fprintf(stderr, "[bc] media: cover_rev=%d artwork=%s\n", d.cover_rev,
+                     art ? "yes" : "none");
     }
 
-    if (d.title.empty()) {
-        const int y1 = art_y + (int)art_sz + 46;
-        /* 暂无媒体播放 / 按BC键切换 */
-        rgba_text(rgba, w, h, "\xe6\x9a\x82\xe6\x97\xa0\xe5\xaa\x92\xe4\xbd\x93\xe6\x92\xad\xe6\x94\xbe",
-                  mid_x, y1, 24, 28, kColSoftBlu, kAlignCenter);
-        rgba_text(rgba, w, h, "\xe6\x8c\x89" "BC\xe9\x94\xae\xe5\x88\x87\xe6\x8d\xa2",
-                  mid_x, y1 + 34, 17, 19, kColMuted, kAlignCenter);
+    if (cov) {
+        /* blitCoverArt(): a 4 px rounded square, no rim -- the reference lets
+         * the artwork's own edge sit on the wash. */
+        blit_cover_rounded(rgba, w, h, cover_x, cover_y, (uint32_t)cover_side, cover_r, cov->rgba);
+    } else {
+        /* The empty tile and its double-eighth note, at the reference's offsets. */
+        rgba_fill_round_rect(rgba, w, h, cover_x, cover_y, cover_side, cover_side, cover_r, kColTileBg);
+        rgba_stroke_round_rect(rgba, w, h, cover_x, cover_y, cover_side, cover_side, cover_r,
+                               std::max(1, f.L(2)), kColTileRim);
+        const double s = (double)cover_side / 176.0;
+        rgba_fill_round_rect(rgba, w, h, mid_x - 29 * s, cover_y + 98 * s, 26 * s, 22 * s, 11 * s,
+                             kColIcyBlue);
+        rgba_fill_round_rect(rgba, w, h, mid_x + 7 * s, cover_y + 90 * s, 26 * s, 22 * s, 11 * s,
+                             kColIcyBlue);
+        rgba_fill_rect(rgba, w, h, (int)(mid_x - 8 * s), (int)(cover_y + 52 * s),
+                       std::max(2, (int)(5 * s)), std::max(8, (int)(56 * s)), kColIcyBlue);
+        rgba_fill_rect(rgba, w, h, (int)(mid_x + 28 * s), (int)(cover_y + 46 * s),
+                       std::max(2, (int)(5 * s)), std::max(8, (int)(54 * s)), kColIcyBlue);
+        rgba_fill_rect(rgba, w, h, (int)(mid_x - 8 * s), (int)(cover_y + 46 * s),
+                       std::max(8, (int)(41 * s)), std::max(3, (int)(8 * s)), kColIcyBlue);
+    }
+
+    if (!has_media) {
+        rgba_text_bold(rgba, w, h, "暂无媒体播放", mid_x, f.Y(338), f.cap(30), f.han(30),
+                       kColMediaSub, kAlignCenter);
+        rgba_text_bold(rgba, w, h, "按BC键切换", mid_x, f.Y(376), f.cap(21), f.han(21),
+                       kColTagGray, kAlignCenter);
         return;
     }
 
-    const uint32_t max_tw = w > 40 ? w - 40 : w;
-    uint32_t t_cap = 26, t_han = 30;
-    while (t_cap > 18 && overlay_run_width_scaled(d.title.c_str(), t_cap, t_han) > max_tw) {
-        t_cap -= 2;
-        t_han -= 2;
+    const int title_room = f.L(392);
+    uint32_t t_cap = f.cap(32), t_han = f.han(32);
+    while (t_cap > 10 && (int)overlay_run_width_scaled(d.title.c_str(), t_cap, t_han) > title_room) {
+        t_cap--;
+        t_han--;
     }
-    const std::string t_clipped = overlay_clip_run_scaled(d.title, t_cap, t_han, max_tw);
-    const int title_y = art_y + (int)art_sz + 46;
-    rgba_text(rgba, w, h, t_clipped, mid_x, title_y, t_cap, t_han, kColWhite, kAlignCenter);
+    const std::string t_line = overlay_clip_run_scaled(d.title, t_cap, t_han, (uint32_t)title_room);
+    rgba_text_bold(rgba, w, h, t_line, mid_x, f.Y(338), t_cap, t_han, kColWhite, kAlignCenter);
 
     if (!d.artist.empty()) {
-        uint32_t a_cap = 19, a_han = 22;
-        while (a_cap > 15 && overlay_run_width_scaled(d.artist.c_str(), a_cap, a_han) > max_tw) {
+        const int artist_room = f.L(388);
+        uint32_t a_cap = f.cap(25), a_han = f.han(25);
+        while (a_cap > 9 &&
+               (int)overlay_run_width_scaled(d.artist.c_str(), a_cap, a_han) > artist_room) {
             a_cap--;
             a_han--;
         }
-        const std::string a_clipped = overlay_clip_run_scaled(d.artist, a_cap, a_han, max_tw);
-        rgba_text(rgba, w, h, a_clipped, mid_x, title_y + 36, a_cap, a_han, kColSubTxt, kAlignCenter);
+        const std::string a_line =
+            overlay_clip_run_scaled(d.artist, a_cap, a_han, (uint32_t)artist_room);
+        rgba_text_bold(rgba, w, h, a_line, mid_x, f.Y(382), a_cap, a_han, kColMediaSub, kAlignCenter);
     }
 
-    const int bar_w = std::max(120, (int)w - 56);
+    const int bar_w = f.L(356);
     const int bar_x0 = mid_x - bar_w / 2;
     const int bar_x1 = bar_x0 + bar_w;
-    const int bar_y = std::min((int)h - 24, std::max(title_y + 78, (int)h - 42));
-    const int bar_h = 11;
+    const int bar_y = f.Y(440);
+    const int bar_h = std::max(6, f.L(12));
 
     if (d.dur_s > 0 && d.pos_s >= 0) {
         const int rem = std::max(0, d.dur_s - d.pos_s);
         char rem_buf[40];
         if (!d.playing)
-            std::snprintf(rem_buf, sizeof rem_buf, "\xe5\xb7\xb2\xe6\x9a\x82\xe5\x81\x9c  -%d:%02d",
-                          rem / 60, rem % 60); /* 已暂停 */
+            std::snprintf(rem_buf, sizeof rem_buf, "已暂停  -%d:%02d", rem / 60, rem % 60);
         else
             std::snprintf(rem_buf, sizeof rem_buf, "-%d:%02d", rem / 60, rem % 60);
-        const RgbaCol rem_col = d.playing ? RgbaCol{228, 234, 242, 255} : kColAmber;
-        rgba_text(rgba, w, h, rem_buf, bar_x1, bar_y - 10, 18, d.playing ? 0 : 20, rem_col, kAlignRight);
+        rgba_text_bold(rgba, w, h, rem_buf, bar_x1, f.Y(426), f.cap(22), f.han(22),
+                       d.playing ? kColMediaTme : kColAmber, kAlignRight);
 
         const double frac = std::min(1.0, std::max(0.0, (double)d.pos_s / (double)d.dur_s));
         const int fill_w = std::max(bar_h + 2, (int)(frac * (double)bar_w + 0.5));
-        rgba_fill_slant_bar(rgba, w, h, bar_x0, bar_y, bar_w, bar_h, bar_w, {255, 255, 255, 48});
-        rgba_fill_slant_bar(rgba, w, h, bar_x0, bar_y, bar_w, bar_h, fill_w,
-                            d.playing ? RgbaCol{69, 214, 255, 255} : kColAmber);
+        rgba_slant_bar(rgba, w, h, bar_x0, bar_y, bar_w, bar_h, bar_w, kColProgTrk);
+        rgba_slant_bar(rgba, w, h, bar_x0, bar_y, bar_w, bar_h, fill_w,
+                       d.playing ? kColMediaCy : kColAmber);
     } else {
-        /* 直播音频 / 已暂停 */
-        const char *live_tag = d.playing ? "\xe7\x9b\xb4\xe6\x92\xad\xe9\x9f\xb3\xe9\xa2\x91"
-                                         : "\xe5\xb7\xb2\xe6\x9a\x82\xe5\x81\x9c";
-        const RgbaCol live_col = d.playing ? kColCyan : kColAmber;
-        rgba_text(rgba, w, h, live_tag, bar_x1, bar_y - 10, 18, 20, live_col, kAlignRight);
+        rgba_text_bold(rgba, w, h, d.playing ? "直播音频" : "已暂停", bar_x1, f.Y(428),
+                       f.cap(20), f.han(20), d.playing ? kColMediaCy : kColAmber, kAlignRight);
     }
 }
 
@@ -1153,37 +1463,12 @@ bool bc_overlay_draw_rgba(const BcOverlaySpec &spec, std::vector<uint8_t> *rgba)
     if (!rgba || !bc_spec_valid(spec) || spec.data.page == kBcOff)
         return false;
     rgba->assign((size_t)spec.w * spec.h * 4, 0);
-    /* Match the trip/turn card's feathered liquid-glass plate style in RGBA:
-     * smooth feathered rounded edge (spec.feather), deep translucent glass fill
-     * (spec.alpha), and subtle top rim sheen while keeping full-color content. */
-    const double f_rad = std::max(10.0, (double)spec.feather);
-    const double hw = (double)spec.w * 0.5;
-    const double hh = (double)spec.h * 0.5;
-    const double bx = hw - f_rad;
-    const double by = hh - f_rad;
-    const double max_a = (double)(spec.alpha ? spec.alpha : 214u);
-    for (uint32_t py = 0; py < spec.h; py++) {
-        const double dy = std::abs(((double)py + 0.5) - hh) - by;
-        const double v_frac = (double)py / (double)spec.h;
-        /* Subtle vertical glass gradient: slightly brighter sheen near top */
-        const uint8_t gr = (uint8_t)(12.0 + (1.0 - v_frac) * 14.0);
-        const uint8_t gg = (uint8_t)(18.0 + (1.0 - v_frac) * 18.0);
-        const uint8_t gb = (uint8_t)(30.0 + (1.0 - v_frac) * 24.0);
-        for (uint32_t px = 0; px < spec.w; px++) {
-            const double dx = std::abs(((double)px + 0.5) - hw) - bx;
-            const double qx = std::max(dx, 0.0), qy = std::max(dy, 0.0);
-            const double sdf = std::sqrt(qx * qx + qy * qy) + std::min(std::max(dx, dy), 0.0) - f_rad;
-            if (sdf >= 0.0)
-                continue;
-            double t = std::min(1.0, (-sdf) / f_rad);
-            t = t * t * (3.0 - 2.0 * t);
-            uint8_t *dst = &(*rgba)[((size_t)py * spec.w + px) * 4];
-            dst[0] = gr;
-            dst[1] = gg;
-            dst[2] = gb;
-            dst[3] = (uint8_t)(max_a * t + 0.5);
-        }
-    }
+    /* No plate. The reference draws its right widget straight onto the gauge
+     * face: the only background it has is the wing-shaped artwork wash on the
+     * media page, and the trip / TPMS pages are bare text over the dial. The
+     * rounded glass card that used to be filled in here was ours, and it is
+     * exactly what made the three pages read as a card stuck on the dial
+     * rather than part of the wing. */
     switch (spec.data.page) {
     case kBcTrip:
         draw_oem_trip_rgba(rgba, spec.w, spec.h, spec.data);
@@ -1192,7 +1477,17 @@ bool bc_overlay_draw_rgba(const BcOverlaySpec &spec, std::vector<uint8_t> *rgba)
         draw_oem_tpms_rgba(rgba, spec.w, spec.h, spec.data);
         return true;
     case kBcMedia:
-        draw_oem_media_rgba(rgba, spec.w, spec.h, spec.data);
+        /* The wash is clipped by the wing contour in panel pixels, so a spec
+         * without the layer's origin silently paints nothing. Say so once. */
+        if (spec.ox == 0 && spec.oy == 0) {
+            static bool warned = false;
+            if (!warned) {
+                warned = true;
+                std::fprintf(stderr, "[bc] media page drawn at panel 0,0: no wing to clip the "
+                                     "artwork wash to, the page will come up bare\n");
+            }
+        }
+        draw_oem_media_rgba(rgba, spec.w, spec.h, spec.data, spec.ox, spec.oy);
         return true;
     default:
         rgba->clear();

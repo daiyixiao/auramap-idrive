@@ -31,6 +31,10 @@ bool same_hud_cards(const FullViewProfile &a, const FullViewProfile &b)
             pa[i]->hud_dy != pb[i]->hud_dy || pa[i]->hud_cap != pb[i]->hud_cap)
             return false;
     }
+    if (a.hud_mini != b.hud_mini ||
+        a.hud_square.x != b.hud_square.x || a.hud_square.y != b.hud_square.y ||
+        a.hud_square.w != b.hud_square.w || a.hud_square.h != b.hud_square.h)
+        return false;
     return true;
 }
 
@@ -77,10 +81,12 @@ void MapFeeds::follow()
         fc.rect = MapRect();   /* map_rect is the cluster's */
         fc.video.fps = hud_fps_;
         fc.hud_cards_only = want_hud_cards_only;
-        /* the HUD's frames go exact, into debt, and wait while the HUD's
-         * share is in debt: no packing on the renderer's thread for the HUD */
-        fc.video.pan_blocks = false;
-        fc.always_packed = false;   /* and goes exact (the cluster map only) */
+        /* pan_blocks as the cluster's: while the cluster's writes wait for
+         * the budget, a moving HUD frame goes as packed blocks, about a
+         * third of the bytes, so with both shown neither starves the other;
+         * alone, the HUD goes exact */
+        fc.video.pan_blocks = base_.video.pan_blocks;
+        fc.always_packed = false;   /* the cluster map only */
         hud_.reset(new MapFeed(fc));
         hud_->set_stream(live_, frozen_, picture_);
         hud_->changed(id_);

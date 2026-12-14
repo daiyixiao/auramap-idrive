@@ -2,18 +2,28 @@
 """Preview the parametric inner-arc contour used by shape_mask.h's arc mode.
 
 This draws exactly what the fragment shader will draw, on a 1920x720 panel:
-the map quad at (144,0,1632,720) with the ID7 asymmetric inner-arc alpha,
-over a dark stand-in for the stock KOMBI scene. It is a preview only -- no r8
-mask is produced and nothing here is uploaded to the car.
+the fullscreen map quad at (144,32,1632,608) with the ID7 asymmetric
+inner-arc alpha, over a dark stand-in for the stock KOMBI scene. It is a
+preview only -- no r8 mask is produced and nothing here is uploaded to the
+car.
 
-The parameters are the profile's shape_top / shape_bottom / shape_arch:
-    shape_top    = cy x ry_top          (quad-local px)
-    shape_bottom = ry_bottom x feather  (quad-local px)
-    shape_arch   = 400                 (the arc-mode sentinel)
+The parameters are the profile's shape_top / shape_bottom / shape_arch, plus
+the two ramps from shape_fade_top / shape_fade_bottom:
+
+    shape_top         = cy x ry_top          (quad-local px)
+    shape_bottom      = ry_bottom x feather  (quad-local px)
+    shape_arch        = 400                 (the arc-mode sentinel)
+    shape_fade_top    = top ramp, quad px
+    shape_fade_bottom = bottom ramp, quad px
+
+Above the centre line the contour is an ellipse; below it a 1.6 superellipse
+of the same radii, as in shape_mask.h -- the plain ellipse pulled the walls
+in so fast that the bottom corners went black.
 
 Usage:
-    python contour_preview.py [--cy 374] [--ry-top 354] [--ry-bottom 408]
-                              [--feather 168] [--out DIR]
+    python contour_preview.py [--cy 342] [--ry-top 354] [--ry-bottom 384]
+                              [--feather 130] [--fade-top 108]
+                              [--fade-bottom 64] [--out DIR]
 """
 import argparse
 import os
@@ -22,7 +32,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 PANEL_W, PANEL_H = 1920, 720
-QUAD_X, QUAD_Y, QUAD_W, QUAD_H = 144, 0, 1632, 720
+QUAD_X, QUAD_Y, QUAD_W, QUAD_H = 144, 32, 1632, 608
 
 
 def smoothstep(a, b, x):
@@ -31,17 +41,27 @@ def smoothstep(a, b, x):
 
 
 def arc_alpha(w, h, cy, ry_top, ry_bottom, feather, fade_top=0.0, fade_bottom=0.0, feather_top=0.0):
-    """The shader's signed-distance ellipse, in quad-local pixels. fade_top /
-    fade_bottom mirror shape_mask.h's u_fade: 0 keeps the shipped bands, a
-    small top value ends the top ramp early so the phone's own cards at the
-    frame's top stay visible."""
+    """The shader's signed distance to the contour, in quad-local pixels, then
+    the two straight ramps. fade_top / fade_bottom mirror shape_mask.h's
+    u_fade: 0 keeps the shipped bands, a small top value ends the top ramp
+    early so the phone's own cards at the frame's top stay visible."""
     ys, xs = np.mgrid[0:h, 0:w].astype(np.float64)
     cx, rx = w / 2.0, w / 2.0
     ry = np.where(ys < cy, ry_top, ry_bottom)
     fe = np.where(ys < cy, (feather_top if feather_top > 0.5 else feather), feather)
     nx, ny = (xs - cx) / rx, (ys - cy) / ry
-    r = np.sqrt(nx * nx + ny * ny)
-    slope = np.sqrt((nx / rx) ** 2 + (ny / ry) ** 2) / np.maximum(r, 1e-4)
+    # Above the centre line: the ellipse the arc was tuned as.
+    re = np.sqrt(nx * nx + ny * ny)
+    se = np.sqrt((nx / rx) ** 2 + (ny / ry) ** 2) / np.maximum(re, 1e-4)
+    # Below it: |x/a|^1.6 + |y/b|^1.6 = 1, with the same radii, so the two
+    # halves meet on the centre line without a seam (there q = |x|, slope 1/rx).
+    an_x, an_y = np.abs(nx), np.abs(ny)
+    s = an_x ** 1.6 + an_y ** 1.6
+    rs = s ** 0.625                                  # s^(1/1.6)
+    g = np.sqrt((an_x ** 0.6 / rx) ** 2 + (an_y ** 0.6 / ry) ** 2)
+    ss = g / np.maximum(s ** 0.375, 1e-4)            # s^(1-1/1.6)
+    r = np.where(ys < cy, re, rs)
+    slope = np.where(ys < cy, se, ss)
     d = (r - 1.0) / np.maximum(slope, 1e-4)
     a = 1.0 - smoothstep(-fe, 0.0, d)
     if fade_top > 0.5:
@@ -59,13 +79,13 @@ def dials():
     """A stand-in for the stock gauges: rings, ticks and a tell-tale row."""
     im = Image.new("RGB", (PANEL_W, PANEL_H), (8, 11, 16))
     d = ImageDraw.Draw(im)
-    for cx in (300, 1620):
-        r = 252
-        d.ellipse([cx - r, 360 - r, cx + r, 360 + r], outline=(74, 84, 98), width=2)
+    for cx in (490, 1464):
+        r = 300
+        d.ellipse([cx - r, 364 - r, cx + r, 364 + r], outline=(74, 84, 98), width=2)
         for deg in range(-120, 121, 12):
             a = np.deg2rad(deg - 90)
-            x0, y0 = cx + (r - 16) * np.cos(a), 360 + (r - 16) * np.sin(a)
-            x1, y1 = cx + (r - 2) * np.cos(a), 360 + (r - 2) * np.sin(a)
+            x0, y0 = cx + (r - 16) * np.cos(a), 364 + (r - 16) * np.sin(a)
+            x1, y1 = cx + (r - 2) * np.cos(a), 364 + (r - 2) * np.sin(a)
             d.line([x0, y0, x1, y1], fill=(96, 108, 124), width=3)
     d.line([(0, 60), (PANEL_W, 60)], fill=(24, 29, 37), width=1)
     return im
@@ -101,14 +121,14 @@ def oem_overlay(im):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--cy", type=float, default=374.0)
+    ap.add_argument("--cy", type=float, default=342.0)
     ap.add_argument("--ry-top", type=float, default=354.0)
-    ap.add_argument("--ry-bottom", type=float, default=408.0)
-    ap.add_argument("--feather", type=float, default=168.0)
-    ap.add_argument("--fade-top", type=float, default=0.0)
-    ap.add_argument("--fade-bottom", type=float, default=0.0)
+    ap.add_argument("--ry-bottom", type=float, default=384.0)
+    ap.add_argument("--feather", type=float, default=130.0)
+    ap.add_argument("--fade-top", type=float, default=108.0)
+    ap.add_argument("--fade-bottom", type=float, default=64.0)
     ap.add_argument("--feather-top", type=float, default=0.0)
-    ap.add_argument("--quad", default="144,0,1632,720")
+    ap.add_argument("--quad", default="144,32,1632,608")
     ap.add_argument("--out", default=".")
     a = ap.parse_args()
     qx, qy, qw, qh = (int(v) for v in a.quad.split(","))

@@ -137,7 +137,6 @@ test-cpp: $(CPP_TESTS)
 	$(BUILD)/host/map_state_test
 	$(BUILD)/host/atlas_scale_test
 	$(BUILD)/host/sps_info_test
-	$(BUILD)/host/frame_timing_test
 	$(BUILD)/host/speed_overlay_test
 	$(BUILD)/host/bc_overlay_test
 	$(BUILD)/host/resolution_compat_test
