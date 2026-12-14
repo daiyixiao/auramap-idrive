@@ -1156,11 +1156,12 @@ static void hud_trip_card()
 
     const crs::Layer *panel_card = nullptr, *hud_card = nullptr;
     for (const crs::Layer *x : b.svc->compositor().layers()) {
-        if (std::string(x->kind()) != "video" || x->params.klass == crs::Klass::Content)
+        if (x->params.klass == crs::Klass::Content)
             continue;
-        if (x->target() == 1 && x->params.rect.w == 480 && x->params.rect.h == 72)
+        if (x->target() == 1 && std::string(x->kind()) == "video" && x->params.rect.w == 480 && x->params.rect.h == 72)
             panel_card = x;
-        if (x->target() == 2 && x->params.rect.w == 400 && x->params.rect.h == 72)
+        if (x->target() == 2 && (std::string(x->kind()) == "image" || std::string(x->kind()) == "video") &&
+            x->params.rect.w == 400 && x->params.rect.h == 72)
             hud_card = x;
     }
     ok("hud trip: the panel keeps its own card", panel_card && panel_card->params.rect.x == 720);
@@ -1175,12 +1176,13 @@ static void hud_trip_card()
         ok("hud trip: a layer of its own, not a piece of the map",
            hud_card->params.klass == crs::Klass::Overlay);
     }
-    /* Plate-less: the card's alpha is its own content, uploaded as an r8. */
+    /* Plate-less: the card's alpha is its own RGBA content (or R8 mask). */
     crs::FakeGraph *hg = b.gpu.graph("hud");
     bool hud_mask = false;
     if (hg)
         for (const auto &kv : hg->shown.buffers)
-            hud_mask = hud_mask || (kv.second.f == crs::TexFormat::R8 && kv.second.px.size() == 400u * 72);
+            hud_mask = hud_mask || (kv.second.f == crs::TexFormat::RGBA8 && kv.second.px.size() == 400u * 72 * 4) ||
+                       (kv.second.f == crs::TexFormat::R8 && kv.second.px.size() == 400u * 72);
     ok("hud trip: no glass, the reading carries its own alpha", hud_mask);
 
     GuidanceStore::instance().set_test(0);
@@ -1368,7 +1370,7 @@ static void id7_guidance_visibility_and_crop()
     pump(1400, true);
     const crs::Layer *p_turn = find_layer(1, "video", 416, 132);
     const crs::Layer *p_trip = find_layer(1, "video", 480, 68);
-    const crs::Layer *h_turn = find_layer(2, "image", 304, 104);
+    const crs::Layer *h_turn = find_layer(2, "image", 304, 80);
     const crs::Layer *h_trip = find_layer(2, "image", 304, 44);
     /* Map mode (panel-safe, hud_cards_only): HUD has no map, so turn & trip
      * cards stack compactly on the right half (408,196 and 408,310). */

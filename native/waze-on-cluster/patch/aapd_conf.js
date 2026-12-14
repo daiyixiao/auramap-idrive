@@ -32,7 +32,7 @@
  * Node 8 on the unit, no dependencies. */
 'use strict';
 
-var DENSITY_MIN = 150, DENSITY_MAX = 400, DENSITY_STEP = 10, DEFAULT_DPI = 180;
+var DENSITY_MIN = 150, DENSITY_MAX = 400, DENSITY_STEP = 10, DEFAULT_DPI = 180, CLUSTER_FPS = 30;
 var CARDS = ['shown', 'hidden'], DEFAULT_CARD = 'shown';
 var DENSITIES = [];
 for (var d = DENSITY_MIN; d <= DENSITY_MAX; d += DENSITY_STEP) DENSITIES.push(d);
@@ -129,7 +129,7 @@ function mm(px, dpi) { return Math.round(px / dpi * 25.4 * 1000) / 1000; }
 
 /* The values the edit at dpi and card sets, by key path, with the codec
  * definition at `codec`. */
-function wanted(codec, dpi, card) {
+function wanted(codec, dpi, card, keepFps, spans) {
     var g = GEOMETRY[card], w = {};
     w[codec + 'CODEC_WIDTH'] = g.codec.w;
     w[codec + 'CODEC_HEIGHT'] = g.codec.h;
@@ -141,6 +141,7 @@ function wanted(codec, dpi, card) {
     w[codec + 'OFFSET_TOP_TARGET_VIEWPORT'] = g.ui.y;
     w[codec + 'WIDTH_TARGET_VIEWPORT'] = g.ui.w;
     w[codec + 'HEIGHT_TARGET_VIEWPORT'] = g.ui.h;
+    if (!keepFps && spans && spans[codec + 'FRAME_RATE']) w[codec + 'FRAME_RATE'] = CLUSTER_FPS;
     w[DIMS + 'SA_PHYSICALDENSITY'] = dpi;
     w[DIMS + 'SA_OFFSET_LEFTPIXELS'] = g.safe.x;
     w[DIMS + 'SA_OFFSET_TOPPIXELS'] = g.safe.y;
@@ -166,12 +167,12 @@ function layout(text) {
 function check(text) { return layout(text).err || null; }
 
 /* The original's text edited for dpi and card, or throws why it cannot be. */
-function transform(text, dpi, card) {
+function transform(text, dpi, card, keepFps) {
     if (DENSITIES.indexOf(dpi) < 0) throw new Error('density ' + dpi + ' is not ' + DENSITY_MIN + '-' + DENSITY_MAX + ' in steps of ' + DENSITY_STEP);
     if (CARDS.indexOf(card) < 0) throw new Error('card ' + card + ' is not one of ' + CARDS.join(', '));
     var l = layout(text);
     if (l.err) throw new Error(l.err);
-    return setNumbers(text, l.spans, wanted(l.codec, dpi, card));
+    return setNumbers(text, l.spans, wanted(l.codec, dpi, card, keepFps, l.spans));
 }
 
 /* /etc/aapd.conf of MGU P18_23w44.2-1-3, aapd 22.39.3's: its SHA-256 and
@@ -194,6 +195,7 @@ function stockOriginal(text) {
     var l = layout(text), w = {};
     if (l.err) return null;
     Object.keys(PROVEN.codec).forEach(function (k) { w[l.codec + k] = PROVEN.codec[k]; });
+    if (l.spans[l.codec + 'FRAME_RATE']) w[l.codec + 'FRAME_RATE'] = '60';
     Object.keys(PROVEN.dims).forEach(function (k) { w[DIMS + k] = PROVEN.dims[k]; });
     var out;
     try { out = setNumbers(text, l.spans, w); } catch (e) { return null; }
@@ -216,9 +218,14 @@ function setNumbers(text, spans, w) {
 /* {dpi, card} of `cur` when it is the edit of `orig` at one of DENSITIES
  * and CARDS, else null. */
 function edited(orig, cur) {
+    var l = layout(orig);
+    var hasFps = !l.err && !!l.spans[l.codec + 'FRAME_RATE'];
     for (var c = 0; c < CARDS.length; c++) {
         for (var i = 0; i < DENSITIES.length; i++) {
-            try { if (transform(orig, DENSITIES[i], CARDS[c]) === cur) return { dpi: DENSITIES[i], card: CARDS[c] }; } catch (e) { return null; }
+            try {
+                if (transform(orig, DENSITIES[i], CARDS[c]) === cur) return { dpi: DENSITIES[i], card: CARDS[c], fps: hasFps ? CLUSTER_FPS : null };
+                if (transform(orig, DENSITIES[i], CARDS[c], true) === cur) return { dpi: DENSITIES[i], card: CARDS[c], fps: null };
+            } catch (e) { return null; }
         }
     }
     return null;
@@ -242,7 +249,7 @@ function otherFile(cur, orig) {
 }
 
 module.exports = {
-    GEOMETRY: GEOMETRY, DENSITIES: DENSITIES, DEFAULT_DPI: DEFAULT_DPI,
+    GEOMETRY: GEOMETRY, DENSITIES: DENSITIES, DEFAULT_DPI: DEFAULT_DPI, CLUSTER_FPS: CLUSTER_FPS,
     DENSITY_MIN: DENSITY_MIN, DENSITY_MAX: DENSITY_MAX, DENSITY_STEP: DENSITY_STEP, CARDS: CARDS, DEFAULT_CARD: DEFAULT_CARD,
     PROVEN: PROVEN, check: check, transform: transform, edited: edited, stockOriginal: stockOriginal, otherFile: otherFile, srcCrop: srcCrop,
 };

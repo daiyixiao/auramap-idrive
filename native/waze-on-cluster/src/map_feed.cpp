@@ -720,15 +720,23 @@ void MapFeed::make_layer()
         shape_.radius = cfg_.hud_round_corners ? (sh / 12 > 6 ? sh / 12 : 6) : 0;
         shape_.black = cfg_.hud_black_background;
         if (hud_square_.set()) {
-            /* A square of map, not the whole frame squeezed into one: the
-       * bottom-aligned 84% square of the picture, skipping the phone's
-       * top banner rows so the ego arrow sits cleanly in the lower-middle
-       * clear band between the top turn card and bottom arrival strip. */
-      const uint32_t sq = std::min(cfg_.video.w, std::max(sw, (cfg_.video.h * 84u / 100u) & ~3u));
-            shape_.crop_w = sq;
-            shape_.crop_h = sq;
-            shape_.crop_x = ((cfg_.video.w - sq) / 2u) & ~1u;
-      shape_.crop_y = (cfg_.video.h - sq) & ~1u;
+            /* Crop the 1632x720 stream proportionally to the HUD map rectangle
+             * centred on the ego vehicle arrow (~60% down the frame) so the
+             * car sits in the middle of the rectangle. */
+            const uint32_t cw = std::min(cfg_.video.w, std::max(sw, (cfg_.video.w * 56u / 100u) & ~3u));
+            uint32_t ch = (uint32_t)(((uint64_t)cw * sh) / sw) & ~1u;
+            if (ch < sh)
+                ch = sh;
+            if (ch > cfg_.video.h)
+                ch = cfg_.video.h & ~1u;
+            const uint32_t cy_center = cfg_.video.h * 60u / 100u;
+            uint32_t cy = cy_center > ch / 2u ? cy_center - ch / 2u : 0u;
+            if (cy + ch > cfg_.video.h)
+                cy = cfg_.video.h - ch;
+            shape_.crop_w = cw;
+            shape_.crop_h = ch;
+            shape_.crop_x = ((cfg_.video.w - cw) / 2u) & ~1u;
+            shape_.crop_y = cy & ~1u;
         }
     } else if (drawn_target() == "map" && !cfg_.rect.set() && cfg_.video.w > sw && cfg_.video.h > sh &&
                sw >= 64 && sh >= 32) {
@@ -1194,7 +1202,7 @@ bool hud_square_rect(const FullViewPlan &fv, uint32_t tw, uint32_t th, const crk
      * it rather than above and below, so their gap says nothing about it. */
     if (fv.hud_square.set()) {
         const MapRect r = fv.hud_square;
-        if (!r.w || r.w != r.h || !r.fits(tw, th))
+        if (!r.w || !r.h || !r.fits(tw, th))
             return false;
         *out = r;
         return true;
@@ -1458,16 +1466,9 @@ void MapFeed::make_guidance_pod(const FullViewPlan &fv, const crk::QuadRect &q, 
          * a soft dark translucent rounded pill so they read cleanly over busy
          * map tiles without sampling the scaled video frame. */
         if (on_hud) {
-            const bool on_map = !cfg_.hud_cards_only && pod.hud_anchor <= 1;
-            ps.pod.plate = on_map ? pod.plate : false;
-            if (on_map && ps.pod.plate) {
-                ps.pod.blur = 0;
-                ps.pod.liquid = false;
-                if (ps.pod.alpha > 192)
-                    ps.pod.alpha = 185;
-                if (ps.pod.feather > 12)
-                    ps.pod.feather = 12;
-            }
+            /* Keep HUD cards plate-less (transparent text/icons with dark
+             * outline) so they never block windshield visibility over the map. */
+            ps.pod.plate = false;
         }
         if (ps.layer || !layer_ || !pod.enabled)
             continue;

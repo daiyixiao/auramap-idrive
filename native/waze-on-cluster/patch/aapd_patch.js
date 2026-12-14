@@ -298,13 +298,17 @@ function confNotOriginal(text) {
     return conf.check(text) || (conf.edited(text, text) ? 'it holds our geometry without our backup' : null);
 }
 
+function geometryOf(g) {
+    return g.dpi + ' dpi, card ' + g.card + ', crop ' + conf.srcCrop(g.card, g.dpi) + ', ' + (g.fps ? g.fps + ' fps' : 'frame rate as shipped');
+}
+
 function geometryText(cur, b) {
     if (!cur) return 'MISSING';
     var text = cur.toString('utf8');
     if (!b || b.err) { var why = confNotOriginal(text); return why ? 'UNKNOWN (' + why + ')' : 'ORIGINAL'; }
     if (cur.equals(b.buf)) return 'ORIGINAL';
     var g = conf.edited(b.buf.toString('utf8'), text);
-    return g ? 'PATCHED (' + g.dpi + ' dpi, card ' + g.card + ', crop ' + conf.srcCrop(g.card, g.dpi) + ')' : 'UNKNOWN (not our edit of the backup)';
+    return g ? 'PATCHED (' + geometryOf(g) + ')' : 'UNKNOWN (not our edit of the backup)';
 }
 
 function line(k, v) { process.stdout.write((k + ':                ').slice(0, 17) + v + '\n'); }

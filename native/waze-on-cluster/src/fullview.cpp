@@ -965,8 +965,8 @@ bool FullViewEngine::load_profile(const std::string &path, std::string *err)
                 return false;
             }
             const MapRect &hq = p.hud_square;
-            if (!hq.set() || (hq.w & 3u) || hq.w != hq.h || hq.w < 64 || hq.w > 720) {
-                *err = "hud_square_rect needs a square W = H, a multiple of 4, 64 to 720";
+            if (!hq.set() || (hq.w & 3u) || (hq.h & 3u) || hq.w < 64 || hq.h < 64 || hq.w > 720 || hq.h > 480) {
+                *err = "hud_square_rect needs W,H multiples of 4, W 64..720 and H 64..480";
                 return false;
             }
         }

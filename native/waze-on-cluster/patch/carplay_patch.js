@@ -136,6 +136,7 @@ var RES_DEFAULT = { w: 1088, h: 480, mmw: 138, mmh: 61 };
  * to inside the gauge mask's lower edge. Other --res sizes scale it. */
 var SAFE_DEFAULT = { x: 286, y: 72, w: 504, h: 368 };
 var EDITS = ['variant', 'sink', 'selfstart', 'res'];
+var OPTIONAL = ['mapurl', 'fps'];
 
 function sha256(buf) { return crypto.createHash('sha256').update(buf).digest('hex'); }
 function die(msg) { process.stderr.write('error: ' + msg + '\n'); process.exit(1); }
@@ -250,18 +251,24 @@ function writeRes(buf, r, g) {
 function safeText(g) { return 'safe ' + g.safew + 'x' + g.safeh + ' at ' + g.safex + ',' + g.safey; }
 function geomText(g) { return g.w + 'x' + g.h + ' at ' + g.mmw + 'x' + g.mmh + 'mm, ' + safeText(g); }
 
+function fpsState(m) {
+    if (!m.ok) return { state: 'absent', reason: m.reason };
+    return { state: m.is === 'stock' ? 'original' : 'patched', sites: [[m.site, m.patchedBytes]], stockFps: m.stockFps };
+}
+
 function classify(buf) {
     var loc = locator.locate(buf);
     if (!loc.elf) return { ok: false, reason: loc.reason, loc: loc, size: buf.length };
     return { ok: true, loc: loc, size: buf.length, variant: variantState(buf, loc.variant), sink: sinkState(buf, loc.sink),
-             selfstart: selfstartState(buf, loc.selfstart), res: resState(buf, loc.res), mapurl: mapUrlState(loc.mapurl) };
+             selfstart: selfstartState(buf, loc.selfstart), res: resState(buf, loc.res), mapurl: mapUrlState(loc.mapurl),
+             fps: fpsState(loc.fps) };
 }
 
 /* Why the patcher does not recognise the build: [] when every edit is found
  * and reads as stock or as this patch. */
 function unrecognised(c) {
     if (!c.ok) return [c.reason];
-    return EDITS.concat(['mapurl']).filter(function (e) { return c[e].state === 'unknown'; }).map(function (e) { return c[e].reason; });
+    return EDITS.concat(OPTIONAL).filter(function (e) { return c[e].state === 'unknown'; }).map(function (e) { return c[e].reason; });
 }
 function brief(reasons) { return reasons[0] + (reasons.length > 1 ? ' (+' + (reasons.length - 1) + ' more)' : ''); }
 
@@ -270,7 +277,9 @@ function brief(reasons) { return reasons[0] + (reasons.length > 1 ? ' (+' + (rea
 function notPristine(c, buf) {
     var bad = unrecognised(c);
     if (bad.length) return brief(bad);
-    var edited = EDITS.filter(function (e) { return c[e].state !== 'original'; }).concat(c.mapurl.state === 'patched' ? ['mapurl'] : []);
+    var edited = EDITS.filter(function (e) { return c[e].state !== 'original'; }).concat(
+        c.mapurl.state === 'patched' ? ['mapurl'] : [],
+        c.fps.state === 'patched' ? ['fps'] : []);
     if (edited.length) return edited.join(', ') + ' edited';
     var proven = PROVEN[c.loc.buildId], hash = sha256(buf);
     return proven && hash !== proven.sha256 ? 'sha256 ' + proven.sha256 + ', got ' + hash : null;
@@ -278,7 +287,7 @@ function notPristine(c, buf) {
 
 function oursIn(c) {
     return c.ok && (c.variant.state === 'patched' || c.sink.state === 'redirected' || c.selfstart.state === 'patched' || c.res.state === 'patched' ||
-        c.mapurl.state === 'patched' || c.mapurl.state === 'unknown');
+        c.mapurl.state === 'patched' || c.mapurl.state === 'unknown' || c.fps.state === 'patched');
 }
 
 function label(c) {
@@ -297,7 +306,9 @@ function located(loc) {
  * edit's where the locator finds it: apply changes only these, and revert
  * restores only these, so changes another tool made elsewhere stay. */
 function regions(c) {
-    return located(c.loc).concat(c.mapurl.sites ? c.mapurl.sites.map(function (s) { return [s[0], s[1].length / 2]; }) : []);
+    var out = located(c.loc);
+    OPTIONAL.forEach(function (e) { if (c[e].sites) out = out.concat(c[e].sites.map(function (s) { return [s[0], s[1].length / 2]; })); });
+    return out;
 }
 
 /* Two classified images are the same build: the same size, build-id and
@@ -320,6 +331,9 @@ function describe(name, s) {
     if (name === 'sink') return s.state === 'original' ? 'ORIGINAL (2nd stream -> AVB stream 15)' : 'REDIRECTED -> ' + s.url;
     if (name === 'mapurl') return s.state === 'absent' ? 'NOT APPLIED (' + s.reason + ')' : s.state === 'original'
         ? 'ORIGINAL (the phone streams the cluster map once a route starts)' : 'PATCHED (the phone streams the cluster map from connect: ' + MAP_URL + ')';
+    if (name === 'fps') return s.state === 'absent' ? 'NOT APPLIED (' + s.reason + ')'
+        : s.state === 'original' ? 'ORIGINAL (the phone may send the cluster map ' + s.stockFps + ' frames a second)'
+        : 'PATCHED (the phone may send the cluster map ' + locator.CLUSTER_FPS + ' frames a second)';
     if (name === 'selfstart') return s.state === 'original' ? 'ORIGINAL (waits for NavController; stream never starts)' : 'SELF-START (CarPlay starts the cluster stream itself)';
     return s.state === 'original' ? 'ORIGINAL (IC_HIGH advertises ' + s.res.w + 'x' + s.res.h + ')' : 'PATCHED (IC_HIGH advertises ' + geomText(s.res) + ')';
 }
@@ -353,7 +367,7 @@ function cmdStatus(target, codingFile) {
     line('known', bad.length ? 'NO — ' + brief(bad) : bakWhy ? 'NO — ' + bakWhy
         : notPristine(c, buf) ? 'yes, modified build' : 'yes, pristine ' + label(c));
     line('proven', PROVEN[c.loc.buildId] ? 'yes' : 'no');
-    EDITS.concat(['mapurl']).forEach(function (e) { line(e, describe(e, c[e])); });
+    EDITS.concat(OPTIONAL).forEach(function (e) { line(e, describe(e, c[e])); });
     line('backup', hasBak ? bak : 'none');
 }
 
@@ -373,8 +387,9 @@ function cmdProbe(target) {
             ' (builder ' + hex(loc.res.builder) + '): ',
         mapurl: loc.mapurl.ok && 'string ' + hex(loc.mapurl.slot) + ' (' + loc.mapurl.len + ' bytes, log ' + hex(loc.mapurl.log) + '), initial URL ' +
             hex(loc.mapurl.lea) + ' (display builder ' + hex(loc.mapurl.builder) + '): ',
+        fps: loc.fps.ok && 'site ' + hex(loc.fps.site) + ' (' + loc.fps.len + ' bytes, builder ' + hex(loc.fps.builder) + ', getter ' + hex(loc.fps.getter) + '): ',
     };
-    EDITS.concat(['mapurl']).forEach(function (e) { line(e, (at[e] || '') + describe(e, c[e])); });
+    EDITS.concat(OPTIONAL).forEach(function (e) { line(e, (at[e] || '') + describe(e, c[e])); });
     var bad = unrecognised(c);
     line('patchable', bad.length ? 'no — ' + bad.join('; ') : 'yes');
 }
@@ -583,9 +598,11 @@ function cmdApply(target, panel, capture, sink, res, safe, yes, unproven, coding
         put(resText, o, (wantRes ? resWant : orig).slice(o, o + 8));
     });
 
-    /* The map URL edit, in every mode, where the build has it. */
+    /* The map URL and max FPS edits, in every mode, where the build has them. */
     var mapUrl = c.mapurl.state !== 'absent';
+    var fpsEdit = c.fps.state !== 'absent';
     if (mapUrl) c.mapurl.sites.forEach(function (s) { put('map URL -> ' + MAP_URL, s[0], Buffer.from(s[1], 'hex')); });
+    if (fpsEdit) c.fps.sites.forEach(function (s) { put('max FPS -> ' + locator.CLUSTER_FPS, s[0], Buffer.from(s[1], 'hex')); });
 
     var rec = applyRecord(record.current(target), !!PROVEN[loc.buildId], coding, c, mapUrl);
     if (changed.length === 0) {
@@ -601,6 +618,7 @@ function cmdApply(target, panel, capture, sink, res, safe, yes, unproven, coding
         : cc.selfstart.state !== 'patched' ? 'self-start'
         : cc.res.state !== (wantRes ? 'patched' : 'original') ? 'resolution'
         : cc.mapurl.state !== (mapUrl ? 'patched' : 'absent') ? 'map URL'
+        : cc.fps.state !== (fpsEdit ? 'patched' : 'absent') ? 'max FPS'
         : !onlyRegionsDiffer(buf, out, regions(c)) ? 'bytes outside the edit regions' : null;
     if (wrong) die('refusing: the edited binary does not verify (' + wrong + '); no change made');
 
@@ -655,7 +673,7 @@ function cmdRevert(target, yes, force, dropBackup) {
     if (!yes) die('pass --yes to proceed');
     writeInPlace(target, out);
     var after = readTarget(target), ca = regionWise ? classify(after) : null;
-    if (!after.equals(out) || (ca && (!ca.ok || ca.mapurl.state === 'patched' || mapUrlLeft(after, p.bc).length ||
+    if (!after.equals(out) || (ca && (!ca.ok || ca.mapurl.state === 'patched' || ca.fps.state === 'patched' || mapUrlLeft(after, p.bc).length ||
         EDITS.some(function (e) { return ca[e].state !== 'original'; })))) die('restore verification failed');
     record.ensure(target, revRec);
     process.stdout.write(after.equals(orig) ? 'restored OK. sha256 now ' + b.hash + '\n'
@@ -681,7 +699,8 @@ function cmdVerify(target) {
         ', sink ' + (c.sink.state === 'original' ? 'original (AVB 15)' : c.sink.url) +
         ', self-start ' + (c.selfstart.state === 'patched' ? 'on' : 'off') +
         ', res ' + (c.res.state === 'patched' ? c.res.res.w + 'x' + c.res.res.h : 'stock') +
-        ', map URL ' + (c.mapurl.state === 'patched' ? 'on' : c.mapurl.state === 'original' ? 'off' : 'n/a') + '\n');
+        ', map URL ' + (c.mapurl.state === 'patched' ? 'on' : c.mapurl.state === 'original' ? 'off' : 'n/a') +
+        ', max FPS ' + (c.fps.state === 'patched' ? locator.CLUSTER_FPS : c.fps.state === 'original' ? 'stock' : 'n/a') + '\n');
 }
 
 function fsyncFile(path) {

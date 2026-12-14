@@ -37,14 +37,14 @@ function parseElf(buf) {
     var elf = { load: [], exec: null, eh: null, notes: [], dyn: null, dynBad: false };
     for (var i = 0; i < phnum; i++) {
         var o = phoff + i * phentsize, type = buf.readUInt32LE(o);
-        var seg = { off: u64(buf, o + 8), va: u64(buf, o + 16), size: u64(buf, o + 32) };
+        var seg = { off: u64(buf, o + 8), va: u64(buf, o + 16), size: u64(buf, o + 32), flags: buf.readUInt32LE(o + 4) };
         if (seg.off === null || seg.va === null || seg.size === null || seg.off + seg.size > buf.length) {
             if (type === 2) elf.dynBad = true;          /* a PT_DYNAMIC outside the file */
             continue;
         }
         if (type === 1) {                               /* PT_LOAD; PF_X marks the code */
             elf.load.push(seg);
-            if ((buf.readUInt32LE(o + 4) & 1) && !elf.exec) elf.exec = { off: seg.off, end: seg.off + seg.size };
+            if ((seg.flags & 1) && !elf.exec) elf.exec = { off: seg.off, end: seg.off + seg.size };
         } else if (type === 0x6474e550) elf.eh = seg;   /* PT_GNU_EH_FRAME */
         else if (type === 4) elf.notes.push(seg);       /* PT_NOTE */
         else if (type === 2) elf.dyn = seg;             /* PT_DYNAMIC */
@@ -84,6 +84,7 @@ function Image(buf, elf) {
     this.dyn = elf.dyn;
     this.dynBad = elf.dynBad;
     this.callIndex = null;
+    this.flows = {};
 }
 Image.prototype.va = function (off) {
     for (var i = 0; i < this.load.length; i++) {
@@ -135,6 +136,45 @@ Image.prototype.callers = function (to) {
         this.callIndex = idx;
     }
     return this.callIndex[to] || [];
+};
+
+Image.prototype.flow = function (fn) {
+    if (!(fn.off in this.flows)) this.flows[fn.off] = X86.flow(this.buf, fn.off, fn.end, this.exec.off, this.exec.end);
+    return this.flows[fn.off];
+};
+
+Image.prototype.branchesInto = function (lo, hi, calls, hole) {
+    var buf = this.buf, end = this.exec.end, out = [];
+    for (var p = this.exec.off; p + 5 <= end; p++) {
+        var c = buf[p], t;
+        if (c === 0xe9 || (calls && c === 0xe8)) t = p + 5 + buf.readInt32LE(p + 1);
+        else if (c === 0x0f && p + 6 <= end && buf[p + 1] >= 0x80 && buf[p + 1] <= 0x8f) t = p + 6 + buf.readInt32LE(p + 2);
+        else continue;
+        if (t >= lo && t <= hi) out.push({ at: p, to: t });
+    }
+    var h0 = Math.min(lo, hole ? hole[0] : lo), h1 = Math.max(hi + 1, hole ? hole[1] : hi + 1);
+    var from = Math.max(this.exec.off, lo - 129), to = Math.min(end, hi + 127);
+    function scanPiece(a, b, decode) {
+        var ins = decode ? linear(buf, a, b) : null;
+        if (ins) ins.forEach(function (x) {
+            if ((x.i.kind === 'jmp' || x.i.kind === 'jcc') && x.i.to >= lo && x.i.to <= hi && x.at >= from && x.at < to) out.push({ at: x.at, to: x.i.to });
+        });
+        else for (var q = Math.max(a, from); q < Math.min(b, to) && q + 2 <= end; q++) {
+            var o = buf[q];
+            if (!(o === 0xeb || (o >= 0x70 && o <= 0x7f) || (o >= 0xe0 && o <= 0xe3))) continue;
+            var t2 = q + 2 + buf.readInt8(q + 1);
+            if (t2 >= lo && t2 <= hi) out.push({ at: q, to: t2 });
+        }
+    }
+    var first = this.starts.length ? this.off(this.starts[0]) : null;
+    for (p = from; p < to;) {
+        var fn = this.func(p), a = fn ? fn.off : p, b = fn ? fn.end : first !== null && first > p && first < to ? first : to;
+        if (b <= p) b = p + 1;
+        if (a < h0) scanPiece(a, Math.min(b, h0), !!fn);
+        if (b > h1) scanPiece(Math.max(a, h1), b, !!fn);
+        p = b;
+    }
+    return out;
 };
 
 /* Function start addresses from .eh_frame_hdr's search table (version 1,
@@ -667,7 +707,217 @@ function locateMapUrl(im, res, sp, r, rela) {
     };
 }
 
+/* ---- Edit 7: the cluster display's maximum frame rate ------------------- */
+
+var CLUSTER_FPS = 30, FPS_SITE = 7, FPS_MAX = 240;
+var MOV_EAX_RAX = [0x8b, 0x00], XCHG_AX = [0x66, 0x90];
+
+function rel32(im, next, to) {
+    var d = im.va(to) - im.va(next);
+    return [d & 0xff, (d >>> 8) & 0xff, (d >>> 16) & 0xff, (d >>> 24) & 0xff];
+}
+
+function constGetter(im, to) {
+    var fn = im.func(to), buf = im.buf;
+    if (!fn || fn.off !== to) return { err: 'not a function start' };
+    if (fn.end - fn.off > 0x40) return { err: 'longer than 0x40 bytes' };
+    var ins = linear(buf, fn.off, fn.end), c = null, leas = 0, jumps = [];
+    if (!ins) return { err: 'not decoded' };
+    for (var k = 0; k < ins.length; k++) {
+        var x = ins[k];
+        if (x.i.kind === 'exit') break;
+        if (x.i.kind === 'jcc') { jumps.push(x.i.to); continue; }
+        if (x.i.kind !== 'op') return { err: 'a ' + x.i.kind + ' before its ret' };
+        if (buf[x.at + 1] === 0x8d && (buf[x.at] & 0xfb) === 0x48 && (buf[x.at + 2] & 0xc7) === 0x05) {
+            leas++;
+            if (buf[x.at] === 0x48 && buf[x.at + 2] === 0x05) c = leaVa(im, x.at + 3, x.at + 7);
+        } else if (leas && x.i.w.indexOf(0) >= 0) return { err: 'rax written after its lea' };
+    }
+    if (k === ins.length || !ins[k].i.ret) return { err: 'no ret' };
+    if (leas !== 1 || c === null) return { err: 'not one lea rax,[rip+C] before its ret' };
+    var ret = ins[k];
+    for (var j = 0; j < jumps.length; j++) {
+        var t = jumps[j], call = ins.filter(function (y) { return y.at === t && (y.i.kind === 'call' || y.i.kind === 'icall'); })[0];
+        if (t <= ret.at || !call) return { err: 'a branch before its ret not to a call past it' };
+        var imp = callImport(im, call);
+        if (imp.err) return { err: 'a branch before its ret to ' + imp.err };
+        if (imp.name !== '__stack_chk_fail') return { err: 'a branch before its ret to a call of another function than __stack_chk_fail' };
+    }
+    var seg = im.load.filter(function (s) { return c >= s.va && c + 4 <= s.va + s.size; })[0];
+    if (!seg) return { err: 'its constant outside the loaded segments' };
+    if (seg.flags & 2) return { err: 'its constant writable' };
+    var off = im.off(c);
+    return { off: to, c: off, value: buf.readUInt32LE(off) };
+}
+
+function fpsUse(im, fn, ins, k) {
+    var buf = im.buf, s = ins[k + 1], m = s && s.i.mem;
+    if (!s || buf[s.at] !== 0x89 || ((buf[s.at + 1] >> 3) & 7) !== 0 || !m || (m.base !== 5 && m.base !== 4) || m.index >= 0)
+        return { reason: 'not spilled to an rbp or rsp slot' };
+    var base = m.base, disp = m.disp, flow = null;
+    function stack() {
+        if (flow === null) flow = im.flow(fn) || false;
+        return flow;
+    }
+    function slotAt(x) {
+        if (base === 4) return disp;
+        var st = stack() && flow.at(x.at);
+        return st && st[5] !== null && st[5] !== undefined ? st[5] + disp : null;
+    }
+    function overlaps(a, n) { return n === null || (a < disp + 4 && a + n > disp); }
+    function writes(x) {
+        var xm = x.i.mem;
+        if (x.i.strStore) return 'a string store';
+        if (!xm || !(x.i.store || x.i.lea)) return null;
+        var kind = x.i.lea ? 'an lea' : 'a store', what = x.i.lea ? 'its slot\'s address taken' : 'its slot written';
+        var n = x.i.lea ? 1 : xm.size;
+        if (xm.base === -2) return null;
+        var st = null;
+        function stackAt() { return st || (st = stack() && flow.at(x.at)); }
+        if (xm.index >= 0) {
+            if (xm.base === base) return kind + ' indexed off ' + (base === 5 ? 'rbp' : 'rsp');
+            if (xm.index === base) return kind + ' indexed by ' + (base === 5 ? 'rbp' : 'rsp');
+            if (!stackAt()) return kind + ' indexed where the stack is not followed';
+            if ((xm.base >= 0 && st[xm.base] !== null) || st[xm.index] !== null) return kind + ' indexed into the frame';
+            return null;
+        }
+        if (xm.base === base) return overlaps(xm.disp, n) ? what : null;
+        if (xm.base < 0) return null;
+        if (!stackAt()) return kind + ' through another register than ' + (base === 5 ? 'rbp' : 'rsp') + ' where the stack is not followed';
+        var b = st[xm.base];
+        if (b === null || b === undefined) return null;
+        var slot = slotAt(x);
+        if (slot === null) return kind + ' into the frame where the slot is not placed';
+        return overlaps(b + xm.disp - slot + disp, n) ? what : null;
+    }
+    for (var j = k + 2; j < ins.length; j++) {
+        var x = ins[j], xm = x.i.mem;
+        if (buf[x.at] === 0x8b && xm && xm.base === base && xm.index < 0 && xm.disp === disp && ((buf[x.at + 1] >> 3) & 7) === 1) break;
+        if (x.i.kind !== 'op' && x.i.kind !== 'call') return { reason: 'a branch before its slot is loaded into ecx' };
+        if (base === 4 && (x.i.push || x.i.unknownRsp || x.i.w.indexOf(4) >= 0)) return { reason: 'rsp moved before its rsp slot is loaded into ecx' };
+        if (base === 5 && x.i.w.indexOf(5) >= 0) return { reason: 'rbp written before its slot is loaded into ecx' };
+        var why = writes(x);
+        if (why) return { reason: why + ' before it is loaded into ecx' };
+        if (x.i.push || x.i.kind === 'call') {
+            var at = slotAt(x);
+            if (at === null) return { reason: 'its slot not placed against rsp before a ' + (x.i.push ? 'push' : 'call') };
+            if (at < 0) return { reason: 'its slot below rsp at a ' + (x.i.push ? 'push' : 'call') };
+        }
+    }
+    if (j === ins.length) return { reason: 'its slot never loaded into ecx' };
+    for (j++; j < ins.length; j++) {
+        x = ins[j];
+        if (x.i.kind === 'call') return { ctor: x.i.to };
+        if (x.i.kind !== 'op' || x.i.w.indexOf(1) >= 0) return { reason: 'ecx written or a branch between its load and the next call' };
+    }
+    return { reason: 'no call after its load into ecx' };
+}
+
+function fpsSites(im, fn) {
+    var buf = im.buf, ins = linear(buf, fn.off, fn.end), out = [], missed = [];
+    if (!ins) return null;
+    for (var k = 0; k + 1 < ins.length; k++) {
+        var x = ins[k], y = ins[k + 1], getter = null, imm = null;
+        if (y.i.len !== 2) continue;
+        if (x.i.kind === 'call' && buf[x.at] === 0xe8 && x.i.len === 5 && buf[y.at] === MOV_EAX_RAX[0] && buf[y.at + 1] === MOV_EAX_RAX[1]) {
+            getter = constGetter(im, x.i.to);
+            if (getter.err) { missed.push('read through a function that is not a constant getter (' + getter.err + ')'); continue; }
+        } else if (buf[x.at] === 0xb8 && x.i.len === 5 && buf[y.at] === XCHG_AX[0] && buf[y.at + 1] === XCHG_AX[1]) {
+            imm = buf.readUInt32LE(x.at + 1);
+        } else continue;
+        var use = fpsUse(im, fn, ins, k + 1);
+        if (use.reason) missed.push(use.reason);
+        else out.push({ at: x.at, ctor: use.ctor, getter: getter, imm: imm, ins: ins });
+    }
+    return { sites: out, missed: missed };
+}
+
+function locateFps(im, res) {
+    if (!res.ok) return { ok: false, reason: 'max FPS: no cluster display builder (' + res.reason + ')' };
+    if (res.readers.length !== 1) return { ok: false, reason: 'max FPS: ' + res.readers.length + ' cluster display builders' };
+    var fn = res.readers[0], found = fpsSites(im, fn);
+    if (!found) return { ok: false, reason: 'max FPS: the cluster display builder not decoded' };
+    var sites = found.sites;
+    if (sites.length > 1) return { ok: false, reason: 'max FPS: the cluster display builder\'s max FPS read ' + sites.length + ' times' };
+    if (!sites.length) return { ok: false, reason: 'max FPS: the cluster display builder\'s max FPS not found' + (found.missed.length ? ': ' + found.missed.join('; ') : '') };
+    var site = sites[0], getters = [];
+    im.callers(site.ctor).forEach(function (at) {
+        var g = im.func(at);
+        if (!g || g.off === fn.off || getters.some(function (x) { return x.fn === g.off; })) return;
+        ((fpsSites(im, g) || {}).sites || []).forEach(function (s) { if (s.ctor === site.ctor && s.getter) getters.push({ fn: g.off, getter: s.getter }); });
+    });
+    if (!getters.length) return { ok: false, reason: 'max FPS: no other display given its max FPS' };
+    var getter = getters[0].getter;
+    if (getters.some(function (x) { return x.getter.off !== getter.off; })) return { ok: false, reason: 'max FPS: the other displays read it from different constants' };
+    if (getter.value < 1 || getter.value > FPS_MAX) return { ok: false, reason: 'max FPS: the constant reads ' + getter.value + ', not a frame rate' };
+    if (getter.value <= CLUSTER_FPS) return { ok: false, reason: 'max FPS: the displays already ask for ' + getter.value + ', not above ' + CLUSTER_FPS };
+    var is = site.getter ? (site.getter.off === getter.off ? 'stock' : null) : site.imm === CLUSTER_FPS ? 'patched' : null;
+    if (!is) return { ok: false, reason: 'max FPS: the cluster display reads ' + (site.getter ? 'another constant than the other displays' : site.imm + ', not ' + CLUSTER_FPS) };
+    var at = site.at;
+    if (site.ins.some(function (x) { return (x.i.kind === 'jmp' || x.i.kind === 'jcc' || x.i.kind === 'call') && x.i.to > at && x.i.to < at + FPS_SITE; }) ||
+        im.branchesInto(at + 1, at + FPS_SITE - 1, true, [at, at + FPS_SITE]).length) return { ok: false, reason: 'max FPS: a branch into the site' };
+    var stock = Buffer.from([0xe8].concat(rel32(im, at + 5, getter.off), MOV_EAX_RAX));
+    var patched = Buffer.from([0xb8, CLUSTER_FPS & 0xff, (CLUSTER_FPS >>> 8) & 0xff, 0, 0].concat(XCHG_AX));
+    return {
+        ok: true, site: at, len: FPS_SITE, builder: fn.off, getter: getter.off, constant: getter.c, stockFps: getter.value, fps: CLUSTER_FPS,
+        ctor: site.ctor, is: is, stockBytes: stock.toString('hex'), patchedBytes: patched.toString('hex'),
+    };
+}
+
 /* ---- relocations and version -------------------------------------------- */
+
+function parseRelocs(im) {
+    if (im._relocs) return im._relocs;
+    var parsed = { all: null, rel: [], addends: [], sym: {}, dyn: {} };
+    if (im.dynBad) { parsed.all = 'relocations not readable'; return (im._relocs = parsed); }
+    if (!im.dyn) return (im._relocs = parsed);
+    var buf = im.buf, d = {};
+    for (var o = im.dyn.off; o + 16 <= im.dyn.off + im.dyn.size; o += 16) {
+        var tag = u64(buf, o);
+        if (tag === 0) break;
+        if (tag !== null) d[tag] = u64(buf, o + 8);
+    }
+    parsed.dyn = d;
+    if (d[22] !== undefined || (d[30] & 4)) { parsed.all = 'text relocations'; return (im._relocs = parsed); }
+    if (d[17] !== undefined || d[36] !== undefined) { parsed.all = 'relocations not readable'; return (im._relocs = parsed); }
+    [[7, 8], [23, 2]].forEach(function (t) {
+        if (d[t[0]] === undefined) return;
+        var at = d[t[0]] === null ? null : im.off(d[t[0]]), n = d[t[1]] || 0;
+        if (at === null || at + n > buf.length) { parsed.all = 'relocations not readable'; return; }
+        for (var r = at; r + 24 <= at + n; r += 24) {
+            var v = u64(buf, r), a = u64(buf, r + 16);
+            if (v !== null) { parsed.rel.push(v); parsed.sym[v] = buf.readUInt32LE(r + 12); }
+            if (a !== null) parsed.addends.push(a);
+        }
+    });
+    return (im._relocs = parsed);
+}
+
+function gotSymbol(im, va) {
+    var r = parseRelocs(im), d = r.dyn, idx = r.sym[va];
+    if (r.all || !idx || d[6] === undefined || d[5] === undefined || d[6] === null || d[5] === null) return null;
+    var symtab = im.off(d[6]), strtab = im.off(d[5]), ent = d[11] || 24, buf = im.buf;
+    if (symtab === null || strtab === null || symtab + (idx + 1) * ent > buf.length) return null;
+    var name = strtab + buf.readUInt32LE(symtab + idx * ent);
+    if (name >= buf.length || (d[10] && name >= strtab + d[10])) return null;
+    return stringAt(buf, name);
+}
+
+function callImport(im, x) {
+    var buf = im.buf, at = x.at, slot = null;
+    if (x.i.kind === 'icall' && buf[at] === 0xff && buf[at + 1] === 0x15 && x.i.len === 6) slot = leaVa(im, at + 2, at + 6);
+    else if (x.i.kind === 'call' && buf[at] === 0xe8) {
+        var p = im.rel(at + 1, at + 5);
+        if (p === null || p < im.exec.off || p >= im.exec.end) return { err: 'a call outside the code' };
+        if (p + 6 > im.exec.end) return { err: 'a call too near the end of the code for a PLT stub' };
+        if (p + 10 <= im.exec.end && buf.readUInt32BE(p) === 0xf30f1efa) p += 4;
+        if (buf[p] === 0xf2 && p + 7 <= im.exec.end) p++;
+        if (buf[p] !== 0xff || buf[p + 1] !== 0x25) return { err: 'a call of another function than __stack_chk_fail' };
+        slot = leaVa(im, p + 2, p + 6);
+    } else if (x.i.kind === 'call') return { err: 'a prefixed call, not a PLT call' };
+    else return { err: 'a call through a register or memory not a GOT slot' };
+    return { name: slot === null ? null : gotSymbol(im, slot) };
+}
 
 /* The edits the loader would rewrite: all of them with text relocations or
  * relocations this cannot read (REL, RELR, or a dynamic segment or table
@@ -676,31 +926,11 @@ function locateMapUrl(im, res, sp, r, rela) {
  * PLT) overlap; and the addends of those relocations, the addresses they
  * store. { all: why or null, edits, addends } */
 function relocated(im, regions) {
-    var out = { all: null, edits: [], addends: [] };
-    if (im.dynBad) { out.all = 'relocations not readable'; return out; }
-    if (!im.dyn) return out;
-    var buf = im.buf, d = {}, rel = [];
-    for (var o = im.dyn.off; o + 16 <= im.dyn.off + im.dyn.size; o += 16) {
-        var tag = u64(buf, o);
-        if (tag === 0) break;
-        if (tag !== null) d[tag] = u64(buf, o + 8);
-    }
-    if (d[22] !== undefined || (d[30] & 4)) { out.all = 'text relocations'; return out; }      /* DT_TEXTREL, DF_TEXTREL */
-    if (d[17] !== undefined || d[36] !== undefined) { out.all = 'relocations not readable'; return out; }   /* DT_REL, DT_RELR */
-    [[7, 8], [23, 2]].forEach(function (t) {                                  /* DT_RELA/RELASZ, DT_JMPREL/PLTRELSZ */
-        if (d[t[0]] === undefined) return;
-        var at = d[t[0]] === null ? null : im.off(d[t[0]]), n = d[t[1]] || 0;
-        if (at === null || at + n > buf.length) { out.all = 'relocations not readable'; return; }
-        for (var r = at; r + 24 <= at + n; r += 24) {
-            var v = u64(buf, r), a = u64(buf, r + 16);
-            if (v !== null) rel.push(v);
-            if (a !== null) out.addends.push(a);
-        }
-    });
+    var r = parseRelocs(im), out = { all: r.all, edits: [], addends: r.addends };
     if (out.all) return out;
     regions.forEach(function (g) {
         var va = im.va(g[1]);
-        if (va !== null && rel.some(function (v) { return v + 8 > va && v < va + g[2]; }) && out.edits.indexOf(g[0]) < 0) out.edits.push(g[0]);
+        if (va !== null && r.rel.some(function (v) { return v + 8 > va && v < va + g[2]; }) && out.edits.indexOf(g[0]) < 0) out.edits.push(g[0]);
     });
     return out;
 }
@@ -721,7 +951,7 @@ function version(buf, pkg) {
 function locate(buf) {
     var elf = parseElf(buf);
     var none = { ok: false, reason: 'not located' };
-    if (!elf.load) return { ok: false, elf: false, reason: elf.reason, buildId: null, version: null, variant: none, sink: none, selfstart: none, res: none, mapurl: none };
+    if (!elf.load) return { ok: false, elf: false, reason: elf.reason, buildId: null, version: null, variant: none, sink: none, selfstart: none, res: none, mapurl: none, fps: none };
     var im = new Image(buf, elf), str = {}, offs = [], sink = locateSink(buf), spare = spareString(buf);
     Object.keys(NAMES).forEach(function (k) {
         str[k] = namedString(buf, NAMES[k][0], NAMES[k][1], NAMES[k][2]);
@@ -737,18 +967,23 @@ function locate(buf) {
     if (out.sink.ok) regions.push(['sink', out.sink.offset, out.sink.len]);
     if (out.selfstart.ok) regions.push(['selfstart', out.selfstart.offset, 5]);
     if (out.res.ok) [out.res.mm, out.res.px, out.res.safe1, out.res.safe2].forEach(function (o) { regions.push(['res', o, 8]); });
-    var label = { variant: 'variant', sink: 'sink', selfstart: 'self-start', res: 'resolution', mapurl: 'map URL' };
+    var label = { variant: 'variant', sink: 'sink', selfstart: 'self-start', res: 'resolution', mapurl: 'map URL', fps: 'max FPS' };
     function refuse(hit) {
         Object.keys(label).forEach(function (e) {
             if (out[e] && out[e].ok && (hit.all || hit.edits.indexOf(e) >= 0))
                 out[e] = { ok: false, reason: label[e] + ': ' + (hit.all || 'a dynamic relocation over the edit') };
         });
     }
+    function optional(e, f) {
+        try { return f(); } catch (err) { return { ok: false, reason: label[e] + ': not located (' + (err && err.message) + ')' }; }
+    }
     var hit = relocated(im, regions);
     refuse(hit);
     /* The map URL edit builds on the resolution edit's cluster display builder. */
-    out.mapurl = locateMapUrl(im, out.res, spare, refs, hit.addends);
+    out.mapurl = optional('mapurl', function () { return locateMapUrl(im, out.res, spare, refs, hit.addends); });
     if (out.mapurl.ok) refuse(relocated(im, [['mapurl', out.mapurl.slot, out.mapurl.len], ['mapurl', out.mapurl.lea, 7]]));
+    out.fps = optional('fps', function () { return locateFps(im, out.res); });
+    if (out.fps.ok) refuse(relocated(im, [['fps', out.fps.site, out.fps.len]]));
     var failed = [out.variant, out.sink, out.selfstart, out.res].filter(function (e) { return !e.ok; });
     out.ok = failed.length === 0;
     if (failed.length) out.reason = failed.map(function (e) { return e.reason; }).join('; ');
@@ -768,7 +1003,7 @@ function stockOriginal(proven, cur) {
 }
 
 module.exports = {
-    locate: locate, buildId: elfBuildId, SINK_STOCK: SINK_STOCK, MAP_URL: MAP_URL, stockOriginal: stockOriginal,
+    locate: locate, buildId: elfBuildId, SINK_STOCK: SINK_STOCK, MAP_URL: MAP_URL, CLUSTER_FPS: CLUSTER_FPS, stockOriginal: stockOriginal,
     /* the ELF reading aapd_locate.js shares */
     elf: { parseElf: parseElf, Image: Image, noteBuildId: buildId, scan: scan, namedString: namedString, leaRefs: leaRefs,
            funcOfString: funcOfString, relocated: relocated, hex32: hex32, version: version,

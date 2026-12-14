@@ -991,15 +991,15 @@ int main()
          * SLI readouts. The map itself is 320x320 at 400,116 (x 400..720),
          * inside the visible band the cards used to overrun. */
         check(sp.guidance_pod.hud && sp.trip_pod.hud &&
-                  sp.guidance_pod.hud_w == 304 && sp.guidance_pod.hud_h == 104 &&
-                  sp.guidance_pod.hud_gap == 8 && sp.guidance_pod.hud_anchor == 0 &&
-                  sp.guidance_pod.hud_dx == 0 && sp.guidance_pod.hud_dy == 0 &&
+                  sp.guidance_pod.hud_w == 304 && sp.guidance_pod.hud_h == 80 &&
+                  sp.guidance_pod.hud_gap == 0 && sp.guidance_pod.hud_anchor == 0 &&
+                  sp.guidance_pod.hud_dx == -24 && sp.guidance_pod.hud_dy == -80 &&
                   sp.guidance_pod.hud_cap == 0 &&
                   sp.trip_pod.hud_anchor == 1 && sp.trip_pod.hud_w == 304 && sp.trip_pod.hud_h == 44 &&
-                  sp.trip_pod.hud_gap == 8 && sp.trip_pod.hud_dx == 0 &&
-                  sp.trip_pod.hud_dy == 0 && sp.trip_pod.hud_cap == 20 && sp.hud_mini &&
-                  sp.hud_square.x == 400 && sp.hud_square.y == 116 &&
-                  sp.hud_square.w == 320 && sp.hud_square.h == 320 &&
+                  sp.trip_pod.hud_gap == 0 && sp.trip_pod.hud_dx == -24 &&
+                  sp.trip_pod.hud_dy == 44 && sp.trip_pod.hud_cap == 20 && sp.hud_mini &&
+                  sp.hud_square.x == 380 && sp.hud_square.y == 196 &&
+                  sp.hud_square.w == 352 && sp.hud_square.h == 120 &&
                   sp.guidance_pod.enabled && sp.guidance_pod.map_rect.set() &&
                   g08_slot.profile().bc_pod.rect.x == 1244 &&
                   g08_slot.profile().bc_pod.rect.y == 88 &&
