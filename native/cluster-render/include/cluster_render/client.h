@@ -76,6 +76,7 @@ struct VideoOptions {
      * sent only when set, to a service whose hello takes it
      * (Client::takes_always_packed). */
     bool always_packed = false;
+    bool map_updates = true;
     unsigned corner_rx = 0, corner_ry = 0;   /* the layer quad's rounded corners,
         scene px; 0: the whole rectangle shows */
     unsigned shape_trx = 0, shape_try = 0;   /* cluster silhouette (shape_mask.h):

@@ -277,7 +277,14 @@ void SlotManager::follow(int64_t now_ms)
                          specs_[i].name.c_str(), (unsigned long long)t.yielding, (unsigned long long)specs_[i].slot);
             t.yielding = y;
         }
-        if (y && t.requested && !t.lost_parked)
+        /* The KOMBI can park a shown hold before the slot table names
+         * what displaced it. Wait for the occupant before charging a loss:
+         * a fourth loss would release the hold for the rest of the drive. */
+        if (t.park_loss == ParkLoss::Pending && !y && holder_row(i)) {
+            note_loss(i, "parked again behind other content", t.since_ms);
+            t.park_loss = ParkLoss::Counted;
+        }
+        if (y && y != kGuideWarning && t.requested && t.park_loss != ParkLoss::Counted)
             note_loss(i, "yielded to other content", now_ms);
         if ((y || t.given_up) && t.requested)
             release(i, now_ms);
@@ -384,7 +391,7 @@ void SlotManager::move_hold(int i, uint64_t slot, const std::string &why, int64_
     t.verdict = false;
     t.removed_ms = -1;
     t.not_ready = 0;
-    t.slot_away = t.lock_away = t.lock_seen = t.lost_parked = false;
+    t.slot_away = t.lock_away = t.lock_seen = false;
     t.ahead.clear();
     t.fresh_retry = false;
     const TargetStatus &st = t.status;
@@ -442,6 +449,8 @@ void SlotManager::set(int i, TargetState s, Holder h, const std::string &reason,
                  rows_text(specs_[i].slot).c_str());
     if (st.state != s)
         t_[i].since_ms = now_ms;
+    if (s != TargetState::Parked)
+        t_[i].park_loss = ParkLoss::None;
     st.state = s;
     st.holder = h;
     st.reason = reason;
@@ -593,7 +602,6 @@ void SlotManager::acquire(int i, int64_t now_ms)
     t.mapped_seq = ++mapped_seq_;
     t.first_show = true;
     t.lock_seen = locked(i);
-    t.lost_parked = false;
     t.unmapped_ms = -1;
     t.ahead.clear();
     if (!spec.follows.empty())
@@ -650,7 +658,11 @@ void SlotManager::on_shown(uint64_t scene_id, int64_t now_ms)
         log_info("target %s: shown, after %lld ms parked", specs_[i].name.c_str(),
                  (long long)(now_ms - t_[i].since_ms));
     charge_resend(i, now_ms);
-    t_[i].lost_parked = false;
+    if (t_[i].park_loss == ParkLoss::Pending) {
+        SlotInfo row;
+        if (yield_to(i, &row) != kGuideWarning)
+            note_loss(i, "parked again behind other content", t_[i].since_ms);
+    }
     t_[i].unmapped_ms = -1;
     set(i, TargetState::Shown, Holder::Us, "", now_ms);
     Target &t = t_[i];
@@ -674,10 +686,8 @@ void SlotManager::on_parked(uint64_t scene_id, int64_t now_ms)
         release(i, now_ms);   /* nobody wants it and nothing of it is on screen */
         return;
     }
-    if (s == TargetState::Shown && !specs_[i].follows.empty()) {
-        note_loss(i, "parked again behind other content", now_ms);
-        t_[i].lost_parked = true;   /* the yield it may lead to is the same loss */
-    }
+    if (s == TargetState::Shown && !specs_[i].follows.empty() && !locked(i))
+        t_[i].park_loss = ParkLoss::Pending;
     if (s == TargetState::Acquiring || s == TargetState::Shown)
         park(i, now_ms);
 }

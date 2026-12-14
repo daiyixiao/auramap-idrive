@@ -107,7 +107,7 @@ const SAFE = '504x368+286+72';
 const HUD_MIN_PCT = 30, HUD_MAX_PCT = 85, HUD_STEP_PCT = 5, HUD_STANDARD_PCT = 57;
 const HUD_SIZE_STEPS = (HUD_MAX_PCT - HUD_MIN_PCT) / HUD_STEP_PCT;
 /* Where the map can show, the choices in their order on the page. */
-const SHOWN_ON = ['cluster', 'hud', 'both', 'off'];
+const SHOWN_ON = ['cluster', 'hud', 'off'];
 /* The FullView Engine's modes the page offers: the map as it is, the stock
  * central box, and the whole panel at the car's measured size. The filled
  * centre, the experimental panel and the automatic choice are gone -- they
@@ -324,7 +324,7 @@ function shownOnOf(rs) {
         return null;
     }
     const cluster = rs.cluster === 1, hud = rs.hud === 1;
-    return cluster && hud ? 'both' : cluster ? 'cluster' : hud ? 'hud' : 'off';
+    return cluster ? 'cluster' : hud ? 'hud' : 'off';
 }
 
 /* After a zoom or turn-card value that waits for the next head-unit start. */
@@ -478,7 +478,7 @@ class WazeClusterControl extends EventEmitter {
         if (!SHOWN_ON.includes(choice) || !this.canChooseShownOn() || choice === this.shownOn()) {
             return;
         }
-        const want = { cluster: choice === 'cluster' || choice === 'both', hud: choice === 'hud' || choice === 'both' };
+        const want = { cluster: choice === 'cluster', hud: choice === 'hud' };
         const changes = ['cluster', 'hud'].filter((d) => this._shows(d) !== want[d]).sort((a, b) => want[b] - want[a]);
         this._askedShownOn = choice;
         changes.forEach((d) => {

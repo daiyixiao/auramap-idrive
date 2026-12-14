@@ -67,7 +67,10 @@
 #ifndef CRS_VIDEO_LAYER_H
 #define CRS_VIDEO_LAYER_H
 
+#include <memory>
+
 #include "layer.h"
+#include "map_upload.h"
 #include "occlusion.h"
 
 namespace crs {
@@ -113,6 +116,7 @@ struct VideoParams {
     /* Every write packed, the first and a still picture's too, never the
      * exact atlas; needs pan_blocks (without, off). */
     bool always_packed = false;
+    bool map_updates = false;
 };
 
 class VideoLayer : public Layer {
@@ -127,14 +131,16 @@ public:
     static const size_t kPackedRects = 64;
 
     VideoLayer(uint32_t id, int target, uint64_t seq, crk::UploadPacer &pacer, int atlas_effect, int block_effect,
-               const VideoParams &p, int64_t now_ms);
+               const VideoParams &p, int64_t now_ms, bool dictionary = false);
     const char *kind() const override { return "video"; }
     static const char *size_error(uint32_t w, uint32_t h);
     size_t frame_bytes() const { return atlas_bytes_; }
 
     /* A frame's atlas, frame_bytes() long; its levels are rounded on the
-     * way in. Replaces a frame not yet written. */
-    void offer(const uint8_t *atlas, int64_t now_ms);
+     * way in. Replaces a frame not yet written. With a shared slot, keeps
+     * the mapping until copied or superseded. */
+    void offer(const uint8_t *atlas, int64_t now_ms, std::shared_ptr<uint32_t> slot = {});
+    ~VideoLayer() override { release_slot(); }
     /* A frame that is the last one offered again, byte for byte: staged,
      * counted and kept live as that frame would be, with nothing to copy and
      * no plan to make unless tiles are due to settle. */
@@ -166,6 +172,7 @@ public:
     bool fades() const override { return true; }
 
     const VideoParams &video() const { return p_; }
+    bool dictionary() const { return dictionary_; }
 
     /* The atlas tiles (row by row, planner's) the next flush shows wholly
      * under opaque layers, given each tick before stage(); null: none. */
@@ -248,7 +255,7 @@ protected:
     bool blocks_shown_ = false, opaque_ = false;
 
 private:
-    enum class Kind { None, Exact, Blocks };
+    enum class Kind { None, Exact, Blocks, Refining };
     /* A write staged into the scene, awaiting the flush's outcome. */
     struct Staged {
         Kind kind = Kind::None;
@@ -287,6 +294,10 @@ private:
      * the buffer holds, the reference the next frame is diffed against, and
      * outlives the scene so the next one starts from it. */
     std::vector<uint8_t> front_, shown_, rect_scratch_;
+    std::shared_ptr<uint32_t> slot_;
+    const uint8_t *shared_frame_ = nullptr;
+    void release_slot();
+    void take_slot();
     bool front_pending_ = false;
     /* repeated_: front_ waits as a repeat of the picture last staged.
      * front_stale_: a whole write swapped the newest frame into shown_. */
@@ -305,6 +316,9 @@ private:
      * write failed), so the next packing is whole. */
     std::vector<uint8_t> block_src_, packed_;
     bool block_stale_ = true;
+    MapUpload map_;
+    bool dictionary_ = false;
+    uint32_t refined_rows_ = 0;
     std::vector<uint8_t> block_mask_, block_scratch_;   /* always_packed's blocks to write, packed */
     /* hidden_: the tiles hidden this tick (hiding_: any is). held_: tiles a
      * plan left unwritten under cover that differ from the frame past the

@@ -352,8 +352,6 @@ void Server::drop_client(size_t i)
         log_info("client %llu (%s) gone, %zu layers and %zu assets removed", (unsigned long long)c.id,
                  c.app.empty() ? "?" : c.app.c_str(), c.refs.size(), c.assets.size());
     comp_->remove_owner(c.id);
-    for (auto &kv : c.shm)
-        unmap(&kv.second);
     for (int fd : c.fds)
         close(fd);
     close(c.fd);
@@ -555,7 +553,8 @@ void Server::op_layer(Client &c, const cr::Json &j, int64_t now_ms)
             {"alert_band", 0, 400, (double)vp.alert_band},
             {"alert_hz_x10", 0, 60, (double)vp.alert_hz_x10},
             {"alert_bottom", 0, 480, (double)vp.alert_bottom},
-            {"always_packed", 0, 1, vp.always_packed ? 1.0 : 0.0}};
+            {"always_packed", 0, 1, vp.always_packed ? 1.0 : 0.0},
+            {"map_updates", 0, 1, 0}};
         for (auto &e : k)
             if (!num(j, e.key, e.lo, e.hi, &e.cur, &err)) {
                 error(c, "layer", ref, err);
@@ -586,6 +585,7 @@ void Server::op_layer(Client &c, const cr::Json &j, int64_t now_ms)
         vp.alert_hz_x10 = (uint32_t)k[22].cur;
         vp.alert_bottom = (uint32_t)k[23].cur;
         vp.always_packed = k[24].cur != 0;
+        vp.map_updates = k[25].cur != 0;
         id = comp_->add_video(c.id, target, lp, vp, now_ms, &err);
     } else if (kind == "image") {
         double iw = lp.rect.w, ih = lp.rect.h, fps = 30;
@@ -753,11 +753,7 @@ void Server::on_json(Client &c, const std::string &body, int64_t now_ms)
         c.refs.erase(it);
         c.layer_sent.erase(ref);
         c.frame_error.erase(ref);
-        auto m = c.shm.find(ref);
-        if (m != c.shm.end()) {
-            unmap(&m->second);
-            c.shm.erase(m);
-        }
+        c.shm.erase(ref);
         return;
     }
     op_on_layer(c, op, ref, l, j);
@@ -775,13 +771,6 @@ bool seals_shrink(int fd)
 #endif
 
 }  // namespace
-
-void Server::unmap(Client::Shm *m)
-{
-    if (m->map)
-        munmap(m->map, m->size);
-    m->map = nullptr;
-}
 
 void Server::op_shm(Client &c, uint32_t ref, Layer *l, const cr::Json &j)
 {
@@ -817,19 +806,14 @@ void Server::op_shm(Client &c, uint32_t ref, Layer *l, const cr::Json &j)
         if (p == MAP_FAILED) {
             why = std::string("mmap: ") + std::strerror(errno);
         } else {
-            m.map = static_cast<uint8_t *>(p);
-            m.size = size;
+            m.map.reset(static_cast<uint8_t *>(p), [size](uint8_t *base) { munmap(base, size); });
             m.slot_bytes = slot_bytes;
             m.slots = slots;
         }
     }
     if (fd >= 0)
         close(fd);
-    auto old = c.shm.find(ref);
-    if (old != c.shm.end()) {
-        unmap(&old->second);
-        c.shm.erase(old);
-    }
+    c.shm.erase(ref);
     if (why.empty())
         c.shm[ref] = m;
     send(c, cr::json_object({{"ev", cr::json_quote("shm")}, {"ref", std::to_string(ref)},
@@ -848,10 +832,18 @@ void Server::op_slot(Client &c, uint32_t ref, Layer *l, const cr::Json &j, int64
     else if (static_cast<VideoLayer *>(l)->frame_bytes() != m->second.slot_bytes)
         why = "the layer's frames are another size";
     if (why.empty()) {
-        static_cast<VideoLayer *>(l)->offer(m->second.map + cr::kShmHeader + (size_t)k * m->second.slot_bytes, now_ms);
-        /* Copied out: the client may fill the slot again. */
-        __atomic_store_n(reinterpret_cast<uint32_t *>(m->second.map) + k, 0u, __ATOMIC_RELEASE);
-        m->second.frames++;
+        Client::Shm &buf = m->second;
+        uint32_t *busy = reinterpret_cast<uint32_t *>(buf.map.get()) + k;
+        const uint8_t *px = buf.map.get() + cr::kShmHeader + (size_t)k * buf.slot_bytes;
+        auto *video = static_cast<VideoLayer *>(l);
+        if (buf.slots > 1 && video->video().map_updates && !video->source() &&
+            __atomic_load_n(busy, __ATOMIC_ACQUIRE)) {
+            video->offer(px, now_ms, std::shared_ptr<uint32_t>(buf.map, busy));
+        } else {
+            video->offer(px, now_ms);
+            __atomic_store_n(busy, 0u, __ATOMIC_RELEASE);
+        }
+        buf.frames++;
     }
     std::string &last = c.frame_error[l ? ref : 0];
     if (!why.empty() && why != last)

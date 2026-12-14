@@ -542,6 +542,7 @@ int serve(Config cfg)
     struct Range { const char *key; long lo, hi; } ranges[] = {
         {"dirty_threshold", 0, 64}, {"dirty_settle_ms", 0, 3600000}, {"tex_level_bits", 0, 3},
         {"target_fps", 0, 60},      {"picture_fps", 0, 60},          {"pan_blocks", 0, 1},
+        {"map_updates", 0, 1},
         {"stall_ms", 1000, 600000},
         {"cluster", 0, 1},          {"hud", 0, 1},                   {"hud_fps", 1, 30},
         {"hud_width_pct", 0, 100},  {"hud_offset_x", -800, 800},     {"hud_offset_y", -800, 800},
@@ -610,6 +611,7 @@ int serve(Config cfg)
     fc.video.dirty_threshold = (unsigned)cfg.num("dirty_threshold");
     fc.video.settle_ms = (unsigned)cfg.num("dirty_settle_ms");
     fc.video.pan_blocks = cfg.num("pan_blocks") == 1 && vc.output_height() % 4 == 0;
+    fc.video.map_updates = cfg.num("map_updates") == 1;
     /* Opt-in, and only where the renderer takes it and the size fits its
      * grid: MapFeed::make_layer decides, per layer, and logs why not. */
     fc.always_packed = cfg.num("always_packed") == 1;
@@ -978,9 +980,10 @@ void define_keys(Config *cfg)
     cfg->define("alt_screen_port", "6031");
     cfg->define("alt_screen_uid", "13002");
     cfg->define("target_fps", "30");
-    cfg->define("picture_fps", "0");
+    cfg->define("picture_fps", "30");
     cfg->define("pan_blocks", "1");
-    cfg->define("always_packed", "1");
+    cfg->define("always_packed", "0");
+    cfg->define("map_updates", "1");
     cfg->define("tex_level_bits", "2");
     cfg->define("gpu_copy", "1");
     cfg->define("target", "map");

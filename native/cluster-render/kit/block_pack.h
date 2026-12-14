@@ -26,6 +26,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <string>
 #include <vector>
 
 namespace crk {
@@ -67,6 +68,11 @@ void atlas_to_rgb_scalar(const uint8_t *atlas, uint32_t w, uint32_t h, uint8_t *
 
 /* CPU twin of kBlockFragmentShader: the RGB it draws at pixel (x, y). */
 void block_rgb(const uint8_t *packed, uint32_t w, uint32_t x, uint32_t y, uint8_t rgb[3]);
+
+/* Indexed dictionary shader helper and variant for MapUpload (works for any
+ * w % 8 == 0, h % 16 == 0, deriving block grid from u_size). */
+extern const char *const kMapLookup;
+std::string map_block_shader();
 
 }  // namespace crk
 

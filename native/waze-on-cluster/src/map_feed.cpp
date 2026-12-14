@@ -517,7 +517,7 @@ void MapFeed::make_layer()
      * itself cut square into the gap, so this quad IS the square and the crop
      * below is what makes it square instead of squeezed. */
     hud_square_ = MapRect();
-    if (cfg_.target == "hud" && fv.enabled && fv.hud_mini &&
+    if (cfg_.target == "hud" && !cfg_.hud_cards_only && fv.enabled && fv.hud_mini &&
         hud_square_rect(fv, tw, th, q, &hud_square_))
         q = crk::QuadRect{hud_square_.x, hud_square_.y, hud_square_.w, hud_square_.h};
     if (hud_square_.set() && !cfg_.scale_down)
@@ -1127,7 +1127,8 @@ MapRect shifted_rect(const MapRect &r, int dx, int dy, uint32_t tw, uint32_t th)
  * under it, and dx/dy nudge from there; that is how the arrival card rides
  * with the map's own right edge without ever covering its pixels. Held
  * inside the HUD, and never against the map's own size. */
-MapRect hud_card_rect(const GuidancePod &pod, uint32_t tw, uint32_t th, const crk::QuadRect &q)
+MapRect hud_card_rect(const GuidancePod &pod, uint32_t tw, uint32_t th, const crk::QuadRect &q,
+                      bool cards_only = false, bool is_trip = false)
 {
     uint32_t w = pod.hud_w, h = pod.hud_h;
     if (w > tw)
@@ -1136,7 +1137,14 @@ MapRect hud_card_rect(const GuidancePod &pod, uint32_t tw, uint32_t th, const cr
         h = th & ~1u;
     const long gap = (long)pod.hud_gap;
     long x = 0, y = 0;
-    switch (pod.hud_anchor) {
+    if (cards_only) {
+        /* Map mode (no HUD map): stack turn + arrival compactly on the right
+         * half (x=408..712), leaving x=0..400 completely clear for stock
+         * speed and ADAS, with no 156 px gap between the two cards. */
+        x = (long)(tw / 2) + 8;
+        y = is_trip ? 310 : 196;
+    } else {
+        switch (pod.hud_anchor) {
     case 0:  /* the map's top right, inside it */
         x = (long)q.x + (long)q.w - (long)w - gap;
         y = (long)q.y + gap;
@@ -1161,6 +1169,7 @@ MapRect hud_card_rect(const GuidancePod &pod, uint32_t tw, uint32_t th, const cr
     }
     x += pod.hud_dx;
     y += pod.hud_dy;
+    }
     const long max_x = (long)tw - (long)w, max_y = (long)th - (long)h;
     if (x < 0)
         x = 0;
@@ -1473,7 +1482,7 @@ void MapFeed::make_guidance_pod(const FullViewPlan &fv, const crk::QuadRect &q, 
         uint32_t ctw = tw, cth = th;
         MapRect rect;
         if (on_hud)
-            rect = hud_card_rect(pod, tw, th, q);
+            rect = hud_card_rect(pod, tw, th, q, cfg_.hud_cards_only, c == 1);
         else if (small_map) {
             if (fv.map_cards_on_panel && pod.rect.set() && target_size(client_.targets, "panel", &ctw, &cth)) {
                 card_target = "panel";
@@ -1986,7 +1995,7 @@ void MapFeed::set_hud_offset(int dx, int dy)
         GuidancePodSlot &gs = guidance_[c];
         if (!gs.layer)
             continue;
-        const MapRect r = hud_card_rect(gs.pod, tw, th, q);
+        const MapRect r = hud_card_rect(gs.pod, tw, th, q, cfg_.hud_cards_only, c == 1);
         if (r.x == gs.pod.rect.x && r.y == gs.pod.rect.y)
             continue;
         gs.pod.rect = r;

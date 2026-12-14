@@ -20,7 +20,22 @@ namespace crk {
  * is an integer held exactly in a highp float, so floor, mod and the powers
  * of two below are exact. u_corners / u_shape / u_arch clip the quad to the
  * cluster silhouette (shape_mask.h); both effects must use the same function. */
-const char *const kBlockFragmentShader = R"(#version 100
+const char *const kMapLookup = R"(
+uniform float u_indexed;
+vec2 map_block(vec2 blk) {
+    if (u_indexed < 0.5) return blk;
+    vec2 map_blocks = u_size * 0.25;
+    float idx_rows = map_blocks.y * 0.25;
+    float x = mod(blk.y, 4.0) * (map_blocks.x * 0.5) + floor(blk.x * 0.5);
+    vec2 uv = (vec2(x, floor(blk.y * 0.25)) + 0.5) / vec2(u_size.x * 0.5, map_blocks.y);
+    vec4 ids = texture2D(u_image, uv);
+    vec2 id = mod(blk.x, 2.0) < 0.5 ? ids.rg : ids.ba;
+    float ix = byte_of(id.x) + 256.0 * byte_of(id.y);
+    float row = floor((ix + 0.5) / map_blocks.x);
+    return vec2(ix - row * map_blocks.x, idx_rows + row);
+}
+)";
+static const char *const kBlockHeader = R"(#version 100
 precision highp float;
 uniform sampler2D u_image;
 uniform vec2 u_size;
@@ -38,7 +53,8 @@ vec3 rgb565(float lo, float hi) {
     float b = mod(v, 32.0);
     return vec3(r / 31.0, g / 63.0, b / 31.0);
 }
-void main() {
+)";
+static const char *const kBlockCoords = R"(void main() {
     /* Share the contour-distance work between the silhouette and alert. */
     vec3 arc = vec3(0.0);
     if (u_arch > 399.5) arc = cluster_arc_field();
@@ -48,7 +64,8 @@ void main() {
     vec2 p = clamp(floor(uv * u_size), vec2(0.0), u_size - 1.0);
     vec2 blk = floor(p / 4.0);
     vec2 q = p - blk * 4.0;
-    vec2 tex = vec2(u_size.x * 0.5, u_size.y * 0.25);
+)";
+static const char *const kBlockColor = R"(    vec2 tex = vec2(u_size.x * 0.5, u_size.y * 0.25);
     vec4 e = texture2D(u_image, vec2(blk.x * 2.0 + 0.5, blk.y + 0.5) / tex);
     vec4 s = texture2D(u_image, vec2(blk.x * 2.0 + 1.5, blk.y + 0.5) / tex);
     vec3 c0 = rgb565(byte_of(e.r), byte_of(e.g));
@@ -67,6 +84,13 @@ void main() {
        otherwise the contour the glow rides is the one place it cannot show. */
     gl_FragColor = vec4(c, u_opacity * max(mask, alert));
 })";
+static const std::string kDirectBlockShader = std::string(kBlockHeader) + kBlockCoords + kBlockColor;
+const char *const kBlockFragmentShader = kDirectBlockShader.c_str();
+
+std::string map_block_shader()
+{
+    return std::string(kBlockHeader) + kMapLookup + kBlockCoords + "    blk = map_block(blk);\n" + kBlockColor;
+}
 
 namespace {
 

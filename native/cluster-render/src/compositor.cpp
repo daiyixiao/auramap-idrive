@@ -11,6 +11,7 @@
 
 #include "block_pack.h"
 #include "log.h"
+#include "map_upload.h"
 #include "yuv_atlas.h"
 
 namespace crs {
@@ -112,6 +113,7 @@ Compositor::~Compositor()
     if (block_view_fx_) gpu_->drop_effect(block_view_fx_);
     if (atlas_fx_) gpu_->drop_effect(atlas_fx_);
     if (block_fx_) gpu_->drop_effect(block_fx_);
+    if (map_fx_) gpu_->drop_effect(map_fx_);
     if (image_fx_) gpu_->drop_effect(image_fx_);
 }
 
@@ -284,12 +286,26 @@ uint32_t Compositor::add_video(uint64_t owner, int target, const LayerParams &lp
     for (const Target &t : targets_)
         now_composites += t.composite_bytes;
     const size_t atlas = (size_t)vp.w * crk::atlas_height(vp.h);
-    const size_t bytes = atlas * 4 + (vp.pan_blocks ? crk::block_bytes(vp.w, vp.h) : 0);
+    const bool pan = vp.pan_blocks && vp.h % 4 == 0;
+    const bool packed_only = pan && vp.always_packed;
+    const bool map = vp.map_updates && pan && !packed_only && (vp.w % 8 == 0 && vp.h % 16 == 0) &&
+                     (size_t)(vp.w / 4) * (vp.h / 4 - vp.h / 16) < MapUpload::kTable - 1;
+    const size_t bytes = atlas * 4 + (pan ? crk::block_bytes(vp.w, vp.h) : 0) +
+                         (map ? 3 * crk::block_bytes(vp.w, vp.h) + 2 * MapUpload::kTable : 0);
     const uint32_t id = admit(owner, target, (int64_t)bytes + (int64_t)composites - (int64_t)now_composites, err);
     if (!id)
         return 0;
+    if (map && !map_tried_) {
+        map_tried_ = true;
+        std::string why;
+        map_fx_ = gpu_->effect(kQuadVertexShader, crk::map_block_shader().c_str(), &why);
+        if (!map_fx_)
+            log_warn("map dictionary unavailable: %s", why.c_str());
+    }
+    const bool indexed = map && map_fx_ != 0;
     Entry &e = layers_[id];
-    e.layer.reset(new VideoLayer(id, target, ++seq_, pacer_for(target), atlas_fx_, block_fx_, vp, now_ms));
+    e.layer.reset(new VideoLayer(id, target, ++seq_, pacer_for(target), atlas_fx_, indexed ? map_fx_ : block_fx_, vp,
+                                 now_ms, indexed));
     e.layer->params = lp;
     e.owner = owner;
     e.pixel_bytes = bytes;

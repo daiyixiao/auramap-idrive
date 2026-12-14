@@ -71,19 +71,13 @@
           "rows": [
             {
               "ItemText": {
-                "value": "Cluster",
+                "value": "Map mode",
                 "type": "Text"
               }
             },
             {
               "ItemText": {
-                "value": "HUD (experimental)",
-                "type": "Text"
-              }
-            },
-            {
-              "ItemText": {
-                "value": "Cluster and HUD (experimental)",
+                "value": "HUD mode",
                 "type": "Text"
               }
             },

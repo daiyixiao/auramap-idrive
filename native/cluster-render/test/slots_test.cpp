@@ -2044,7 +2044,7 @@ static void guide_gives_up()
     }
     ok("losses to a lock do not count", asked == 6);
 
-    /* The seat-belt panel shown over the hold: parked again and yielded to,
+    /* Other content shown over the hold: parked again and yielded to,
      * one loss each time. */
     GuideRig y;
     y.rows(kGuideSlot, 2, {{kBox, 1}});
@@ -2062,15 +2062,40 @@ static void guide_gives_up()
         y.rows(kGuideSlot, 2, {{kGuideScene, 1}, {kBox, 3}});
         y.m.on_shown(kGuideScene, y.now);
         held++;
-        y.rows(kGuideSlot, 2, {{kBelt, 1}, {kGuideScene, 3}, {kBox, 3}});
+        y.rows(kGuideSlot, 2, {{0x01000330, 1}, {kGuideScene, 3}, {kBox, 3}});
         y.m.on_parked(kGuideScene, y.now);
         y.pass();
-        y.rows(kGuideSlot, 2, {{kBox, 1}});   /* the seat belt fastened */
+        y.rows(kGuideSlot, 2, {{kBox, 1}});
         if (k == 2)
-            ok("three seat-belt events within 60 s: three losses, not given up",
+            ok("three yields to other content within 60 s: three losses, not given up",
                logged().find("given up") == std::string::npos);
     }
     ok("a fourth: given up", held == 4 && logged().find("hold given up") != std::string::npos);
+
+    /* Seat-belt warnings (kBelt = 0x1000314) do not exhaust the hold. */
+    GuideRig b;
+    b.rows(kGuideSlot, 2, {{kBox, 1}});
+    b.show_map();
+    logged();
+    int b_held = 0;
+    for (int k = 0; k < 6; k++) {
+        bool asked = false;
+        for (int64_t w = 0; w < 30000 && !asked; w += 100) {
+            b.pass(100);
+            asked = joined().find("request guide") != std::string::npos;
+        }
+        if (!asked)
+            break;
+        b.rows(kGuideSlot, 2, {{kGuideScene, 1}, {kBox, 3}});
+        b.m.on_shown(kGuideScene, b.now);
+        b_held++;
+        b.rows(kGuideSlot, 2, {{kBelt, 1}, {kGuideScene, 3}, {kBox, 3}});
+        b.m.on_parked(kGuideScene, b.now);
+        b.pass();
+        b.rows(kGuideSlot, 2, {{kBox, 1}});
+    }
+    ok("repeated seat-belt warnings do not give up the hold",
+       b_held == 6 && logged().find("hold given up") == std::string::npos);
 }
 
 /* Losses until the hold gives up: yields, the seat-belt panel shown over
@@ -2094,10 +2119,10 @@ static int lose_until_given_up(GuideRig &r, bool yields)
         r.rows(kGuideSlot, 2, {{kGuideScene, 1}, {kBox, 3}});
         r.m.on_shown(kGuideScene, r.now);
         if (yields) {
-            r.rows(kGuideSlot, 2, {{kBelt, 1}, {kGuideScene, 3}, {kBox, 3}});
+            r.rows(kGuideSlot, 2, {{0x01000330, 1}, {kGuideScene, 3}, {kBox, 3}});
             r.m.on_parked(kGuideScene, r.now);
             r.pass();
-            r.rows(kGuideSlot, 2, {{kBox, 1}});   /* the seat belt fastened */
+            r.rows(kGuideSlot, 2, {{kBox, 1}});
         } else {
             r.rows(kGuideSlot, 2, {{kBox, 1}});
             r.m.on_lost(kGuideScene, "unmapped", r.now);

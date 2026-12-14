@@ -472,6 +472,7 @@ std::string Client::layer_json(uint32_t ref, const Layer &l) const
         kv.push_back({"stall_ms", num(l.vo.stall_ms)});
         if (l.vo.always_packed)   /* only when set: the layer as before otherwise */
             kv.push_back({"always_packed", "1"});
+        kv.push_back({"map_updates", flag(l.vo.map_updates)});
         kv.push_back({"corner_rx", num(l.vo.corner_rx)});
         kv.push_back({"corner_ry", num(l.vo.corner_ry)});
         kv.push_back({"shape_trx", num(l.vo.shape_trx)});
