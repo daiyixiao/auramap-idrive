@@ -609,7 +609,7 @@ class WazeClusterApp extends OnlineApp {
             return;
         }
         const c = this._control;
-        [[HEAD_GENERAL_NAME, t('General')], [NAV_CARDS_NAME, t('Cards')], [NAV_HUD_NAME, t('HUD')],
+        [[HEAD_GENERAL_NAME, t('Projection')], [NAV_CARDS_NAME, t('Cards')], [NAV_HUD_NAME, t('HUD')],
             [CARDS_TITLE_NAME, t('Cards')], [HUD_TITLE_NAME, t('HUD')],
             [LOGS_NAME, t('Logs')], [HEAD_HUD_NAME, t('HUD')],
             [HUD_MOVE_NAMES.left, t('Move left')], [HUD_MOVE_NAMES.right, t('Move right')], [HUD_MOVE_NAMES.up, t('Move up')],
@@ -619,9 +619,9 @@ class WazeClusterApp extends OnlineApp {
             [CARD_RESET_NAME, t('Reset card')],
             [RESTART_NAME, t('Restart head unit')]].forEach(([name, text]) => this._write(name, text));
         this._write(STATUS_NAME, c.statusText());
-        this._write(CAPTURE_NAME, c.captureButtonText());
-        this._write(CAPTURE_STATUS, c.captureText());
-        [[CAPTURE_NAME, c.canCapture()], [RESTART_NAME, c.canRestart()]]
+        this._setVisibleComp(CAPTURE_NAME, false);
+        this._setVisibleComp(CAPTURE_STATUS, false);
+        [[RESTART_NAME, c.canRestart()]]
             .forEach(([name, enabled]) => this._setEnabled(name, enabled));
         const restartText = c.restartText();
         this._setVisibleComp(RESTART_NAME, c.restartNeeded() || c.restartRequested());
@@ -667,11 +667,12 @@ class WazeClusterApp extends OnlineApp {
         this._setEnabled(HUD_CENTRE_NAME, c.canCentreHud());
         /* the full view: three explicit mode buttons and the engine's word
          * on the car; the buttons greyed until the render reports a mode */
-        this._write(HEAD_FULLVIEW_NAME, t('Full view'));
+        this._write(HEAD_FULLVIEW_NAME, t('Display & diagnostics'));
+        const mapMode = c.clusterOn() === true;
         Object.keys(MODE_BUTTONS).forEach((mode) => {
             const name = MODE_BUTTONS[mode];
             this._write(name, t(MODE_WORDS[mode]));
-            this._setEnabled(name, c.canChooseFullviewMode() && mode !== c.fullviewMode());
+            this._setEnabled(name, c.canChooseFullviewMode() && mapMode && mode !== c.fullviewMode());
         });
         /* the app's own version, next to the car the engine resolved */
         const version = this._packageJson && this._packageJson.version;

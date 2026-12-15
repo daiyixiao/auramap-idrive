@@ -308,7 +308,7 @@ test('the turn card checkbox: the asked card until its change ends; the one on d
     c.close();
 });
 
-test('where the map shows: the cluster by default; the HUD and both through the render, patchd saves each change; Off for neither', async (render, patch) => {
+test('where the map shows: the cluster by default; the HUD through the render, patchd saves each change; Off for neither', async (render, patch) => {
     const c = control();
     c.open();
     await until('connected', () => c.connectedRender() && c.connectedPatch());
@@ -329,8 +329,6 @@ test('where the map shows: the cluster by default; the HUD and both through the 
         c.hudText() === 'HUD map: Showing' && c.mapText() === 'Cluster map: Off');
     assert.deepStrictEqual(render.received, [{ cmd: 'hud', on: '1' }, { cmd: 'cluster', on: '0' }], 'the HUD on before the cluster off');
     assert(c.canChangeHudSize(), 'the size and place while on');
-    c.showOn('both');
-    await until('both', () => render.cluster === 1 && c.shownOn() === 'both' && /^Cluster map: Showing/.test(c.mapText()));
     c.showOn('cluster');
     await until('the cluster again', () => render.hud === 0 && c.shownOn() === 'cluster' && c.hudText() === 'HUD map: Off');
     assert.deepStrictEqual(render.received.slice(2), [{ cmd: 'cluster', on: '1' }, { cmd: 'hud', on: '0' }], 'only what changes');
@@ -352,17 +350,6 @@ test('where the map shows: the cluster by default; the HUD and both through the 
     c.moveHud('left');
     await sleep(50);
     assert.deepStrictEqual(render.received, [{ cmd: 'cluster', on: '0' }], 'Off again, the HUD\'s size and place: nothing sent');
-    /* both, then Off from both: each display off, both saved */
-    c.showOn('both');
-    await until('both from off', () => render.cluster === 1 && render.hud === 1 && c.shownOn() === 'both' && c.renderStatus.hud === 1);
-    render.received.length = 0;
-    patch.received.length = 0;
-    c.showOn('off');
-    await until('off from both', () => render.cluster === 0 && render.hud === 0 && c.renderStatus.cluster === 0 && c.renderStatus.hud === 0 &&
-        c.shownOn() === 'off' && c.mapText() === 'Cluster map: Off' && c.hudText() === 'HUD map: Off');
-    assert.deepStrictEqual(render.received, [{ cmd: 'cluster', on: '0' }, { cmd: 'hud', on: '0' }], 'both off');
-    await until('both saved', () => patch.received.filter((m) => /^(cluster|hud)$/.test(m.cmd)).length === 2);
-    assert.deepStrictEqual(patch.received.filter((m) => /^(cluster|hud)$/.test(m.cmd)), [{ cmd: 'cluster', on: 0 }, { cmd: 'hud', on: 0 }]);
     c.showOn('cluster');
     await until('the cluster from off', () => render.cluster === 1 && render.hud === 0 && c.shownOn() === 'cluster' &&
         /^Cluster map: Showing/.test(c.mapText()));
@@ -388,8 +375,8 @@ test('the HUD disabled by the cluster renderer: Disabled after errors, the size 
     assert(!render.received.some((m) => m.cmd === 'hud'), 'no size sent while disabled');
     c.showOn('cluster');
     await until('the cluster', () => render.hud === 0 && c.shownOn() === 'cluster');
-    c.showOn('both');
-    await until('both again', () => render.received.filter((m) => m.cmd === 'hud').length === 2 && render.hud === 1);
+    c.showOn('hud');
+    await until('hud again', () => render.received.filter((m) => m.cmd === 'hud').length === 2 && render.hud === 1);
     await until('still disabled', () => c.hudText() === 'HUD map: Disabled after errors');
     c.close();
 });

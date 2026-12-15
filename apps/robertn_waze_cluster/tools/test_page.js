@@ -331,7 +331,7 @@ async function main() {
         'the four a cluster comes in, as pod_layout.h names them');
     assert.deepStrictEqual(['wocCardLeft', 'wocCardRight', 'wocCardUp', 'wocCardDown', 'wocCardReset'].map((n) => widgets[n]),
         Array(5).fill('LT_Button_1Row'), 'four ways and a reset');
-    assert.deepStrictEqual(components['62'].rows.map((r) => r.ItemText.value), ['Cluster', 'HUD (experimental)', 'Cluster and HUD (experimental)', 'Off']);
+    assert.deepStrictEqual(components['62'].rows.map((r) => r.ItemText.value), ['Cluster', 'HUD (experimental)', 'Off']);
     assert.deepStrictEqual(['MinValue', 'MaxValue', 'NumberOfSteps'].map((k) => components['52'].rows[0][k].value), [0, HUD_SIZE_STEPS, HUD_SIZE_STEPS],
         'the slider: one step for each 5 %');
     /* every info row reads "Name: Value" */
