@@ -848,16 +848,27 @@ void draw_oem_trip_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, cons
 {
     const RwFrame f = rw_frame(w, h);
     const int mid_x = f.X(194);
-    const int left_x = f.X(44);
-    const int right_x = f.X(344);
+    const int left_x = f.X(48);
+    const int right_x = f.X(340);
     const int full_w = right_x - left_x;
 
-    rgba_radial_glow(rgba, w, h, (double)mid_x, (double)f.Y(252), (double)f.L(168), 56, 178, 246, 28);
-    rgba_text_bold(rgba, w, h, "行车电脑", mid_x, f.Y(114), f.cap(18), f.han(18),
+    /* Single trip-card-style frosted liquid-glass panel so text has maximum room. */
+    const int card_x = f.X(32);
+    const int card_y = f.Y(90);
+    const int card_w = f.L(324);
+    const int card_h = f.L(294);
+    rgba_fill_round_rect(rgba, w, h, card_x, card_y, (double)card_w, (double)card_h,
+                         18.0 * f.s, {10, 18, 32, 208});
+    rgba_fill_round_rect(rgba, w, h, card_x + f.L(8), card_y + f.L(3),
+                         (double)(card_w - f.L(16)), (double)std::max(3, f.L(10)),
+                         6.0 * f.s, {165, 215, 255, 22});
+    rgba_stroke_round_rect(rgba, w, h, card_x, card_y, (double)card_w, (double)card_h,
+                           18.0 * f.s, std::max(1, f.L(2)), {92, 148, 210, 165});
+
+    rgba_text_bold(rgba, w, h, "行车电脑", mid_x, f.Y(118), f.cap(21), f.han(21),
                    kColTagGray, kAlignCenter);
-    rgba_fill_rect(rgba, w, h, left_x, f.Y(128), full_w, 2, {0, 2, 6, 150});
-    rgba_fill_rect(rgba, w, h, left_x, f.Y(126), full_w, 2, kColDivider);
-    rgba_fill_rect(rgba, w, h, mid_x - f.L(28), f.Y(126), f.L(56), 2, {56, 199, 255, 220});
+    rgba_fill_rect(rgba, w, h, left_x, f.Y(132), full_w, 2, kColDivider);
+    rgba_fill_rect(rgba, w, h, mid_x - f.L(32), f.Y(132), f.L(64), 2, {56, 199, 255, 225});
 
     char ev_str[32] = "-- km";
     if (d.ev_range_km >= 0)
@@ -894,68 +905,40 @@ void draw_oem_trip_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, cons
     const bool is_phev = has_ev && has_ice;
     const bool is_bev = has_ev && !is_phev;
 
-    const int gap = f.L(12);
-    const int card_w = (full_w - gap) / 2;
-    const int col1_x = left_x;
-    const int col2_x = left_x + card_w + gap;
-
-    auto draw_card = [&](int x, int y, int cw, int ch, const char *lbl, const char *val,
-                         RgbaCol vc, double vsize, double bar_ratio, RgbaCol bar_col) {
-        rgba_fill_round_rect(rgba, w, h, x, y, (double)cw, (double)ch, 10.0 * f.s, {14, 24, 42, 200});
-        rgba_stroke_round_rect(rgba, w, h, x, y, (double)cw, (double)ch, 10.0 * f.s,
-                               std::max(1, f.L(1)), {82, 134, 192, 155});
-        const int pad_x = f.L(12);
-        rgba_text_bold(rgba, w, h, lbl, x + pad_x, y + f.L(22), f.cap(13), f.han(13),
-                       kColTagBlue, kAlignLeft);
-        rgba_text_bold(rgba, w, h, val, x + pad_x, y + f.L(52), f.cap(vsize), f.han(vsize),
-                       vc, kAlignLeft);
-        if (bar_ratio >= 0.0) {
-            const int bx = x + pad_x;
-            const int bw = cw - pad_x * 2;
-            const int by = y + ch - f.L(11);
-            const int bh = std::max(3, f.L(4));
-            const double clamped = std::max(0.08, std::min(1.0, bar_ratio));
-            rgba_fill_round_rect(rgba, w, h, bx, by, (double)bw, (double)bh, 2.0 * f.s, {26, 42, 66, 200});
-            rgba_slant_bar(rgba, w, h, bx, by, bw, bh, (int)std::lround((double)bw * clamped), bar_col);
-        }
+    auto cell = [&](const char *lbl, const char *val, int x, double y, TextAlign align,
+                    RgbaCol vc, double vsize) {
+        rgba_text_bold(rgba, w, h, lbl, x, f.Y(y), f.cap(18), f.han(18), kColTagBlue, align);
+        rgba_text_bold(rgba, w, h, val, x, f.Y(y + 38), f.cap(vsize), f.han(vsize), vc, align);
     };
 
-    auto draw_wide_pill = [&](int y, int ch, const char *lbl, const char *val, RgbaCol vc) {
-        rgba_fill_round_rect(rgba, w, h, left_x, y, (double)full_w, (double)ch, 10.0 * f.s, {14, 24, 42, 200});
-        rgba_stroke_round_rect(rgba, w, h, left_x, y, (double)full_w, (double)ch, 10.0 * f.s,
-                               std::max(1, f.L(1)), {82, 134, 192, 155});
-        const int pad_x = f.L(14);
-        const int ty = y + ch / 2 + f.L(7);
-        rgba_text_bold(rgba, w, h, lbl, left_x + pad_x, ty, f.cap(15), f.han(15),
-                       kColTagBlue, kAlignLeft);
-        rgba_text_bold(rgba, w, h, val, right_x - pad_x, ty, f.cap(22), f.han(22),
-                       vc, kAlignRight);
-    };
-
-    const double fuel_ratio = d.fuel_x10 >= 0 ? (double)d.fuel_x10 / 150.0 : -1.0;
-    const double elec_ratio = d.elec_x10 >= 0 ? (double)d.elec_x10 / 300.0 : -1.0;
-    const double range_ratio = d.range_km >= 0 ? (double)d.range_km / 700.0 : -1.0;
-    const double ev_ratio = d.ev_range_km >= 0 ? (double)d.ev_range_km / 500.0 : -1.0;
+    rgba_fill_rect(rgba, w, h, left_x, f.Y(218), full_w, 1, {82, 134, 192, 70});
+    rgba_fill_rect(rgba, w, h, left_x, f.Y(298), full_w, 1, {82, 134, 192, 70});
 
     if (is_bev) {
-        draw_card(col1_x, f.Y(142), card_w, f.L(76), "平均电耗", elec_str, kColWhite, 17, elec_ratio, kColCyan);
-        draw_card(col2_x, f.Y(142), card_w, f.L(76), "纯电续航", ev_str, kColCyan, 23, ev_ratio, kColCyan);
-        draw_card(col1_x, f.Y(228), card_w, f.L(70), "行驶里程", dist_str, kColWhite, 21, -1.0, kColWhite);
-        draw_card(col2_x, f.Y(228), card_w, f.L(70), "行驶时间", dur_str, kColWhite, 21, -1.0, kColWhite);
-        draw_wide_pill(f.Y(308), f.L(56), "平均车速", spd_str, kColWhite);
+        cell("平均电耗", elec_str, left_x, 152, kAlignLeft, kColWhite, 24);
+        cell("纯电续航", ev_str, right_x, 152, kAlignRight, kColCyan, 32);
+        cell("行驶里程", dist_str, left_x, 232, kAlignLeft, kColWhite, 30);
+        cell("行驶时间", dur_str, right_x, 232, kAlignRight, kColWhite, 30);
+        rgba_text_bold(rgba, w, h, "平均车速", left_x, f.Y(342), f.cap(20), f.han(20),
+                       kColTagBlue, kAlignLeft);
+        rgba_text_bold(rgba, w, h, spd_str, right_x, f.Y(344), f.cap(32), f.han(32),
+                       kColWhite, kAlignRight);
     } else if (is_phev) {
-        draw_card(col1_x, f.Y(142), card_w, f.L(76), "平均油耗", fuel_str, kColWhite, 18, fuel_ratio, kColAmber);
-        draw_card(col2_x, f.Y(142), card_w, f.L(76), "平均电耗", elec_str, kColWhite, 17, elec_ratio, kColCyan);
-        draw_card(col1_x, f.Y(228), card_w, f.L(70), "燃油续航", fuel_range_str, kColWhite, 22, -1.0, kColWhite);
-        draw_card(col2_x, f.Y(228), card_w, f.L(70), "纯电续航", ev_str, kColCyan, 22, -1.0, kColCyan);
-        draw_card(col1_x, f.Y(308), card_w, f.L(66), "行驶里程", dist_str, kColWhite, 20, -1.0, kColWhite);
-        draw_card(col2_x, f.Y(308), card_w, f.L(66), "行驶时间", dur_str, kColWhite, 20, -1.0, kColWhite);
+        cell("平均油耗", fuel_str, left_x, 152, kAlignLeft, kColWhite, 25);
+        cell("平均电耗", elec_str, right_x, 152, kAlignRight, kColCyan, 23);
+        cell("燃油续航", fuel_range_str, left_x, 232, kAlignLeft, kColWhite, 30);
+        cell("纯电续航", ev_str, right_x, 232, kAlignRight, kColCyan, 30);
+        cell("行驶里程", dist_str, left_x, 312, kAlignLeft, kColWhite, 30);
+        cell("行驶时间", dur_str, right_x, 312, kAlignRight, kColWhite, 30);
     } else {
-        draw_card(col1_x, f.Y(142), card_w, f.L(76), "平均油耗", fuel_str, kColWhite, 18, fuel_ratio, kColAmber);
-        draw_card(col2_x, f.Y(142), card_w, f.L(76), "燃油续航", fuel_range_str, kColCyan, 23, range_ratio, kColCyan);
-        draw_card(col1_x, f.Y(228), card_w, f.L(70), "行驶里程", dist_str, kColWhite, 21, -1.0, kColWhite);
-        draw_card(col2_x, f.Y(228), card_w, f.L(70), "行驶时间", dur_str, kColWhite, 21, -1.0, kColWhite);
-        draw_wide_pill(f.Y(308), f.L(56), "平均车速", spd_str, kColWhite);
+        cell("平均油耗", fuel_str, left_x, 152, kAlignLeft, kColWhite, 26);
+        cell("燃油续航", fuel_range_str, right_x, 152, kAlignRight, kColCyan, 32);
+        cell("行驶里程", dist_str, left_x, 232, kAlignLeft, kColWhite, 30);
+        cell("行驶时间", dur_str, right_x, 232, kAlignRight, kColWhite, 30);
+        rgba_text_bold(rgba, w, h, "平均车速", left_x, f.Y(342), f.cap(20), f.han(20),
+                       kColTagBlue, kAlignLeft);
+        rgba_text_bold(rgba, w, h, spd_str, right_x, f.Y(344), f.cap(32), f.han(32),
+                       kColWhite, kAlignRight);
     }
 }
 
