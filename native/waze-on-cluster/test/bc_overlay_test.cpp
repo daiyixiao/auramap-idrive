@@ -208,6 +208,18 @@ int main()
         check(woc::bc_overlay_draw_rgba(ice, &ice_rgba) && ice_rgba != phev_rgba,
               "RGBA OEM ICE Trip renders fuel-only layout");
 
+        /* 6a-2. Energy page (BEV/PHEV + ICE). */
+        std::vector<uint8_t> energy_rgba;
+        BcOverlaySpec energy = oem;
+        energy.data.page = woc::kBcEnergy;
+        energy.data.hv_soc = 76;
+        energy.data.batt_c = 24;
+        energy.data.drive_pct = 38;
+        energy.data.recup_pct = 0;
+        check(woc::bc_overlay_draw_rgba(energy, &energy_rgba) &&
+                  energy_rgba.size() == (size_t)440 * 380 * 4 && energy_rgba != rgba,
+              "RGBA OEM Energy page renders HV/powertrain telemetry");
+
         /* 6b. Chinese TPMS page. */
         oem.data = woc::BcData();
         oem.data.page = woc::kBcTpms;

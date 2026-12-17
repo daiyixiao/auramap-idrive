@@ -44,10 +44,13 @@ function ok(name, cond) {
     sm.onStalk({ operationColumnStalks: 0x00 }, 6201);
     ok('long press > 1200ms is ignored', sm.state().page === 'media');
 
-    /* Short presses: media -> off -> trip */
+    /* Short presses: media -> energy -> off -> trip */
     sm.onStalk({ operationColumnStalks: 0x40 }, 7000);
     sm.onStalk({ operationColumnStalks: 0x00 }, 7150);
-    ok('cycles media -> off', sm.state().page === 'off');
+    ok('cycles media -> energy', sm.state().page === 'energy');
+    sm.onStalk({ operationColumnStalks: 0x40 }, 7500);
+    sm.onStalk({ operationColumnStalks: 0x00 }, 7650);
+    ok('cycles energy -> off', sm.state().page === 'off');
     sm.onStalk({ operationColumnStalks: 0x40 }, 8000);
     sm.onStalk({ operationColumnStalks: 0x00 }, 8150);
     ok('cycles off -> trip', sm.state().page === 'trip');

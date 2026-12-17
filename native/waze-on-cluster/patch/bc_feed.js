@@ -29,13 +29,16 @@ var KOMBI_SVC = 'de.bmw.infotainment.KombiIF';
 var TPMS_SVC = 'de.bmw.infotainment.vehicle.TPMS';
 var HMI_MEDIA_SVC = 'de.bmw.infotainment.hmi.hmimediastate.HmiMediaState';
 var MEDIA_PLAYER_SVC = 'de.bmw.infotainment.entertainment.mediaplayer.MediaPlayer';
+var EFF_SVC = 'de.bmw.infotainment.drivingexcitement.Efficiencytainment2';
+var CDS_SVC = 'de.bmw.infotainment.vehicle.CDS';
+var VEH2_SVC = 'de.bmw.infotainment.vehicle.Vehicle2';
 
 var BC_BIT = 0x40;
 var SHORT_PRESS_MAX_MS = 1200;
 var THROTTLE_MS = 1000;
 var CALL_MS = 1500;
 var POLL_MS = 6000;
-var PAGES = ['trip', 'tpms', 'media', 'off'];
+var PAGES = ['trip', 'tpms', 'media', 'energy', 'off'];
 
 function finiteNum(x) {
     return typeof x === 'number' && isFinite(x);
@@ -60,6 +63,13 @@ function createStateMachine(initialPage, onEmit) {
         elec_x10: -1,
         range_km: -1,
         ev_range_km: -1,
+        hv_soc: -1,
+        batt_c: -999,
+        drive_pct: -1,
+        recup_pct: -1,
+        oil_c: -999,
+        coolant_c: -999,
+        soc12: -1,
         tpms_p: [-1, -1, -1, -1],
         tpms_target: [-1, -1, -1, -1],
         tpms_t: [-999, -999, -999, -999],
@@ -85,6 +95,13 @@ function createStateMachine(initialPage, onEmit) {
             elec_x10: state.elec_x10,
             range_km: state.range_km,
             ev_range_km: state.ev_range_km,
+            hv_soc: state.hv_soc,
+            batt_c: state.batt_c,
+            drive_pct: state.drive_pct,
+            recup_pct: state.recup_pct,
+            oil_c: state.oil_c,
+            coolant_c: state.coolant_c,
+            soc12: state.soc12,
             tpms_p: state.tpms_p.slice(),
             tpms_target: state.tpms_target.slice(),
             tpms_t: state.tpms_t.slice(),
@@ -247,6 +264,49 @@ function parseKombi(field, v) {
     return Object.keys(patch).length ? patch : null;
 }
 
+function parseEnergy(field, v) {
+    if (!v || typeof v !== 'object') return null;
+    var patch = {};
+    if (field === 'statusPowerRelativHybrid') {
+        var rec = v;
+        if (rec.displayActualValuePowerRelativeDrivingElectric === undefined) {
+            var arr = Array.isArray(v.list) ? v.list : (Array.isArray(v.elements) ? v.elements : null);
+            if (arr && arr[0]) rec = arr[0];
+        }
+        var dp = rec && rec.displayActualValuePowerRelativeDrivingElectric;
+        var rp = rec && rec.displayActualValuePowerRelativeRecuperation;
+        if (finiteNum(dp) && dp >= 0 && dp <= 254)
+            patch.drive_pct = Math.round(Math.min(100, dp));
+        if (finiteNum(rp) && rp >= 0 && rp <= 254)
+            patch.recup_pct = Math.round(Math.min(100, rp));
+    } else if (field === 'statusChargeOfBatteryHybrid') {
+        var ch = finiteNum(v.displayChargingConditionHighVoltageStorage) ? v.displayChargingConditionHighVoltageStorage : null;
+        if (ch !== null && ch >= 0 && ch <= 100)
+            patch.hv_soc = Math.round(ch);
+    } else if (field === 'statusBatteryTemperature') {
+        var rawBt = v.actualValueTemperatureHighVoltageStorage;
+        if (rawBt === undefined && Array.isArray(v.list) && v.list[0])
+            rawBt = v.list[0].actualValueTemperatureHighVoltageStorage;
+        if (finiteNum(rawBt) && rawBt > -40 && rawBt < 120)
+            patch.batt_c = Math.round(rawBt);
+    } else if (field === 'highVoltageStorageInfoToExternal') {
+        var pres = v.energyDischargeHighVoltageStoragePresentDynamic;
+        var maxE = v.energyDischargeHighVoltageStorageMaximalDynamic;
+        if (finiteNum(pres) && finiteNum(maxE) && maxE > 50 && maxE < 65530 && pres >= 0 && pres <= maxE)
+            patch.hv_soc = Math.round((pres / maxE) * 100);
+    } else if (field === 'statusEngineTemperature') {
+        if (finiteNum(v.temperatureEngineDrive) && v.temperatureEngineDrive > -50 && v.temperatureEngineDrive < 220)
+            patch.coolant_c = Math.round(v.temperatureEngineDrive);
+        if (finiteNum(v.temperatureEngineOilDrive) && v.temperatureEngineOilDrive > -50 && v.temperatureEngineOilDrive < 220)
+            patch.oil_c = Math.round(v.temperatureEngineOilDrive);
+    } else if (field === 'statusBattery2') {
+        var s12 = v.conditionBatteryChargingCondition;
+        if (finiteNum(s12) && s12 >= 0 && s12 <= 100)
+            patch.soc12 = Math.round(s12);
+    }
+    return Object.keys(patch).length ? patch : null;
+}
+
 function pickWheelArray(v) {
     if (Array.isArray(v)) return v;
     if (!v || typeof v !== 'object') return null;
@@ -323,6 +383,49 @@ function parseTpms(field, v, prevTargets, prevPress) {
     return Object.keys(patch).length ? patch : null;
 }
 
+function parseEnergy(field, v) {
+    if (!v || typeof v !== 'object') return null;
+    var patch = {};
+    if (field === 'statusPowerRelativHybrid') {
+        var rec = v;
+        if (rec.displayActualValuePowerRelativeDrivingElectric === undefined) {
+            var arr = Array.isArray(v.list) ? v.list : (Array.isArray(v.elements) ? v.elements : null);
+            if (arr && arr[0]) rec = arr[0];
+        }
+        var dp = rec && rec.displayActualValuePowerRelativeDrivingElectric;
+        var rp = rec && rec.displayActualValuePowerRelativeRecuperation;
+        if (finiteNum(dp) && dp >= 0 && dp <= 254)
+            patch.drive_pct = Math.round(Math.min(100, dp));
+        if (finiteNum(rp) && rp >= 0 && rp <= 254)
+            patch.recup_pct = Math.round(Math.min(100, rp));
+    } else if (field === 'statusChargeOfBatteryHybrid') {
+        var ch = finiteNum(v.displayChargingConditionHighVoltageStorage) ? v.displayChargingConditionHighVoltageStorage : null;
+        if (ch !== null && ch >= 0 && ch <= 100)
+            patch.hv_soc = Math.round(ch);
+    } else if (field === 'statusBatteryTemperature') {
+        var rawBt = v.actualValueTemperatureHighVoltageStorage;
+        if (rawBt === undefined && Array.isArray(v.list) && v.list[0])
+            rawBt = v.list[0].actualValueTemperatureHighVoltageStorage;
+        if (finiteNum(rawBt) && rawBt > -40 && rawBt < 120)
+            patch.batt_c = Math.round(rawBt);
+    } else if (field === 'highVoltageStorageInfoToExternal') {
+        var pres = v.energyDischargeHighVoltageStoragePresentDynamic;
+        var maxE = v.energyDischargeHighVoltageStorageMaximalDynamic;
+        if (finiteNum(pres) && finiteNum(maxE) && maxE > 50 && maxE < 65530 && pres >= 0 && pres <= maxE)
+            patch.hv_soc = Math.round((pres / maxE) * 100);
+    } else if (field === 'statusEngineTemperature') {
+        if (finiteNum(v.temperatureEngineDrive) && v.temperatureEngineDrive > -50 && v.temperatureEngineDrive < 220)
+            patch.coolant_c = Math.round(v.temperatureEngineDrive);
+        if (finiteNum(v.temperatureEngineOilDrive) && v.temperatureEngineOilDrive > -50 && v.temperatureEngineOilDrive < 220)
+            patch.oil_c = Math.round(v.temperatureEngineOilDrive);
+    } else if (field === 'statusBattery2') {
+        var s12 = v.conditionBatteryChargingCondition;
+        if (finiteNum(s12) && s12 >= 0 && s12 <= 100)
+            patch.soc12 = Math.round(s12);
+    }
+    return Object.keys(patch).length ? patch : null;
+}
+
 function parseMedia(v) {
     if (typeof v === 'string') {
         if (/PLAY/i.test(v) && !/PAUSE|STOP|UNKNOWN/i.test(v)) return { playing: 1 };
@@ -375,6 +478,49 @@ function parseMedia(v) {
     return Object.keys(patch).length ? patch : null;
 }
 
+function parseEnergy(field, v) {
+    if (!v || typeof v !== 'object') return null;
+    var patch = {};
+    if (field === 'statusPowerRelativHybrid') {
+        var rec = v;
+        if (rec.displayActualValuePowerRelativeDrivingElectric === undefined) {
+            var arr = Array.isArray(v.list) ? v.list : (Array.isArray(v.elements) ? v.elements : null);
+            if (arr && arr[0]) rec = arr[0];
+        }
+        var dp = rec && rec.displayActualValuePowerRelativeDrivingElectric;
+        var rp = rec && rec.displayActualValuePowerRelativeRecuperation;
+        if (finiteNum(dp) && dp >= 0 && dp <= 254)
+            patch.drive_pct = Math.round(Math.min(100, dp));
+        if (finiteNum(rp) && rp >= 0 && rp <= 254)
+            patch.recup_pct = Math.round(Math.min(100, rp));
+    } else if (field === 'statusChargeOfBatteryHybrid') {
+        var ch = finiteNum(v.displayChargingConditionHighVoltageStorage) ? v.displayChargingConditionHighVoltageStorage : null;
+        if (ch !== null && ch >= 0 && ch <= 100)
+            patch.hv_soc = Math.round(ch);
+    } else if (field === 'statusBatteryTemperature') {
+        var rawBt = v.actualValueTemperatureHighVoltageStorage;
+        if (rawBt === undefined && Array.isArray(v.list) && v.list[0])
+            rawBt = v.list[0].actualValueTemperatureHighVoltageStorage;
+        if (finiteNum(rawBt) && rawBt > -40 && rawBt < 120)
+            patch.batt_c = Math.round(rawBt);
+    } else if (field === 'highVoltageStorageInfoToExternal') {
+        var pres = v.energyDischargeHighVoltageStoragePresentDynamic;
+        var maxE = v.energyDischargeHighVoltageStorageMaximalDynamic;
+        if (finiteNum(pres) && finiteNum(maxE) && maxE > 50 && maxE < 65530 && pres >= 0 && pres <= maxE)
+            patch.hv_soc = Math.round((pres / maxE) * 100);
+    } else if (field === 'statusEngineTemperature') {
+        if (finiteNum(v.temperatureEngineDrive) && v.temperatureEngineDrive > -50 && v.temperatureEngineDrive < 220)
+            patch.coolant_c = Math.round(v.temperatureEngineDrive);
+        if (finiteNum(v.temperatureEngineOilDrive) && v.temperatureEngineOilDrive > -50 && v.temperatureEngineOilDrive < 220)
+            patch.oil_c = Math.round(v.temperatureEngineOilDrive);
+    } else if (field === 'statusBattery2') {
+        var s12 = v.conditionBatteryChargingCondition;
+        if (finiteNum(s12) && s12 >= 0 && s12 <= 100)
+            patch.soc12 = Math.round(s12);
+    }
+    return Object.keys(patch).length ? patch : null;
+}
+
 function formatSharedFile(s) {
     var lines = [
         'page=' + s.page,
@@ -384,6 +530,13 @@ function formatSharedFile(s) {
         'elec_x10=' + s.elec_x10,
         'range_km=' + s.range_km,
         'ev_range_km=' + s.ev_range_km,
+        'hv_soc=' + s.hv_soc,
+        'batt_c=' + s.batt_c,
+        'drive_pct=' + s.drive_pct,
+        'recup_pct=' + s.recup_pct,
+        'oil_c=' + s.oil_c,
+        'coolant_c=' + s.coolant_c,
+        'soc12=' + s.soc12,
         'playing=' + s.playing,
         'pos_s=' + s.pos_s,
         'dur_s=' + s.dur_s,
@@ -667,6 +820,27 @@ function main() {
             ['coverArt'],
             function (f, v) {
                 if (f === 'coverArt') coverMgr.feedCoverArt(v, Date.now());
+            }),
+        subscribeSvc('Efficiencytainment2', EFF_SVC, '1',
+            ['statusPowerRelativHybrid', 'statusChargeOfBatteryHybrid', 'statusBatteryTemperature'],
+            ['statusPowerRelativHybrid', 'statusChargeOfBatteryHybrid', 'statusBatteryTemperature'],
+            function (f, v) {
+                var patch = parseEnergy(f, v);
+                if (patch) sm.updateData(patch, Date.now());
+            }),
+        subscribeSvc('CDS', CDS_SVC, '1',
+            ['statusEngineTemperature', 'statusBattery2'],
+            ['statusEngineTemperature', 'statusBattery2'],
+            function (f, v) {
+                var patch = parseEnergy(f, v);
+                if (patch) sm.updateData(patch, Date.now());
+            }),
+        subscribeSvc('Vehicle2', VEH2_SVC, '1',
+            ['highVoltageStorageInfoToExternal'],
+            ['highVoltageStorageInfoToExternal'],
+            function (f, v) {
+                var patch = parseEnergy(f, v);
+                if (patch) sm.updateData(patch, Date.now());
             })
     ];
 
@@ -691,6 +865,7 @@ if (require.main === module) {
         nextPage: nextPage,
         createStateMachine: createStateMachine,
         parseKombi: parseKombi,
+        parseEnergy: parseEnergy,
         parseTpms: parseTpms,
         parseMedia: parseMedia,
         createCoverManager: createCoverManager,

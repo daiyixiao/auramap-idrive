@@ -942,6 +942,142 @@ void draw_oem_trip_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, cons
     }
 }
 
+void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, const BcData &d)
+{
+    const RwFrame f = rw_frame(w, h);
+    const int mid_x = f.X(194);
+    const int left_x = f.X(48);
+    const int right_x = f.X(340);
+    const int full_w = right_x - left_x;
+
+    const int card_x = f.X(32);
+    const int card_y = f.Y(90);
+    const int card_w = f.L(324);
+    const int card_h = f.L(294);
+    rgba_fill_round_rect(rgba, w, h, card_x, card_y, (double)card_w, (double)card_h,
+                         18.0 * f.s, {10, 18, 32, 208});
+    rgba_fill_round_rect(rgba, w, h, card_x + f.L(8), card_y + f.L(3),
+                         (double)(card_w - f.L(16)), (double)std::max(3, f.L(10)),
+                         6.0 * f.s, {165, 215, 255, 22});
+    rgba_stroke_round_rect(rgba, w, h, card_x, card_y, (double)card_w, (double)card_h,
+                           18.0 * f.s, std::max(1, f.L(2)), {92, 148, 210, 165});
+
+    rgba_text_bold(rgba, w, h, "能耗监测", mid_x, f.Y(118), f.cap(21), f.han(21),
+                   kColTagGray, kAlignCenter);
+    rgba_fill_rect(rgba, w, h, left_x, f.Y(132), full_w, 2, kColDivider);
+    rgba_fill_rect(rgba, w, h, mid_x - f.L(32), f.Y(132), f.L(64), 2, {56, 199, 255, 225});
+
+    char elec_str[32] = "-- kWh/100";
+    if (d.elec_x10 >= 0)
+        std::snprintf(elec_str, sizeof elec_str, "%d.%d kWh/100", d.elec_x10 / 10, d.elec_x10 % 10);
+
+    char fuel_str[32] = "-- L/100";
+    if (d.fuel_x10 >= 0)
+        std::snprintf(fuel_str, sizeof fuel_str, "%d.%d L/100", d.fuel_x10 / 10, d.fuel_x10 % 10);
+
+    char ev_str[32] = "-- km";
+    if (d.ev_range_km >= 0)
+        std::snprintf(ev_str, sizeof ev_str, "%d km", d.ev_range_km);
+
+    char fuel_range_str[32] = "-- km";
+    if (d.range_km >= 0)
+        std::snprintf(fuel_range_str, sizeof fuel_range_str, "%d km", d.range_km);
+
+    char hv_str[24] = "--%";
+    if (d.hv_soc >= 0)
+        std::snprintf(hv_str, sizeof hv_str, "%d%%", d.hv_soc);
+
+    char batt_str[24] = "--C";
+    if (d.batt_c > -99 && d.batt_c < 160)
+        std::snprintf(batt_str, sizeof batt_str, "%dC", d.batt_c);
+
+    char oil_str[24] = "--C";
+    if (d.oil_c > -99 && d.oil_c < 220)
+        std::snprintf(oil_str, sizeof oil_str, "%dC", d.oil_c);
+
+    char cool_str[24] = "--C";
+    if (d.coolant_c > -99 && d.coolant_c < 200)
+        std::snprintf(cool_str, sizeof cool_str, "%dC", d.coolant_c);
+
+    char s12_str[24] = "--%";
+    if (d.soc12 >= 0)
+        std::snprintf(s12_str, sizeof s12_str, "%d%%", d.soc12);
+
+    const bool has_ev = (d.ev_range_km >= 0 || d.elec_x10 >= 0 || d.hv_soc >= 0 ||
+                         d.drive_pct >= 0 || d.recup_pct >= 0);
+    const bool has_ice = (d.fuel_x10 >= 0 || (d.range_km >= 0 && d.range_km != d.ev_range_km));
+    const bool is_phev = has_ev && has_ice;
+
+    auto cell = [&](const char *lbl, const char *val, int x, double y, TextAlign align,
+                    RgbaCol vc, double vsize) {
+        rgba_text_bold(rgba, w, h, lbl, x, f.Y(y), f.cap(18), f.han(18), kColTagBlue, align);
+        rgba_text_bold(rgba, w, h, val, x, f.Y(y + 38), f.cap(vsize), f.han(vsize), vc, align);
+    };
+
+    rgba_fill_rect(rgba, w, h, left_x, f.Y(218), full_w, 1, {82, 134, 192, 70});
+    rgba_fill_rect(rgba, w, h, left_x, f.Y(298), full_w, 1, {82, 134, 192, 70});
+
+    if (has_ev) {
+        if (is_phev) {
+            cell("平均电耗", elec_str, left_x, 152, kAlignLeft, kColCyan, 23);
+            cell("平均油耗", fuel_str, right_x, 152, kAlignRight, kColWhite, 25);
+        } else {
+            cell("平均电耗", elec_str, left_x, 152, kAlignLeft, kColWhite, 24);
+            cell("纯电续航", ev_str, right_x, 152, kAlignRight, kColCyan, 32);
+        }
+        cell("高压电池", hv_str, left_x, 232, kAlignLeft, kColCyan, 30);
+        const RgbaCol bt_col = (d.batt_c >= 45) ? kColAmber : kColWhite;
+        cell("电池温度", batt_str, right_x, 232, kAlignRight, bt_col, 30);
+
+        if (d.drive_pct >= 0 || d.recup_pct >= 0) {
+            const int dp = std::max(0, std::min(100, d.drive_pct));
+            const int rp = std::max(0, std::min(100, d.recup_pct));
+            const bool regen = (rp > dp && rp > 0);
+            char pwr_str[32];
+            if (regen) std::snprintf(pwr_str, sizeof pwr_str, "回收 %d%%", rp);
+            else std::snprintf(pwr_str, sizeof pwr_str, "电驱 %d%%", dp);
+            rgba_text_bold(rgba, w, h, "实时功率", left_x, f.Y(332), f.cap(18), f.han(18),
+                           kColTagBlue, kAlignLeft);
+            rgba_text_bold(rgba, w, h, pwr_str, right_x, f.Y(334), f.cap(24), f.han(24),
+                           regen ? RgbaCol{52, 232, 98, 255} : kColCyan, kAlignRight);
+            const int bar_y = f.Y(350);
+            const int bar_h = std::max(6, f.L(8));
+            const int half_w = full_w / 2 - f.L(2);
+            rgba_fill_round_rect(rgba, w, h, left_x, bar_y, (double)full_w, (double)bar_h,
+                                 3.0 * f.s, {24, 38, 60, 210});
+            rgba_fill_rect(rgba, w, h, mid_x - 1, bar_y - f.L(2), 2, bar_h + f.L(4), kColTagGray);
+            if (rp > 0) {
+                const int rw = std::max(4, half_w * rp / 100);
+                rgba_fill_round_rect(rgba, w, h, mid_x - f.L(2) - rw, bar_y, (double)rw, (double)bar_h,
+                                     3.0 * f.s, {52, 232, 98, 240});
+            }
+            if (dp > 0) {
+                const int dw = std::max(4, half_w * dp / 100);
+                rgba_fill_round_rect(rgba, w, h, mid_x + f.L(2), bar_y, (double)dw, (double)bar_h,
+                                     3.0 * f.s, kColCyan);
+            }
+        } else {
+            const RgbaCol s12_col = (d.soc12 >= 0 && d.soc12 < 55) ? kColAmber : kColWhite;
+            rgba_text_bold(rgba, w, h, "12V 蓄电池", left_x, f.Y(342), f.cap(20), f.han(20),
+                           kColTagBlue, kAlignLeft);
+            rgba_text_bold(rgba, w, h, s12_str, right_x, f.Y(344), f.cap(32), f.han(32),
+                           s12_col, kAlignRight);
+        }
+    } else {
+        cell("平均油耗", fuel_str, left_x, 152, kAlignLeft, kColWhite, 26);
+        cell("燃油续航", fuel_range_str, right_x, 152, kAlignRight, kColCyan, 32);
+        const RgbaCol oil_col = (d.oil_c >= 120) ? kColAmber : kColWhite;
+        const RgbaCol cool_col = (d.coolant_c >= 108) ? kColAmber : kColWhite;
+        cell("机油温度", oil_str, left_x, 232, kAlignLeft, oil_col, 30);
+        cell("冷却液温", cool_str, right_x, 232, kAlignRight, cool_col, 30);
+        const RgbaCol s12_col = (d.soc12 >= 0 && d.soc12 < 55) ? kColAmber : kColWhite;
+        rgba_text_bold(rgba, w, h, "12V 蓄电池", left_x, f.Y(342), f.cap(20), f.han(20),
+                       kColTagBlue, kAlignLeft);
+        rgba_text_bold(rgba, w, h, s12_str, right_x, f.Y(344), f.cap(32), f.han(32),
+                       s12_col, kAlignRight);
+    }
+}
+
 int corner_severity(const BcData &d, int i)
 {
     const int p = d.press_kpa[i];
@@ -1330,6 +1466,7 @@ const char *bc_page_name(int page)
     case kBcTrip: return "trip";
     case kBcTpms: return "tpms";
     case kBcMedia: return "media";
+    case kBcEnergy: return "energy";
     default: return "off";
     }
 }
@@ -1339,6 +1476,7 @@ int bc_page_parse(const std::string &name)
     if (name == "trip" || name == "1") return kBcTrip;
     if (name == "tpms" || name == "2") return kBcTpms;
     if (name == "media" || name == "3") return kBcMedia;
+    if (name == "energy" || name == "4") return kBcEnergy;
     return kBcOff;
 }
 
@@ -1346,9 +1484,11 @@ bool BcData::same(const BcData &o) const
 {
     if (page != o.page || trip_km_x10 != o.trip_km_x10 || drive_min != o.drive_min ||
         fuel_x10 != o.fuel_x10 || elec_x10 != o.elec_x10 || range_km != o.range_km ||
-        ev_range_km != o.ev_range_km || title != o.title || artist != o.artist ||
-        playing != o.playing || pos_s != o.pos_s || dur_s != o.dur_s ||
-        cover_rev != o.cover_rev)
+        ev_range_km != o.ev_range_km || hv_soc != o.hv_soc || batt_c != o.batt_c ||
+        drive_pct != o.drive_pct || recup_pct != o.recup_pct || oil_c != o.oil_c ||
+        coolant_c != o.coolant_c || soc12 != o.soc12 || title != o.title ||
+        artist != o.artist || playing != o.playing || pos_s != o.pos_s ||
+        dur_s != o.dur_s || cover_rev != o.cover_rev)
         return false;
     for (int i = 0; i < 4; i++) {
         if (press_kpa[i] != o.press_kpa[i] || target_kpa[i] != o.target_kpa[i] ||
@@ -1405,6 +1545,13 @@ bool bc_read_shared(BcData *out)
         else if (!std::strcmp(key, "elec_x10")) d.elec_x10 = std::atoi(val);
         else if (!std::strcmp(key, "range_km")) d.range_km = std::atoi(val);
         else if (!std::strcmp(key, "ev_range_km")) d.ev_range_km = std::atoi(val);
+        else if (!std::strcmp(key, "hv_soc")) d.hv_soc = std::atoi(val);
+        else if (!std::strcmp(key, "batt_c")) d.batt_c = std::atoi(val);
+        else if (!std::strcmp(key, "drive_pct")) d.drive_pct = std::atoi(val);
+        else if (!std::strcmp(key, "recup_pct")) d.recup_pct = std::atoi(val);
+        else if (!std::strcmp(key, "oil_c")) d.oil_c = std::atoi(val);
+        else if (!std::strcmp(key, "coolant_c")) d.coolant_c = std::atoi(val);
+        else if (!std::strcmp(key, "soc12")) d.soc12 = std::atoi(val);
         else if (!std::strcmp(key, "playing")) d.playing = (std::atoi(val) != 0);
         else if (!std::strcmp(key, "pos_s")) d.pos_s = std::atoi(val);
         else if (!std::strcmp(key, "dur_s")) d.dur_s = std::atoi(val);
@@ -1458,6 +1605,9 @@ bool bc_overlay_draw(const uint8_t *src, uint32_t src_w, uint32_t src_h,
     case kBcMedia:
         draw_media_page(&fg, &fg_u, &fg_v, spec.w, spec.h, spec.data);
         break;
+    case kBcEnergy:
+        draw_trip_page(&fg, &fg_u, &fg_v, spec.w, spec.h, spec.data);
+        break;
     default:
         return false;
     }
@@ -1504,6 +1654,9 @@ bool bc_overlay_draw_rgba(const BcOverlaySpec &spec, std::vector<uint8_t> *rgba)
             }
         }
         draw_oem_media_rgba(rgba, spec.w, spec.h, spec.data, spec.ox, spec.oy);
+        return true;
+    case kBcEnergy:
+        draw_oem_energy_rgba(rgba, spec.w, spec.h, spec.data);
         return true;
     default:
         rgba->clear();

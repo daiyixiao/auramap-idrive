@@ -23,7 +23,8 @@ enum BcPage {
     kBcOff = 0,
     kBcTrip = 1,
     kBcTpms = 2,
-    kBcMedia = 3
+    kBcMedia = 3,
+    kBcEnergy = 4
 };
 
 const char *bc_page_name(int page);
@@ -39,6 +40,15 @@ struct BcData {
     int elec_x10 = -1;     /* kWh/100km * 10 */
     int range_km = -1;     /* tank or total range */
     int ev_range_km = -1;  /* PHEV/EV electric range */
+
+    /* Energy / Powertrain */
+    int hv_soc = -1;       /* HV battery SOC 0..100 % */
+    int batt_c = -999;     /* HV battery temp C */
+    int drive_pct = -1;    /* eDRIVE power 0..100 % */
+    int recup_pct = -1;    /* CHARGE regen 0..100 % */
+    int oil_c = -999;      /* Engine oil temp C */
+    int coolant_c = -999;  /* Coolant temp C */
+    int soc12 = -1;        /* 12V aux battery SOC 0..100 % */
 
     /* TPMS: 0=FL, 1=FR, 2=RL, 3=RR */
     int press_kpa[4] = {-1, -1, -1, -1};
