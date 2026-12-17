@@ -1147,10 +1147,10 @@ MapRect hud_card_rect(const GuidancePod &pod, uint32_t tw, uint32_t th, const cr
     const long gap = (long)pod.hud_gap;
     long x = 0, y = 0;
     if (cards_only) {
-        /* Map mode (no HUD map): stack turn + arrival compactly on the right
-         * half (x=408..712), leaving x=0..400 completely clear for stock
-         * speed and ADAS, with no 156 px gap between the two cards. */
-        x = (long)(tw / 2) + 8;
+        /* Map mode (no HUD map): stack turn + arrival compactly inside the
+         * proven visible right column (x=368..672), leaving x=0..368 clear
+         * for stock speed and ADAS while avoiding right-edge clipping. */
+        x = 368;
         y = is_trip ? 310 : 196;
     } else {
         switch (pod.hud_anchor) {

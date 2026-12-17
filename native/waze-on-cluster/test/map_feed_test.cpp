@@ -1373,14 +1373,14 @@ static void id7_guidance_visibility_and_crop()
     const crs::Layer *h_turn = find_layer(2, "image", 304, 80);
     const crs::Layer *h_trip = find_layer(2, "image", 304, 44);
     /* Map mode (panel-safe, hud_cards_only): HUD has no map, so turn & trip
-     * cards stack compactly on the right half (408,196 and 408,310). */
-    ok("id7 e2e: panel-safe shows turn, trip, and compact HUD cards at 408,196 and 408,310",
+     * cards stack compactly inside the visible right column (368,196 and 368,310). */
+    ok("id7 e2e: panel-safe shows turn, trip, and compact HUD cards at 368,196 and 368,310",
        p_turn && p_turn->params.visible &&
        p_trip && p_trip->params.visible &&
        h_turn && h_turn->params.visible &&
-       h_turn->params.rect.x == 408 && h_turn->params.rect.y == 196 &&
+       h_turn->params.rect.x == 368 && h_turn->params.rect.y == 196 &&
        h_trip && h_trip->params.visible &&
-       h_trip->params.rect.x == 408 && h_trip->params.rect.y == 310);
+       h_trip->params.rect.x == 368 && h_trip->params.rect.y == 310);
 
     ok("id7 e2e: switch to stock map", feeds.set_fullview(fv_stock, &err));
     /* Stationary stream (repeat only) AND moving stream must both show turn & trip cards. */
