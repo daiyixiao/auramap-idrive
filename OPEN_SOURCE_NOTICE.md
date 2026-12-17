@@ -1,49 +1,50 @@
-# 开源分发说明 / Open Source Distribution Notice
+# 流光投屏 · AuraCluster（BMW 仪表 & HUD 地图投屏增强版）
 
-本项目基于上游 [`robertnisipeanu/idrive-apps`](https://github.com/robertnisipeanu/idrive-apps) 二次开发与定制，遵循 **GNU General Public License v3.0 or later (`GPL-3.0-or-later`)** 开源协议分发。
+> **安全第一 · 性能优先 · 拒绝重复占用资源**
 
----
-
-## 一、项目宗旨（Core Principles）
-
-1. **保障安全（Safety First）**
-   - 严格避让宝马原厂仪表关键信息（车速、挡位、报警指示、ADAS 辅助驾驶、SLI 限速标识）；
-   - HUD 仅在右侧安全可视区内展示导航信息，左侧完整保留原厂车速与辅助驾驶提示；
-   - 安装与卸载通过 `mgu-deploy` 规范管理，保留原厂 `stock` 备份恢复路径。
-
-2. **保障性能（Performance）**
-   - 同步上游字典压缩（`cluster-render`）并扩展支持 `1632x608` 全屏渲染与零拷贝 SHM 槽位释放；
-   - 集成 CarPlay / Android Auto `30 fps` 源端限帧，降低编码、传输与解码负载；
-   - 严格控制视频传输带宽上限，避免内存/带宽过载引发黑屏、卡顿或闪烁。
-
-3. **不重复占用资源（No Duplicate Resource Usage）**
-   - 采用**二选一互斥投屏模式**（**地图模式** / **HUD 模式**），不同时在仪表盘与 HUD 上重复渲染地图画面；
-   - 模式切换时动态裁剪/释放对应图层与显存资源，减少冗余计算与功耗。
+这是一个专为 **BMW iDrive 7（MGU）** 打造的 CarPlay / Android Auto 仪表盘与 HUD 地图投屏优化分支，基于开源项目 [`robertnisipeanu/idrive-apps`](https://github.com/robertnisipeanu/idrive-apps) 深度打磨与性能升级。
 
 ---
 
-## 二、开源协议与分发合规（GPL-3.0-or-later）
+## ✨ 核心亮点
 
-根据 [LICENSE](./LICENSE)（GNU GPL v3.0 第 4、5、6 条）：
+- **🚀 帧率与流畅度大跃升**
+  - 引入并泛化 **字典压缩渲染** 至 `1632x608` 全屏分辨率，配合零拷贝共享内存（SHM）延迟释放，大幅降低 GPU 与传输开销；
+  - 集成 CarPlay / Android Auto **源端 `30 fps` 限帧补丁**，从源头减少无效编码与解码积压；
+  - 实车严控带宽上限（`5200 KB/s` 以内），告别卡顿与间歇性黑屏，仪表盘与 HUD 都能丝滑跟手。
 
-1. **保留版权与修改声明**：再分发源码或二进制包时，必须完整保留原作者及贡献者的版权声明、本说明文件与 `LICENSE` 全文，并注明所作修改。
-2. **源码随附或公开可达**：任何分发本软件编译产物（如 `.tgz` 组件包或打包工具）的个人或组织，必须以相同协议（`GPL-3.0-or-later`）免费向接收方提供对应版本的**完整可编译源码**或公开仓库地址：
-   - 源码仓库：`https://github.com/daiyixiao/idrive-apps`（当前发布分支：`base-update-2.0.75`）
-   - 上游仓库：`https://github.com/robertnisipeanu/idrive-apps`
-3. **禁止附加限制**：不得对接收方行使 GPLv3 赋予的运行、研究、修改和再分发权利施加额外限制或闭源条款。
+- **🧠 不重复占用车机资源**
+  - 采用 **「地图模式 / HUD 模式」二选一互斥设计**，切换即释放另一端图层与显存，绝不同时在仪表和 HUD 重复渲染两套地图画面，省电、低发热、不拖慢主机。
 
----
-
-## 三、v2.0.91 发行组件清单
-
-| 组件包 | 源码路径 | 说明 |
-| --- | --- | --- |
-| `cluster-render@2.0.91.tgz` | `native/cluster-render/` | 仪表盘 / HUD GPU 合成与字典压缩渲染服务 |
-| `waze-on-cluster@2.0.91.tgz` | `native/waze-on-cluster/` | 视频解码、几何裁剪、转向/行程/BC 卡片与控制服务 |
-| `robertn_waze_cluster@2.0.91.src.tgz` | `apps/robertn_waze_cluster/` | iDrive RHMI 应用前端与中文本地化配置 |
+- **🛡️ 安全优先，原厂体验零妥协**
+  - **HUD 模式**：左侧完整留白给原厂车速、限速（SLI）和辅助驾驶（ADAS）提示，右侧紧凑排布「无底板转向卡 + 居中道路小地图 + 行程卡」，不挡视线；
+  - **地图模式**：仪表盘全屏内弧自然融合 + 放大优化的转向/车道卡片，HUD 右侧仅保留清爽的无底板转向与行程提示；
+  - 保留 `mgu-deploy` 原厂 `stock` 备份与一键恢复能力，折腾更安心。
 
 ---
 
-## 四、免责声明（No Warranty）
+## 📖 开源说明（轻松版 · GPL-3.0）
 
-本软件依据 GPLv3 第 15–16 条按**“现状”（AS IS）**提供，不提供任何明示或暗示的适销性、特定用途适用性或无故障担保。车载系统改动具有一定风险，请在遵守道路交通法规的前提下自行评估、测试并承担使用风险；任何因使用或再分发本软件造成的直接或间接损失，作者与贡献者均不承担责任。
+- 本项目按 **GNU GPL-3.0** 协议完全开源，源码仓库：
+  `https://github.com/daiyixiao/idrive-apps`（当前分支：`base-update-2.0.75`）
+- **欢迎大家免费使用、研究、二开和提 PR**！如果你要基于它继续分发或打包，只需遵守两点基本礼仪（也是 GPL-3.0 的核心要求）：
+  1. 保留原作者（`robertnisipeanu`）与本项目的署名和 [LICENSE](./LICENSE) 文件；
+  2. 同步公开你的修改源码或提供明确的源码仓库地址，不要拿开源代码去闭源倒卖。
+- *小提示：车机改动存在一定风险，软件按“现状”免费提供，请结合自身车况测试并在遵守交通法规的前提下使用。*
+
+---
+
+## 📦 v2.0.91 发行组件
+
+- `cluster-render@2.0.91.tgz`：GPU 合成与 `1632x608` 字典压缩渲染核心
+- `waze-on-cluster@2.0.91.tgz`：解码、几何裁剪、`30 fps` 补丁、转向/行程/BC 卡片服务
+- `robertn_waze_cluster@2.0.91.src.tgz`：车机端双模式中文菜单与控制前端
+
+---
+
+## ☕ 请作者喝杯咖啡
+
+如果这个项目让你的宝马车机体验更好了，欢迎扫描下方微信赞赏码请我喝杯咖啡，感谢支持持续优化！
+
+<!-- 把微信收款码图片（如 wechat-coffee.png）放到仓库后，取消下一行注释即可： -->
+<!-- ![请我喝杯咖啡](./wechat-coffee.png) -->
