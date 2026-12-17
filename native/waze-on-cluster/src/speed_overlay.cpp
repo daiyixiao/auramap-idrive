@@ -1919,15 +1919,16 @@ static void turn_card_content(const GuidanceOverlaySpec &spec, std::vector<uint8
         const bool has_next = spec.data.next_turn > kTurnNone;
         /* Keep every glyph and maneuver arrow comfortably inside the opaque
          * glass core (clear of corner/edge feather fade) with generous spacing. */
-        const uint32_t pad_x = spec.plate ? std::max<uint32_t>(spec.feather + 8u, 18u)
+        const bool tall_plate = spec.plate && h >= 120u;
+        const uint32_t pad_x = spec.plate ? std::max<uint32_t>(spec.feather + (tall_plate ? 6u : 8u), tall_plate ? 16u : 18u)
                                           : clamp_u32(w / 24, 10u, 16u);
-        const uint32_t top_pad = spec.plate ? std::max<uint32_t>(spec.feather + 4u, 14u) : 6u;
-        const uint32_t bot_pad = spec.plate ? std::max<uint32_t>(spec.feather + 2u, 12u) : 6u;
+        const uint32_t top_pad = spec.plate ? std::max<uint32_t>(spec.feather + (tall_plate ? 0u : 4u), tall_plate ? 10u : 14u) : 6u;
+        const uint32_t bot_pad = spec.plate ? std::max<uint32_t>(tall_plate ? (spec.feather > 2u ? spec.feather - 2u : 8u) : (spec.feather + 2u), tall_plate ? 8u : 12u) : 6u;
         const uint32_t bot_h = has_lanes
                                    ? (spec.plate ? clamp_u32(h * 26 / 100, 24u, 34u)
                                                  : clamp_u32(h * 30 / 100, 28u, 38u))
                                    : (has_next ? clamp_u32(h * 22 / 100, 20u, 26u) : 0u);
-        const uint32_t div_gap = bot_h ? std::max<uint32_t>(5u, h / 22) : 0u;
+        const uint32_t div_gap = bot_h ? std::max<uint32_t>(tall_plate ? 4u : 5u, h / (tall_plate ? 28u : 22u)) : 0u;
         const uint32_t used_v = top_pad + bot_pad + bot_h + div_gap;
         const uint32_t main_h = h > used_v + 24u ? h - used_v : (h > top_pad + bot_pad ? h - top_pad - bot_pad : h * 2 / 3);
 
@@ -1943,23 +1944,23 @@ static void turn_card_content(const GuidanceOverlaySpec &spec, std::vector<uint8
         const bool has_road_in = !spec.data.road.empty() && run_drawable(spec.data.road.c_str());
         uint32_t dh = spec.cap
                           ? clamp_u32(spec.cap, 16u, main_h > 4u ? main_h - 4u : main_h)
-                          : (has_road_in ? clamp_u32(main_h * 46 / 100, 18u, 34u)
-                                         : clamp_u32(main_h * 54 / 100, 22u, 38u));
+                          : (has_road_in ? clamp_u32(main_h * (tall_plate ? 52u : 46u) / 100, 18u, tall_plate ? 40u : 34u)
+                                         : clamp_u32(main_h * (tall_plate ? 58u : 54u) / 100, 22u, tall_plate ? 42u : 38u));
         uint32_t ucap = std::max<uint32_t>(13u, dh * 5 / 7);
         uint32_t ugap = std::max<uint32_t>(3u, dh / 7);
-        uint32_t han_em = clamp_u32(main_h * 30 / 100, 16u, 22u);
+        uint32_t han_em = clamp_u32(main_h * (tall_plate ? 32u : 30u) / 100, 16u, tall_plate ? 25u : 22u);
         uint32_t lcap = std::max<uint32_t>(13u, han_em * 4 / 5);
-        const uint32_t line_gap = std::max<uint32_t>(4u, main_h / 16);
+        const uint32_t line_gap = std::max<uint32_t>(4u, main_h / 18);
         uint32_t road_ink_h = (uint32_t)((kCnInkTop * han_em + 16) / 32);
 
-        uint32_t icon_h = clamp_u32(dh * 112 / 100, 24u, 46u);
+        uint32_t icon_h = clamp_u32(dh * 120 / 100, 26u, 48u);
         if (has_road_in) {
             while (std::max(icon_h, dh) + line_gap + road_ink_h + 2 > main_h && (dh > 16u || han_em > 14u)) {
                 if (dh > 16u) {
                     dh--;
                     ucap = std::max<uint32_t>(13u, dh * 5 / 7);
                     ugap = std::max<uint32_t>(3u, dh / 7);
-                    icon_h = clamp_u32(dh * 112 / 100, 22u, 46u);
+                    icon_h = clamp_u32(dh * 120 / 100, 24u, 48u);
                 }
                 if (std::max(icon_h, dh) + line_gap + road_ink_h + 2 > main_h && han_em > 14u) {
                     han_em--;
@@ -1974,7 +1975,7 @@ static void turn_card_content(const GuidanceOverlaySpec &spec, std::vector<uint8
         const uint32_t col_gap = clamp_u32(w / 28, 10u, 14u);
         const int icon = maneuver_icon_index(spec.data.turn);
         uint32_t icon_w = (spec.data.turn > kTurnNone && icon >= 0) ? maneuver_icon_width(icon, icon_h) : 0u;
-        const uint32_t max_icon_w = std::min<uint32_t>(52u, w * 18u / 100u);
+        const uint32_t max_icon_w = std::min<uint32_t>(56u, w * 20u / 100u);
         if (icon_w > max_icon_w && icon_w > 0) {
             icon_h = std::max<uint32_t>(16u, icon_h * max_icon_w / icon_w);
             icon_w = maneuver_icon_width(icon, icon_h);
@@ -2013,7 +2014,7 @@ static void turn_card_content(const GuidanceOverlaySpec &spec, std::vector<uint8
         if (!road.empty() &&
             std::max(icon_w ? icon_h : 0u, dh) + line_gap + road_ink_h + 2 > main_h) {
             road.clear();
-            dh = clamp_u32(main_h * 54 / 100, 22u, 38u);
+            dh = clamp_u32(main_h * 56 / 100, 22u, 40u);
             ucap = std::max<uint32_t>(13u, dh * 5 / 7);
             ugap = std::max<uint32_t>(3u, dh / 7);
             while (num[0] && dh > 22u &&
@@ -2022,7 +2023,7 @@ static void turn_card_content(const GuidanceOverlaySpec &spec, std::vector<uint8
                 ucap = std::max<uint32_t>(12u, dh * 5 / 7);
                 ugap = std::max<uint32_t>(2u, dh / 7);
             }
-            icon_h = clamp_u32(dh * 112 / 100, 24u, 46u);
+            icon_h = clamp_u32(dh * 118 / 100, 26u, 48u);
             icon_w = (spec.data.turn > kTurnNone && icon >= 0) ? maneuver_icon_width(icon, icon_h) : 0u;
             if (icon_w > max_icon_w && icon_w > 0) {
                 icon_h = std::max<uint32_t>(16u, icon_h * max_icon_w / icon_w);

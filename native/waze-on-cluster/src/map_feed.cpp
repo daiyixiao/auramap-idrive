@@ -720,22 +720,23 @@ void MapFeed::make_layer()
         shape_.radius = cfg_.hud_round_corners ? (sh / 12 > 6 ? sh / 12 : 6) : 0;
         shape_.black = cfg_.hud_black_background;
         if (hud_square_.set()) {
-            /* Crop the 1632x720 stream proportionally to the HUD map rectangle
-             * centred on the ego vehicle arrow (~60% down the frame) so the
-             * car sits in the middle of the rectangle. */
-            const uint32_t cw = std::min(cfg_.video.w, std::max(sw, (cfg_.video.w * 56u / 100u) & ~3u));
+            /* Crop ~88% of the 1632x608 stream proportionally to the 320x120
+             * HUD map rectangle (2.67:1, matching 1632x608) so almost the full
+             * road width and ahead view remain visible, nudged slightly right
+             * to centre the 3D navigation lane inside the HUD box. */
+            const uint32_t cw = std::min(cfg_.video.w, std::max(sw, (cfg_.video.w * 88u / 100u) & ~3u));
             uint32_t ch = (uint32_t)(((uint64_t)cw * sh) / sw) & ~1u;
             if (ch < sh)
                 ch = sh;
             if (ch > cfg_.video.h)
                 ch = cfg_.video.h & ~1u;
-            const uint32_t cy_center = cfg_.video.h * 60u / 100u;
+            const uint32_t cy_center = cfg_.video.h * 58u / 100u;
             uint32_t cy = cy_center > ch / 2u ? cy_center - ch / 2u : 0u;
             if (cy + ch > cfg_.video.h)
                 cy = cfg_.video.h - ch;
             shape_.crop_w = cw;
             shape_.crop_h = ch;
-            shape_.crop_x = ((cfg_.video.w - cw) / 2u) & ~1u;
+            shape_.crop_x = ((cfg_.video.w - cw) * 58u / 100u) & ~1u;
             shape_.crop_y = cy & ~1u;
         }
     } else if (drawn_target() == "map" && !cfg_.rect.set() && cfg_.video.w > sw && cfg_.video.h > sh &&

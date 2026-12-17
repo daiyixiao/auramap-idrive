@@ -993,13 +993,13 @@ int main()
         check(sp.guidance_pod.hud && sp.trip_pod.hud &&
                   sp.guidance_pod.hud_w == 304 && sp.guidance_pod.hud_h == 80 &&
                   sp.guidance_pod.hud_gap == 0 && sp.guidance_pod.hud_anchor == 0 &&
-                  sp.guidance_pod.hud_dx == -24 && sp.guidance_pod.hud_dy == -80 &&
+                  sp.guidance_pod.hud_dx == 0 && sp.guidance_pod.hud_dy == -80 &&
                   sp.guidance_pod.hud_cap == 0 &&
                   sp.trip_pod.hud_anchor == 1 && sp.trip_pod.hud_w == 304 && sp.trip_pod.hud_h == 44 &&
-                  sp.trip_pod.hud_gap == 0 && sp.trip_pod.hud_dx == -24 &&
+                  sp.trip_pod.hud_gap == 0 && sp.trip_pod.hud_dx == 0 &&
                   sp.trip_pod.hud_dy == 44 && sp.trip_pod.hud_cap == 20 && sp.hud_mini &&
-                  sp.hud_square.x == 380 && sp.hud_square.y == 196 &&
-                  sp.hud_square.w == 352 && sp.hud_square.h == 120 &&
+                  sp.hud_square.x == 368 && sp.hud_square.y == 196 &&
+                  sp.hud_square.w == 304 && sp.hud_square.h == 120 &&
                   sp.guidance_pod.enabled && sp.guidance_pod.map_rect.set() &&
                   g08_slot.profile().bc_pod.rect.x == 1244 &&
                   g08_slot.profile().bc_pod.rect.y == 88 &&
