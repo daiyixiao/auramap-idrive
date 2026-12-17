@@ -2248,8 +2248,12 @@ void MapFeed::update_speed_pod(const uint8_t *src, uint32_t src_w, uint32_t src_
         return;
     }
     const int cur_kmh = SpeedStore::instance().get(now_ms);
+    AdasStatus cur_adas;
+    if (pod_.is_image)
+        adas_read_shared(&cur_adas);
     const int64_t interval_ms = (int64_t)(1000 / (pod_.pod.fps ? pod_.pod.fps : 1));
     const bool due = !pod_.has_frame || pod_.last_ms == 0 || cur_kmh != pod_.last_kmh ||
+                     cur_adas != pod_.last_adas ||
                      (!pod_.is_image && now_ms - pod_.last_ms >= interval_ms);
     if (!due) {
         if (is_repeat && pod_.has_frame && (pod_.is_image || client_.repeat(pod_.layer, id)))
@@ -2268,6 +2272,7 @@ void MapFeed::update_speed_pod(const uint8_t *src, uint32_t src_w, uint32_t src_
     spec.liquid = pod_.pod.liquid;
     spec.plate = pod_.pod.plate;
     spec.kmh = cur_kmh;
+    spec.adas = cur_adas;
     if (pod_.is_image) {
         if (!speed_overlay_draw_rgba(spec, &pod_.rgba))
             return;
@@ -2286,6 +2291,7 @@ void MapFeed::update_speed_pod(const uint8_t *src, uint32_t src_w, uint32_t src_
         if (ok_up) {
             pod_.last_ms = now_ms;
             pod_.last_kmh = cur_kmh;
+            pod_.last_adas = cur_adas;
             pod_.has_frame = true;
             pod_.refused = false;
             show_pod(map_shown());

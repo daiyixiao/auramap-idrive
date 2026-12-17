@@ -42,6 +42,22 @@ const char *const kSpeedSharedPath = "/dev/shm/waze-on-cluster-speed";
  * This is the route that does not need the control socket's owner slot, which
  * the HMI app holds. */
 const char *const kLimitSharedPath = "/dev/shm/waze-on-cluster-limit";
+const char *const kAdasSharedPath = "/dev/shm/waze-on-cluster-adas";
+
+struct AdasStatus {
+    int mode = 0;       /* 0=off, 1=LIM, 2=ACC/Cruise, 3=Assisted Driving, 4=HDC */
+    int active = 0;     /* 1=engaged, 0=standby */
+    int set_kmh = 0;    /* 0=none/dashes, 1..250=target speed */
+    int gap = 0;        /* 0..4 ACC distance bars */
+    int fas_mode = 0;   /* 0=none, 1=MODUS_1, 2=MODUS_2 */
+    bool operator==(const AdasStatus &o) const {
+        return mode == o.mode && active == o.active && set_kmh == o.set_kmh &&
+               gap == o.gap && fas_mode == o.fas_mode;
+    }
+    bool operator!=(const AdasStatus &o) const { return !(*this == o); }
+};
+
+bool adas_read_shared(AdasStatus *out);
 
 /* False when the file is missing. True with 0 when it says so. */
 bool limit_read_shared(int *kmh);
@@ -105,6 +121,7 @@ struct SpeedOverlaySpec {
      * content change: the mask is the reading, not the shape. */
     bool plate = true;
     int kmh = -1;                   /* -1: unknown, drawn as two dashes */
+    AdasStatus adas;                /* optional ADAS / Cruise status in top band */
 };
 
 /* Where in the decoded frame the pod's rect sits. A fit=cover map scales the

@@ -430,6 +430,7 @@ private:
         size_t want = 0;
         int64_t last_ms = 0;
         int last_kmh = -2;
+        AdasStatus last_adas;
         bool has_frame = false;      /* it has had a picture on this connection */
         bool refused = false;        /* a frame of its size was refused; said once */
         uint32_t dropped = 0;        /* a refused layer's ref: its echo is not an error */

@@ -41,6 +41,11 @@ var TSR = 'de.bmw.dass.TrafficSignRecognition';
 var TSR_INSTANCE = '1';
 var TSR_EVENT = 'TrafficSignRecognition';
 var OUT = '/dev/shm/waze-on-cluster-limit';
+var FAS = 'de.bmw.infotainment.fasus.FASuS';
+var FAS_INSTANCE = '1';
+var FAS_LDM = 'displayDriverAssistenceSystemLongitudinalGuidance';
+var FAS_MOD = 'displayDrivingAssistentSystemsMode';
+var ADAS_OUT = '/dev/shm/waze-on-cluster-adas';
 var RETRY_MS = 5000;        /* the provider can still be coming up */
 var SILENT_MS = 45000;      /* no event for this long: the limit is stale */
 var CHECK_MS = 5000;
@@ -133,6 +138,100 @@ setInterval(function () {
         writeShared(0);
         console.log('limit none (silent for ' + SILENT_MS / 1000 + 's)');
     }
+    if (lastAdasKey && lastAdasMode !== 0 && Date.now() - lastAdasAt > SILENT_MS) {
+        lastAdasMode = 0;
+        lastAdasKey = 'mode=0\nactive=0\nset_kmh=0\ngap=0\nfas_mode=0\n';
+        writeAdasShared(lastAdasKey);
+        console.log('adas off (silent for ' + SILENT_MS / 1000 + 's)');
+    }
 }, CHECK_MS);
 
+/* ---- FASuS ADAS / Cruise Control status -------------------------------- */
+var fasProxy = null;
+var fasConnecting = false;
+var fasLdm = null;
+var fasMod = null;
+var lastAdasKey = '';
+var lastAdasMode = 0;
+var lastAdasAt = 0;
+
+function writeAdasShared(body) {
+    var tmp = ADAS_OUT + '.tmp';
+    try {
+        fs.writeFileSync(tmp, body, { mode: 0o644 });
+        fs.renameSync(tmp, ADAS_OUT);
+    } catch (err) {}
+}
+
+function decodeRequestSpeed(raw) {
+    var n = Number(raw);
+    if (!isFinite(n) || n <= 0 || n >= 4095) return 0;
+    var kmh = Math.round((n * 5) / 256);
+    return (kmh >= 1 && kmh <= 250) ? kmh : 0;
+}
+
+function publishAdas() {
+    lastAdasAt = Date.now();
+    var ldm = fasLdm || {};
+    var mod = fasMod || {};
+    var fn = String(ldm.activeFunctionDriverAssistenceSystemLDM || '');
+    var xcc = Number(ldm.displayXCC || 0);
+    var sld = Number(ldm.displaySLD || 0);
+    var gap = Number(ldm.displayGapChoice || 0);
+    if (!isFinite(gap) || gap < 0 || gap > 4) gap = 0;
+    var reqDisp = Number(ldm.displayRequestSpeed || 0);
+    var setKmh = reqDisp >= 6 ? decodeRequestSpeed(ldm.valueRequestSpeed) : 0;
+    var curs = String(mod.dispFasModCurs || '');
+    var fasMode = curs === 'MODUS_1' ? 1 : (curs === 'MODUS_2' ? 2 : 0);
+
+    var active = (fn === 'XCC_AKTIV' || fn === 'SLD_AKTIV' || fn === 'HDC_AKTIV') ? 1 : 0;
+    var mode = 0;
+    if (fn === 'SLD_AKTIV' || sld > 0) {
+        mode = 1;           /* LIM */
+    } else if (fn === 'HDC_AKTIV') {
+        mode = 4;           /* HDC */
+    } else if (fn === 'XCC_AKTIV' || xcc > 0 || fasMode > 0) {
+        mode = (fasMode === 1) ? 3 : 2;   /* 3: Assisted Driving, 2: ACC/Cruise */
+    }
+
+    var body = 'mode=' + mode + '\nactive=' + active + '\nset_kmh=' + setKmh +
+               '\ngap=' + gap + '\nfas_mode=' + fasMode + '\n';
+    if (body === lastAdasKey) return;
+    lastAdasKey = body;
+    lastAdasMode = mode;
+    writeAdasShared(body);
+    console.log('adas mode=' + mode + ' active=' + active + ' set=' + setKmh +
+                ' gap=' + gap + ' fas=' + fasMode + ' (' + fn + ')');
+}
+
+function attachFas() {
+    if (fasConnecting) return;
+    fasConnecting = true;
+    fasProxy = null;
+    Promise.resolve()
+        .then(function () { return pmgSchema(loadCatalog(), FAS); })
+        .then(function (schema) {
+            return Promise.resolve(someip.buildProxy(schema, FAS_INSTANCE))
+                .then(function (p) { return p.init().then(function () { return p; }); });
+        })
+        .then(function (p) {
+            fasProxy = p;
+            return Promise.all([
+                p.subscribe({ name: FAS_LDM, onReceive: function (v) { fasLdm = v; publishAdas(); } }),
+                p.subscribe({ name: FAS_MOD, onReceive: function (v) { fasMod = v; publishAdas(); } })
+            ]);
+        })
+        .then(function () {
+            fasConnecting = false;
+            console.log('subscribed to ' + FAS + ' (ADAS/Cruise)');
+        })
+        .catch(function (err) {
+            fasConnecting = false;
+            fasProxy = null;
+            console.log('FASuS subscribe failed: ' + err + '; retrying in ' + RETRY_MS / 1000 + 's');
+            setTimeout(attachFas, RETRY_MS);
+        });
+}
+
 attach();
+attachFas();

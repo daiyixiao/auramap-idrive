@@ -215,14 +215,14 @@ function parseKombi(field, v) {
             patch.fuel_x10 = Math.round(f * 10);
     } else if (field === 'statusConsumptionAverageElectricVehicle') {
         if (finiteNum(v.consumptionAverageElectricVehicleBC1) &&
-            v.consumptionAverageElectricVehicleBC1 >= 0 &&
-            v.consumptionAverageElectricVehicleBC1 < 4095)
+            v.consumptionAverageElectricVehicleBC1 > 0 &&
+            v.consumptionAverageElectricVehicleBC1 < 4090)
             patch.elec_x10 = Math.round(v.consumptionAverageElectricVehicleBC1);
     } else if (field === 'consumptionAverageElectricBC1') {
         var e = finiteNum(v.value) ? v.value
               : finiteNum(v.consumption) ? v.consumption
               : finiteNum(v) ? v : null;
-        if (e !== null && e >= 0 && e < 200)
+        if (e !== null && e > 0 && e < 200)
             patch.elec_x10 = Math.round(e * 10);
     } else if (field === 'statusRangeTankStatus') {
         var r = finiteNum(v.range) ? v.range
@@ -230,16 +230,13 @@ function parseKombi(field, v) {
         if (r !== null && r >= 0 && r < 10000)
             patch.range_km = Math.round(r);
     } else if (field === 'displayRangeElectricVehicle') {
-        var er = finiteNum(v.displayRangeElectricVehicle) && v.displayRangeElectricVehicle < 4095
+        var er = finiteNum(v.displayRangeElectricVehicle) && v.displayRangeElectricVehicle < 4090
                ? v.displayRangeElectricVehicle
                : finiteNum(v.range) ? v.range
                : finiteNum(v.electricRange) ? v.electricRange
                : finiteNum(v) ? v : null;
-        if (er !== null && er >= 0 && er < 10000)
+        if (er !== null && er > 0 && er < 4090)
             patch.ev_range_km = Math.round(er);
-    } else if (field === 'statusECORange') {
-        if (finiteNum(v.displayRangeECO) && v.displayRangeECO >= 0 && v.displayRangeECO < 4095)
-            patch.ev_range_km = Math.round(v.displayRangeECO);
     }
     return Object.keys(patch).length ? patch : null;
 }

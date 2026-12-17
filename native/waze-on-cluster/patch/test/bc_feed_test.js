@@ -83,6 +83,12 @@ function ok(name, cond) {
     ok('Real ID7 KombiIF payloads parsed',
         rk1.trip_km_x10 === 160 && rk1.drive_min === 90 && rk2.elec_x10 === 175 && rk3.ev_range_km === 372);
 
+    var ecoIce = bc.parseKombi('statusECORange', { displayRangeECO: 28 });
+    var zeroElec = bc.parseKombi('statusConsumptionAverageElectricVehicle', { consumptionAverageElectricVehicleBC1: 0 });
+    var zeroEvR = bc.parseKombi('displayRangeElectricVehicle', { displayRangeElectricVehicle: 0 });
+    ok('Pure ICE ECO bonus and zero EV sentinels do not set EV fields',
+        ecoIce === null && zeroElec === null && zeroEvR === null);
+
     var rt1 = bc.parseTpms('statusTargetTyrePressure', { targetPressureTyreFLH: 25, targetPressureTyreFRH: 25, targetPressureTyreRLH: 29, targetPressureTyreRRH: 29 });
     var rt2 = bc.parseTpms('statusTyrePressure', { actualValuePressureTyreFLH: 25, actualValuePressureTyreFRH: 25, actualValuePressureTyreRLH: 25, actualValuePressureTyreRRH: 26 }, rt1.tpms_target);
     var rt3 = bc.parseTpms('statusTyreTemperature', { actualValueTemperatureTyreFLH: 60, actualValueTemperatureTyreFRH: 59, actualValueTemperatureTyreRLH: 60, actualValueTemperatureTyreRRH: 59 });
