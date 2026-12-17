@@ -1,4 +1,4 @@
-# 流光投屏 · AuraCluster（BMW iDrive 7 仪表 & HUD 地图投屏增强版）
+# 流光投屏 · AuraMap（BMW iDrive 7 仪表 & HUD 地图投屏增强版）
 
 > **安全第一 · 性能优先 · 拒绝重复占用资源**
 
@@ -33,7 +33,7 @@
 
 ## 📦 下载与安装
 
-前往本仓库 **[Releases (`v2.0.91`)](https://github.com/daiyixiao/idrive-apps/releases/tag/v2.0.91)** 下载以下三个组件包，通过 `mgu-deploy` 或商店安装：
+前往本仓库 **[Releases (`v2.0.91`)](https://github.com/daiyixiao/auramap-idrive/releases/tag/v2.0.91)** 下载以下三个组件包，通过 `mgu-deploy` 或商店安装：
 
 - `cluster-render@2.0.91.tgz`：GPU 合成与 `1632x608` 字典压缩渲染核心
 - `waze-on-cluster@2.0.91.tgz`：解码、几何裁剪、`30 fps` 补丁、转向/行程/BC 卡片服务
@@ -59,7 +59,7 @@ make -C native/waze-on-cluster test-x86 target        # 单元测试与 Docker �
 
 ## 📖 开源说明（轻松版 · GPL-3.0）
 
-- 本项目遵循 **GNU General Public License v3.0 or later ([LICENSE](./LICENSE))** 开源协议，完整源码公开于 `https://github.com/daiyixiao/idrive-apps`（分支 `base-update-2.0.75`）。
+- 本项目遵循 **GNU General Public License v3.0 or later ([LICENSE](./LICENSE))** 开源协议，完整源码公开于 `https://github.com/daiyixiao/auramap-idrive`（分支 `base-update-2.0.75`）。
 - 欢迎大家免费使用、研究、二开和提 PR；再分发时请保留原作者（`robertnisipeanu`）与本项目的署名及 `LICENSE` 文件，并同步公开修改源码，切勿闭源倒卖。
 - *车机改装存在一定风险，软件按“现状（AS IS）”提供，请结合自身车况测试并在遵守交通法规的前提下使用。*
 

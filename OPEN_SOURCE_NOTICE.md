@@ -1,4 +1,4 @@
-# 流光投屏 · AuraCluster（BMW 仪表 & HUD 地图投屏增强版）
+# 流光投屏 · AuraMap（BMW 仪表 & HUD 地图投屏增强版）
 
 > **安全第一 · 性能优先 · 拒绝重复占用资源**
 
@@ -26,7 +26,7 @@
 ## 📖 开源说明（轻松版 · GPL-3.0）
 
 - 本项目按 **GNU GPL-3.0** 协议完全开源，源码仓库：
-  `https://github.com/daiyixiao/idrive-apps`（当前分支：`base-update-2.0.75`）
+  `https://github.com/daiyixiao/auramap-idrive`（当前分支：`base-update-2.0.75`）
 - **欢迎大家免费使用、研究、二开和提 PR**！如果你要基于它继续分发或打包，只需遵守两点基本礼仪（也是 GPL-3.0 的核心要求）：
   1. 保留原作者（`robertnisipeanu`）与本项目的署名和 [LICENSE](./LICENSE) 文件；
   2. 同步公开你的修改源码或提供明确的源码仓库地址，不要拿开源代码去闭源倒卖。
