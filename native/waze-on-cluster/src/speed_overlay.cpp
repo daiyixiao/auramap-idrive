@@ -1203,11 +1203,11 @@ bool speed_overlay_draw(const uint8_t *src, uint32_t src_w, uint32_t src_h, cons
     return speed_overlay_draw_masked(src, src_w, src_h, win, spec, fg, atlas, alpha);
 }
 
-static void draw_adas_bar(uint32_t w, uint32_t h, const AdasStatus &adas,
+static void draw_adas_bar(uint32_t w, uint32_t h, uint32_t bar_h, const AdasStatus &adas,
                           std::vector<uint8_t> *fg, std::vector<uint8_t> *cr,
                           std::vector<uint8_t> *cg, std::vector<uint8_t> *cb)
 {
-    if (adas.mode <= 0 || w < 120 || h < 88)
+    if (adas.mode <= 0 || w < 120 || h < 88 || bar_h < 32)
         return;
 
     /* BMW Sport-mode palette: active green (#34E862), LIM amber (#FFA82E), standby grey (#AEB8C4). */
@@ -1266,8 +1266,9 @@ static void draw_adas_bar(uint32_t w, uint32_t h, const AdasStatus &adas,
                 paint_px(x, y, tmp[(size_t)y * w + (size_t)x], r, g, b);
     };
 
-    const uint32_t icon_sz = 26u;
-    const uint32_t text_h = 18u;
+    const uint32_t icon_sz = std::max(26u, bar_h * 74u / 100u);
+    const uint32_t text_h = std::max(18u, bar_h * 52u / 100u);
+    const double s = (double)icon_sz / 26.0;
     char label[16] = "";
     if (adas.mode == 1) {
         if (adas.set_kmh > 0) std::snprintf(label, sizeof label, "LIM %d", adas.set_kmh);
@@ -1280,30 +1281,32 @@ static void draw_adas_bar(uint32_t w, uint32_t h, const AdasStatus &adas,
     }
     const uint32_t lw = text_width(label, text_h);
     const bool show_gap = (adas.mode == 2 || adas.mode == 3) && adas.gap > 0;
-    const uint32_t gap_w = show_gap ? 22u : 0u;
-    const uint32_t total_w = icon_sz + 8u + lw + (show_gap ? 10u + gap_w : 0u);
+    const uint32_t gap_w = show_gap ? std::max(22u, bar_h * 60u / 100u) : 0u;
+    const uint32_t gap1 = std::max(8u, icon_sz / 4u);
+    const uint32_t gap2 = std::max(10u, icon_sz / 3u);
+    const uint32_t total_w = icon_sz + gap1 + lw + (show_gap ? gap2 + gap_w : 0u);
     const uint32_t bx = total_w < w ? (w - total_w) / 2u : 8u;
     /* Sport-mode arrangement: speed digits above, ADAS icon + SET + gap bars below. */
-    const uint32_t by = h - 32u;
+    const uint32_t by = h - bar_h + (bar_h > icon_sz ? (bar_h - icon_sz) / 2u : 0u);
 
     /* 1. Stock-style vector icon */
     const double icx = (double)bx + (double)icon_sz * 0.5;
     const double icy = (double)by + (double)icon_sz * 0.5;
     if (adas.mode == 3) {
         /* Assisted Driving: steering wheel + left/right lane lines */
-        draw_circle_ring(icx, icy, 9.5, 7.0, 0.0, 0.0, ar, ag, ab);
-        draw_circle_ring(icx, icy, 2.5, 0.0, 0.0, 0.0, ar, ag, ab);
-        draw_rect(icx - 8.0, icy - 1.2, 16.0, 2.4, ar, ag, ab);
-        draw_rect(icx - 1.2, icy, 2.4, 8.5, ar, ag, ab);
-        draw_rect((double)bx, (double)by + 3.0, 2.2, 20.0, ar, ag, ab);
-        draw_rect((double)bx + (double)icon_sz - 2.2, (double)by + 3.0, 2.2, 20.0, ar, ag, ab);
+        draw_circle_ring(icx, icy, 9.5 * s, 7.0 * s, 0.0, 0.0, ar, ag, ab);
+        draw_circle_ring(icx, icy, 2.5 * s, 0.0, 0.0, 0.0, ar, ag, ab);
+        draw_rect(icx - 8.0 * s, icy - 1.2 * s, 16.0 * s, 2.4 * s, ar, ag, ab);
+        draw_rect(icx - 1.2 * s, icy, 2.4 * s, 8.5 * s, ar, ag, ab);
+        draw_rect((double)bx, (double)by + 3.0 * s, 2.2 * s, 20.0 * s, ar, ag, ab);
+        draw_rect((double)bx + (double)icon_sz - 2.2 * s, (double)by + 3.0 * s, 2.2 * s, 20.0 * s, ar, ag, ab);
     } else if (adas.mode == 2) {
         /* ACC / Cruise: speedometer arc + needle */
-        draw_circle_ring(icx, icy + 2.0, 10.5, 8.0, -3.5, 0.35, ar, ag, ab);
-        draw_circle_ring(icx, icy + 2.0, 2.2, 0.0, 0.0, 0.0, ar, ag, ab);
+        draw_circle_ring(icx, icy + 2.0 * s, 10.5 * s, 8.0 * s, -3.5, 0.35, ar, ag, ab);
+        draw_circle_ring(icx, icy + 2.0 * s, 2.2 * s, 0.0, 0.0, 0.0, ar, ag, ab);
         const Pt needle[4] = {
-            {icx - 1.0, icy + 1.0}, {icx + 6.5, icy - 6.5},
-            {icx + 7.5, icy - 5.2}, {icx + 0.5, icy + 2.5}
+            {icx - 1.0 * s, icy + 1.0 * s}, {icx + 6.5 * s, icy - 6.5 * s},
+            {icx + 7.5 * s, icy - 5.2 * s}, {icx + 0.5 * s, icy + 2.5 * s}
         };
         std::vector<uint8_t> tmp((size_t)w * h, 0);
         fill_poly(&tmp, w, h, needle, 4);
@@ -1312,20 +1315,20 @@ static void draw_adas_bar(uint32_t w, uint32_t h, const AdasStatus &adas,
                 paint_px((int)x, (int)y, tmp[(size_t)y * w + x], ar, ag, ab);
     } else if (adas.mode == 1) {
         /* LIM: outlined pill badge */
-        draw_rect((double)bx + 1.0, (double)by + 4.0, (double)icon_sz - 2.0, 2.2, ar, ag, ab);
-        draw_rect((double)bx + 1.0, (double)by + 19.8, (double)icon_sz - 2.0, 2.2, ar, ag, ab);
-        draw_rect((double)bx + 1.0, (double)by + 4.0, 2.2, 18.0, ar, ag, ab);
-        draw_rect((double)bx + (double)icon_sz - 3.2, (double)by + 4.0, 2.2, 18.0, ar, ag, ab);
+        draw_rect((double)bx + 1.0 * s, (double)by + 4.0 * s, (double)icon_sz - 2.0 * s, 2.2 * s, ar, ag, ab);
+        draw_rect((double)bx + 1.0 * s, (double)by + 19.8 * s, (double)icon_sz - 2.0 * s, 2.2 * s, ar, ag, ab);
+        draw_rect((double)bx + 1.0 * s, (double)by + 4.0 * s, 2.2 * s, 18.0 * s, ar, ag, ab);
+        draw_rect((double)bx + (double)icon_sz - 3.2 * s, (double)by + 4.0 * s, 2.2 * s, 18.0 * s, ar, ag, ab);
         std::vector<uint8_t> lm((size_t)w * h, 0);
-        put_text(&lm, w, h, "L", bx + 9u, by + 7u, 11u);
+        put_text(&lm, w, h, "L", bx + (uint32_t)std::lround(9.0 * s), by + (uint32_t)std::lround(7.0 * s), (uint32_t)std::lround(11.0 * s));
         for (uint32_t y = by; y < by + icon_sz && y < h; y++)
             for (uint32_t x = bx; x < bx + icon_sz && x < w; x++)
                 paint_px((int)x, (int)y, lm[(size_t)y * w + x], ar, ag, ab);
     } else {
         /* HDC: slope */
         const Pt slope[4] = {
-            {(double)bx + 2.0, (double)by + 8.0}, {(double)bx + 24.0, (double)by + 20.0},
-            {(double)bx + 22.8, (double)by + 22.2}, {(double)bx + 0.8, (double)by + 10.2}
+            {(double)bx + 2.0 * s, (double)by + 8.0 * s}, {(double)bx + 24.0 * s, (double)by + 20.0 * s},
+            {(double)bx + 22.8 * s, (double)by + 22.2 * s}, {(double)bx + 0.8 * s, (double)by + 10.2 * s}
         };
         std::vector<uint8_t> tmp((size_t)w * h, 0);
         fill_poly(&tmp, w, h, slope, 4);
@@ -1335,7 +1338,7 @@ static void draw_adas_bar(uint32_t w, uint32_t h, const AdasStatus &adas,
     }
 
     /* 2. SET / LIM text */
-    const uint32_t tx = bx + icon_sz + 8u;
+    const uint32_t tx = bx + icon_sz + gap1;
     const uint32_t ty = by + (icon_sz - text_h) / 2u;
     std::vector<uint8_t> tmask((size_t)w * h, 0);
     put_text(&tmask, w, h, label, tx, ty, text_h);
@@ -1347,14 +1350,14 @@ static void draw_adas_bar(uint32_t w, uint32_t h, const AdasStatus &adas,
 
     /* 3. ACC headway gap bars (1..4) */
     if (show_gap) {
-        const uint32_t gx = tx + lw + 10u;
+        const uint32_t gx = tx + lw + gap2;
         for (int b = 0; b < 4; b++) {
             const int bar_idx = 3 - b;    /* bottom bar = 1, top bar = 4 */
             const bool lit = (bar_idx < adas.gap);
-            const double bw = 12.0 + (double)b * 2.5;
+            const double bw = (12.0 + (double)b * 2.5) * s;
             const double rx = (double)gx + ((double)gap_w - bw) * 0.5;
-            const double ry = (double)by + 4.0 + (double)b * 5.0;
-            draw_rect(rx, ry, bw, 2.8, lit ? ar : 96, lit ? ag : 104, lit ? ab : 114);
+            const double ry = (double)by + (4.0 + (double)b * 5.0) * s;
+            draw_rect(rx, ry, bw, 2.8 * s, lit ? ar : 96, lit ? ag : 104, lit ? ab : 114);
         }
     }
 }
@@ -1367,7 +1370,8 @@ bool speed_overlay_draw_rgba(const SpeedOverlaySpec &spec, std::vector<uint8_t> 
     const size_t n_px = (size_t)w * h;
     std::vector<uint8_t> fg, fg_u, fg_v;
     const bool has_adas = spec.adas.mode > 0 && h >= 88u;
-    const uint32_t band_h = has_adas ? (h - 36u) : 0u;
+    const uint32_t bar_h = !has_adas ? 0u : (h >= 120u ? std::min(60u, std::max(46u, h * 37u / 100u)) : 36u);
+    const uint32_t band_h = has_adas ? (h - bar_h) : 0u;
     draw_tech_digits(&fg, &fg_u, &fg_v, spec, 0u, band_h);
 
     std::vector<uint8_t> cr(n_px, 255), cg(n_px, 255), cb(n_px, 255);
@@ -1379,7 +1383,7 @@ bool speed_overlay_draw_rgba(const SpeedOverlaySpec &spec, std::vector<uint8_t> 
         }
     }
     if (has_adas)
-        draw_adas_bar(w, h, spec.adas, &fg, &cr, &cg, &cb);
+        draw_adas_bar(w, h, bar_h, spec.adas, &fg, &cr, &cg, &cb);
 
     const uint32_t halo_r = std::max<uint32_t>(1u, h / 36);
     std::vector<uint8_t> halo(n_px, 0);

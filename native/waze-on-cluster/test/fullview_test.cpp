@@ -174,9 +174,9 @@ int main()
               std::string(car) + " ships no road band: the speed is a self-drawn pod, not a strip");
         check(!p.speed_window.set(), std::string(car) + " leaves the silhouette uncut");
         check(p.speed_pod.enabled && p.speed_pod.rect.set() &&
-                  p.speed_pod.rect.x == 340 && p.speed_pod.rect.y == 310 &&
-                  p.speed_pod.rect.w == 300 && p.speed_pod.rect.h == 128 && p.speed_pod.liquid,
-              std::string(car) + " draws the 300x128 speed pod at the stock speed readout");
+                  p.speed_pod.rect.x == 330 && p.speed_pod.rect.y == 296 &&
+                  p.speed_pod.rect.w == 320 && p.speed_pod.rect.h == 156 && p.speed_pod.liquid,
+              std::string(car) + " draws the 320x156 speed pod at the stock speed readout");
         /* ALL seven ID7 profiles carry the same three cards. Only G08 used to
          * define guidance_pod / trip_pod; every other chassis fell back to
          * the engine's defaults (both off), i.e. it drew the speed alone. */
@@ -207,7 +207,7 @@ int main()
         const auto p_band = whole.plan(1920, 720, 1632, 608);
         rect_is(p_band.rect, 144, 32, 1632, 608,
                 std::string(car) + " keeps the quad at the 1:1 band source");
-        rect_is(p_band.speed_pod.rect, 340, 310, 300, 128,
+        rect_is(p_band.speed_pod.rect, 330, 296, 320, 156,
                 std::string(car) + " keeps the speed pod at the 1:1 band source");
         rect_is(p_band.guidance_pod.rect, 752, 112, 416, 132,
                 std::string(car) + " keeps the turn pod at top-center for the 1:1 band source");
@@ -644,10 +644,10 @@ int main()
           "G08 cuts no speed hole in the silhouette any more");
     check(g08.profile().speed_pod.enabled && g08_safe.speed_pod.enabled,
           "G08 asks for the self-drawn liquid-glass speed pod");
-    check(g08.profile().speed_pod.rect.x == 340 && g08.profile().speed_pod.rect.y == 310 &&
-              g08.profile().speed_pod.rect.w == 300 && g08.profile().speed_pod.rect.h == 128,
+    check(g08.profile().speed_pod.rect.x == 330 && g08.profile().speed_pod.rect.y == 296 &&
+              g08.profile().speed_pod.rect.w == 320 && g08.profile().speed_pod.rect.h == 156,
           "G08 carries the pod rect in panel pixels, over the stock speed digits");
-    check(g08_safe.speed_pod.rect.w == 300 && g08_safe.speed_pod.rect.h == 128 &&
+    check(g08_safe.speed_pod.rect.w == 320 && g08_safe.speed_pod.rect.h == 156 &&
               g08_safe.speed_pod.digits == 3 &&
               g08_safe.speed_pod.alpha == 238 && g08_safe.speed_pod.fps == 5 &&
               g08_safe.speed_pod.unit,
