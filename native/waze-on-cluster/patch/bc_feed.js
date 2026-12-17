@@ -205,8 +205,13 @@ function parseKombi(field, v) {
         if (mins !== null && mins >= 0 && mins < 100000)
             patch.drive_min = Math.round(mins);
     } else if (field === 'statusBordcomputerAverage') {
-        if (finiteNum(v.consumptionAverage1BC1) && v.consumptionAverage1BC1 > 0 && v.consumptionAverage1BC1 < 1000)
-            patch.fuel_x10 = Math.round(v.consumptionAverage1BC1);
+        var fAvg = finiteNum(v.consumptionAverage1BC1) ? v.consumptionAverage1BC1
+                 : finiteNum(v.consumptionAverage2BC1) ? v.consumptionAverage2BC1
+                 : finiteNum(v.consumptionAverageBC1) ? v.consumptionAverageBC1
+                 : finiteNum(v.consumptionAverage1) ? v.consumptionAverage1
+                 : finiteNum(v.consumptionAverage) ? v.consumptionAverage : null;
+        if (fAvg !== null && fAvg > 0 && fAvg < 1000)
+            patch.fuel_x10 = Math.round(fAvg);
     } else if (field === 'consumptionAverage1BC1') {
         var f = finiteNum(v.value) ? v.value
               : finiteNum(v.consumption) ? v.consumption
@@ -214,10 +219,11 @@ function parseKombi(field, v) {
         if (f !== null && f >= 0 && f < 200)
             patch.fuel_x10 = Math.round(f * 10);
     } else if (field === 'statusConsumptionAverageElectricVehicle') {
-        if (finiteNum(v.consumptionAverageElectricVehicleBC1) &&
-            v.consumptionAverageElectricVehicleBC1 > 0 &&
-            v.consumptionAverageElectricVehicleBC1 < 4090)
-            patch.elec_x10 = Math.round(v.consumptionAverageElectricVehicleBC1);
+        var eAvg = finiteNum(v.consumptionAverageElectricVehicleBC1) ? v.consumptionAverageElectricVehicleBC1
+                 : finiteNum(v.consumptionAverageElectricVehicleBC2) ? v.consumptionAverageElectricVehicleBC2
+                 : finiteNum(v.consumptionAverageElectricVehicle) ? v.consumptionAverageElectricVehicle : null;
+        if (eAvg !== null && eAvg > 0 && eAvg < 4090)
+            patch.elec_x10 = Math.round(eAvg);
     } else if (field === 'consumptionAverageElectricBC1') {
         var e = finiteNum(v.value) ? v.value
               : finiteNum(v.consumption) ? v.consumption
