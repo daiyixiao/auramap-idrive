@@ -39,6 +39,7 @@ struct BcData {
     int fuel_x10 = -1;     /* L/100km * 10 */
     int inst_fuel_x10 = -1;/* instantaneous L/100km * 10 */
     int elec_x10 = -1;     /* kWh/100km * 10 */
+    int inst_elec_x10 = -1;/* instantaneous kWh/100km * 10 */
     int range_km = -1;     /* tank or total range */
     int ev_range_km = -1;  /* PHEV/EV electric range */
 

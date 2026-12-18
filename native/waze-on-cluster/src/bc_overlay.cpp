@@ -966,21 +966,26 @@ void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, co
     const int dp = (raw_dp == raw_rp) ? 0 : raw_dp;
     const int rp = (raw_dp == raw_rp) ? 0 : raw_rp;
     double live_val = avg_val;
+    bool ev_regen = false;
     if (has_ev) {
-        if (rp > dp && rp > 0)
+        if (rp > dp && rp > 0) {
             live_val = 0.0;
-        else if (dp > 0)
+            ev_regen = true;
+        } else if (d.inst_elec_x10 >= 0) {
+            live_val = std::min(scale_max, (double)d.inst_elec_x10 / 10.0);
+        } else if (dp > 0) {
             live_val = std::min(scale_max, (double)dp * 0.6);
+        }
     } else if (d.inst_fuel_x10 >= 0) {
         live_val = std::min(scale_max, (double)d.inst_fuel_x10 / 10.0);
     }
 
-    /* 1. Left readout: large number + unit */
+    /* 1. Left readout: large number + unit (green during EV regen) */
     char hero_val[16] = "--";
     if (live_val >= 0.0)
         std::snprintf(hero_val, sizeof hero_val, "%.1f", live_val);
     rgba_text_bold(rgba, w, h, hero_val, f.X(118), f.Y(278), f.cap(40), f.han(40),
-                   kColWhite, kAlignRight);
+                   ev_regen ? RgbaCol{52, 232, 98, 255} : kColWhite, kAlignRight);
     rgba_text_bold(rgba, w, h, has_ev ? "kWh/" : "L/", f.X(118), f.Y(306),
                    f.cap(17), f.han(17), kColSoftBlu, kAlignRight);
     rgba_text_bold(rgba, w, h, "100km", f.X(118), f.Y(326),
@@ -1033,6 +1038,8 @@ void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, co
                 /* Inside gauge: recessed dark track, or filled bar up to fill_t */
                 if (avg_t >= 0.0 && std::fabs(t - avg_t) <= 0.012) {
                     blend_px(rgba, w, h, px, py, 255, 255, 255, 255);
+                } else if (ev_regen && t <= 0.08) {
+                    blend_px(rgba, w, h, px, py, 52, 232, 98, 240);
                 } else if (t <= fill_t && fill_t > 0.0) {
                     const RgbaCol fc = has_ev ? RgbaCol{56, 178, 246, 235} : RgbaCol{245, 166, 56, 235};
                     blend_px(rgba, w, h, px, py, fc.r, fc.g, fc.b, fc.a);
@@ -1505,8 +1512,8 @@ int bc_page_parse(const std::string &name)
 bool BcData::same(const BcData &o) const
 {
     if (page != o.page || trip_km_x10 != o.trip_km_x10 || drive_min != o.drive_min ||
-        fuel_x10 != o.fuel_x10 || inst_fuel_x10 != o.inst_fuel_x10 || elec_x10 != o.elec_x10 ||
-        range_km != o.range_km ||
+        fuel_x10 != o.fuel_x10 || inst_fuel_x10 != o.inst_fuel_x10 ||
+        elec_x10 != o.elec_x10 || inst_elec_x10 != o.inst_elec_x10 || range_km != o.range_km ||
         ev_range_km != o.ev_range_km || hv_soc != o.hv_soc || batt_c != o.batt_c ||
         drive_pct != o.drive_pct || recup_pct != o.recup_pct || oil_c != o.oil_c ||
         coolant_c != o.coolant_c || soc12 != o.soc12 || title != o.title ||
@@ -1567,6 +1574,7 @@ bool bc_read_shared(BcData *out)
         else if (!std::strcmp(key, "fuel_x10")) d.fuel_x10 = std::atoi(val);
         else if (!std::strcmp(key, "inst_fuel_x10")) d.inst_fuel_x10 = std::atoi(val);
         else if (!std::strcmp(key, "elec_x10")) d.elec_x10 = std::atoi(val);
+        else if (!std::strcmp(key, "inst_elec_x10")) d.inst_elec_x10 = std::atoi(val);
         else if (!std::strcmp(key, "range_km")) d.range_km = std::atoi(val);
         else if (!std::strcmp(key, "ev_range_km")) d.ev_range_km = std::atoi(val);
         else if (!std::strcmp(key, "hv_soc")) d.hv_soc = std::atoi(val);

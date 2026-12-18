@@ -64,6 +64,7 @@ function createStateMachine(initialPage, onEmit) {
         fuel_x10: -1,
         inst_fuel_x10: -1,
         elec_x10: -1,
+        inst_elec_x10: -1,
         range_km: -1,
         ev_range_km: -1,
         hv_soc: -1,
@@ -98,6 +99,7 @@ function createStateMachine(initialPage, onEmit) {
             fuel_x10: state.fuel_x10,
             inst_fuel_x10: state.inst_fuel_x10,
             elec_x10: state.elec_x10,
+            inst_elec_x10: state.inst_elec_x10,
             range_km: state.range_km,
             ev_range_km: state.ev_range_km,
             hv_soc: state.hv_soc,
@@ -551,6 +553,7 @@ function formatSharedFile(s) {
         'fuel_x10=' + s.fuel_x10,
         'inst_fuel_x10=' + s.inst_fuel_x10,
         'elec_x10=' + s.elec_x10,
+        'inst_elec_x10=' + s.inst_elec_x10,
         'range_km=' + s.range_km,
         'ev_range_km=' + s.ev_range_km,
         'hv_soc=' + s.hv_soc,
@@ -850,7 +853,27 @@ function main() {
             ['statusPowerRelativHybrid', 'statusChargeOfBatteryHybrid', 'statusBatteryTemperature'],
             function (f, v) {
                 var patch = parseEnergy(f, v);
-                if (patch) sm.updateData(patch, Date.now());
+                if (patch) {
+                    if (patch.drive_pct !== undefined || patch.recup_pct !== undefined) {
+                        var cur = sm.state();
+                        var dp = patch.drive_pct !== undefined ? patch.drive_pct : cur.drive_pct;
+                        var rp = patch.recup_pct !== undefined ? patch.recup_pct : cur.recup_pct;
+                        if (liveSpeedKmh > 2 && dp >= 0 && rp >= 0) {
+                            if (rp > dp && rp > 0) {
+                                patch.inst_elec_x10 = 0;
+                            } else if (dp > rp && dp > 0) {
+                                var kw = dp * 1.4;
+                                var kwh100 = Math.min(60.0, Math.max(0.0, (kw / liveSpeedKmh) * 100.0));
+                                patch.inst_elec_x10 = Math.round(kwh100 * 10);
+                            } else {
+                                patch.inst_elec_x10 = 0;
+                            }
+                        } else if (liveSpeedKmh <= 2) {
+                            patch.inst_elec_x10 = -1;
+                        }
+                    }
+                    sm.updateData(patch, Date.now());
+                }
             }),
         subscribeSvc('CDS', CDS_SVC, '1',
             ['statusEngineTemperature', 'statusBattery2'],
