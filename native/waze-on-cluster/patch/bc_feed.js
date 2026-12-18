@@ -287,18 +287,21 @@ function parseEnergy(field, v) {
         var rawBt = v.actualValueTemperatureHighVoltageStorage;
         if (rawBt === undefined && Array.isArray(v.list) && v.list[0])
             rawBt = v.list[0].actualValueTemperatureHighVoltageStorage;
-        if (finiteNum(rawBt) && rawBt > -40 && rawBt < 120)
-            patch.batt_c = Math.round(rawBt);
+        if (finiteNum(rawBt) && rawBt >= 0 && rawBt < 254) {
+            var bt = Math.round(rawBt) - 50;
+            if (bt > -40 && bt < 85)
+                patch.batt_c = bt;
+        }
     } else if (field === 'highVoltageStorageInfoToExternal') {
         var pres = v.energyDischargeHighVoltageStoragePresentDynamic;
         var maxE = v.energyDischargeHighVoltageStorageMaximalDynamic;
         if (finiteNum(pres) && finiteNum(maxE) && maxE > 50 && maxE < 65530 && pres >= 0 && pres <= maxE)
             patch.hv_soc = Math.round((pres / maxE) * 100);
     } else if (field === 'statusEngineTemperature') {
-        if (finiteNum(v.temperatureEngineDrive) && v.temperatureEngineDrive > -50 && v.temperatureEngineDrive < 220)
-            patch.coolant_c = Math.round(v.temperatureEngineDrive);
-        if (finiteNum(v.temperatureEngineOilDrive) && v.temperatureEngineOilDrive > -50 && v.temperatureEngineOilDrive < 220)
-            patch.oil_c = Math.round(v.temperatureEngineOilDrive);
+        if (finiteNum(v.temperatureEngineDrive) && v.temperatureEngineDrive >= 0 && v.temperatureEngineDrive < 254)
+            patch.coolant_c = Math.round(v.temperatureEngineDrive) - 48;
+        if (finiteNum(v.temperatureEngineOilDrive) && v.temperatureEngineOilDrive >= 0 && v.temperatureEngineOilDrive < 254)
+            patch.oil_c = Math.round(v.temperatureEngineOilDrive) - 48;
     } else if (field === 'statusBattery2') {
         var s12 = v.conditionBatteryChargingCondition;
         if (finiteNum(s12) && s12 >= 0 && s12 <= 100)
@@ -406,18 +409,21 @@ function parseEnergy(field, v) {
         var rawBt = v.actualValueTemperatureHighVoltageStorage;
         if (rawBt === undefined && Array.isArray(v.list) && v.list[0])
             rawBt = v.list[0].actualValueTemperatureHighVoltageStorage;
-        if (finiteNum(rawBt) && rawBt > -40 && rawBt < 120)
-            patch.batt_c = Math.round(rawBt);
+        if (finiteNum(rawBt) && rawBt >= 0 && rawBt < 254) {
+            var bt = Math.round(rawBt) - 50;
+            if (bt > -40 && bt < 85)
+                patch.batt_c = bt;
+        }
     } else if (field === 'highVoltageStorageInfoToExternal') {
         var pres = v.energyDischargeHighVoltageStoragePresentDynamic;
         var maxE = v.energyDischargeHighVoltageStorageMaximalDynamic;
         if (finiteNum(pres) && finiteNum(maxE) && maxE > 50 && maxE < 65530 && pres >= 0 && pres <= maxE)
             patch.hv_soc = Math.round((pres / maxE) * 100);
     } else if (field === 'statusEngineTemperature') {
-        if (finiteNum(v.temperatureEngineDrive) && v.temperatureEngineDrive > -50 && v.temperatureEngineDrive < 220)
-            patch.coolant_c = Math.round(v.temperatureEngineDrive);
-        if (finiteNum(v.temperatureEngineOilDrive) && v.temperatureEngineOilDrive > -50 && v.temperatureEngineOilDrive < 220)
-            patch.oil_c = Math.round(v.temperatureEngineOilDrive);
+        if (finiteNum(v.temperatureEngineDrive) && v.temperatureEngineDrive >= 0 && v.temperatureEngineDrive < 254)
+            patch.coolant_c = Math.round(v.temperatureEngineDrive) - 48;
+        if (finiteNum(v.temperatureEngineOilDrive) && v.temperatureEngineOilDrive >= 0 && v.temperatureEngineOilDrive < 254)
+            patch.oil_c = Math.round(v.temperatureEngineOilDrive) - 48;
     } else if (field === 'statusBattery2') {
         var s12 = v.conditionBatteryChargingCondition;
         if (finiteNum(s12) && s12 >= 0 && s12 <= 100)
@@ -501,18 +507,21 @@ function parseEnergy(field, v) {
         var rawBt = v.actualValueTemperatureHighVoltageStorage;
         if (rawBt === undefined && Array.isArray(v.list) && v.list[0])
             rawBt = v.list[0].actualValueTemperatureHighVoltageStorage;
-        if (finiteNum(rawBt) && rawBt > -40 && rawBt < 120)
-            patch.batt_c = Math.round(rawBt);
+        if (finiteNum(rawBt) && rawBt >= 0 && rawBt < 254) {
+            var bt = Math.round(rawBt) - 50;
+            if (bt > -40 && bt < 85)
+                patch.batt_c = bt;
+        }
     } else if (field === 'highVoltageStorageInfoToExternal') {
         var pres = v.energyDischargeHighVoltageStoragePresentDynamic;
         var maxE = v.energyDischargeHighVoltageStorageMaximalDynamic;
         if (finiteNum(pres) && finiteNum(maxE) && maxE > 50 && maxE < 65530 && pres >= 0 && pres <= maxE)
             patch.hv_soc = Math.round((pres / maxE) * 100);
     } else if (field === 'statusEngineTemperature') {
-        if (finiteNum(v.temperatureEngineDrive) && v.temperatureEngineDrive > -50 && v.temperatureEngineDrive < 220)
-            patch.coolant_c = Math.round(v.temperatureEngineDrive);
-        if (finiteNum(v.temperatureEngineOilDrive) && v.temperatureEngineOilDrive > -50 && v.temperatureEngineOilDrive < 220)
-            patch.oil_c = Math.round(v.temperatureEngineOilDrive);
+        if (finiteNum(v.temperatureEngineDrive) && v.temperatureEngineDrive >= 0 && v.temperatureEngineDrive < 254)
+            patch.coolant_c = Math.round(v.temperatureEngineDrive) - 48;
+        if (finiteNum(v.temperatureEngineOilDrive) && v.temperatureEngineOilDrive >= 0 && v.temperatureEngineOilDrive < 254)
+            patch.oil_c = Math.round(v.temperatureEngineOilDrive) - 48;
     } else if (field === 'statusBattery2') {
         var s12 = v.conditionBatteryChargingCondition;
         if (finiteNum(s12) && s12 >= 0 && s12 <= 100)

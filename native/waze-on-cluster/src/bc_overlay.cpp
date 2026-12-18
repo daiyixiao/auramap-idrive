@@ -1030,12 +1030,15 @@ void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, co
         cell("电池温度", batt_str, right_x, 232, kAlignRight, bt_col, 30);
 
         if (d.drive_pct >= 0 || d.recup_pct >= 0) {
-            const int dp = std::max(0, std::min(100, d.drive_pct));
-            const int rp = std::max(0, std::min(100, d.recup_pct));
+            const int raw_dp = std::max(0, std::min(100, d.drive_pct));
+            const int raw_rp = std::max(0, std::min(100, d.recup_pct));
+            const int dp = (raw_dp == raw_rp) ? 0 : raw_dp;
+            const int rp = (raw_dp == raw_rp) ? 0 : raw_rp;
             const bool regen = (rp > dp && rp > 0);
             char pwr_str[32];
             if (regen) std::snprintf(pwr_str, sizeof pwr_str, "回收 %d%%", rp);
-            else std::snprintf(pwr_str, sizeof pwr_str, "电驱 %d%%", dp);
+            else if (dp > 0) std::snprintf(pwr_str, sizeof pwr_str, "电驱 %d%%", dp);
+            else std::snprintf(pwr_str, sizeof pwr_str, "待机 0%%");
             rgba_text_bold(rgba, w, h, "实时功率", left_x, f.Y(332), f.cap(18), f.han(18),
                            kColTagBlue, kAlignLeft);
             rgba_text_bold(rgba, w, h, pwr_str, right_x, f.Y(334), f.cap(24), f.han(24),
