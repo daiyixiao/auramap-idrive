@@ -43,7 +43,7 @@
 
 namespace crs {
 
-enum class Evidence { Removal, LinkStall, FlushFailure, WriteRefused, SlowFlush };
+enum class Evidence { Removal, LinkStall, FlushFailure, WriteRefused, SlowFlush, LinkSlow };
 const char *evidence_name(Evidence e);
 
 struct GovernorConfig {

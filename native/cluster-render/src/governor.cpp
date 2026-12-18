@@ -16,7 +16,8 @@ int weight(Evidence e)
 {
     switch (e) {
     case Evidence::Removal: return Governor::kThreshold;
-    case Evidence::LinkStall: return 3;
+    case Evidence::LinkStall:
+    case Evidence::LinkSlow: return 3;
     case Evidence::FlushFailure:
     case Evidence::WriteRefused: return 2;
     default: return 1;
@@ -35,6 +36,7 @@ const char *evidence_name(Evidence e)
     switch (e) {
     case Evidence::Removal: return "scene removed";
     case Evidence::LinkStall: return "heartbeat replies silent";
+    case Evidence::LinkSlow: return "display link slow";
     case Evidence::FlushFailure: return "flush refused";
     case Evidence::WriteRefused: return "setData refused";
     default: return "slow flush";

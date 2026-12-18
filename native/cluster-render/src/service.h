@@ -75,6 +75,9 @@ private:
     std::unique_ptr<Compositor> comp_;
     std::unique_ptr<Server> server_;
     int64_t status_ms_ = 0;
+    int64_t probe_ms_ = 0;
+    uint64_t probe_bytes_ = 0;
+    void check_link_slow(int64_t now_ms);
     static const int64_t kMinuteMs = 60000;
     int64_t minute_ms_ = 0;
     /* Per target: its layers' writes and the time at its last minute line. */

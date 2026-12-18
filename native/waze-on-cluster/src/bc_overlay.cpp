@@ -971,6 +971,8 @@ void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, co
             live_val = 0.0;
         else if (dp > 0)
             live_val = std::min(scale_max, (double)dp * 0.6);
+    } else if (d.inst_fuel_x10 >= 0) {
+        live_val = std::min(scale_max, (double)d.inst_fuel_x10 / 10.0);
     }
 
     /* 1. Left readout: large number + unit */
@@ -1053,13 +1055,31 @@ void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, co
         rgba_text_bold(rgba, w, h, ticks[i], tx, ty, f.cap(16), f.han(16), kColTagGray, kAlignRight);
     }
 
-    /* 4. White average marker readout on right of gauge */
+    /* 4. White average marker readout with OEM `Ø` symbol on right of gauge */
     if (avg_t >= 0.0) {
         char avg_buf[24];
         std::snprintf(avg_buf, sizeof avg_buf, "%.1f", avg_val);
-        const int ax = f.X(gauge_x(avg_t) + bar_half_w + 10.0);
-        const int ay = f.Y(gauge_y(avg_t) + 7.0);
-        rgba_text_bold(rgba, w, h, avg_buf, ax, ay, f.cap(22), f.han(22), kColWhite, kAlignLeft);
+        const int ox = f.X(gauge_x(avg_t) + bar_half_w + 18.0);
+        const int oy = f.Y(gauge_y(avg_t));
+        const double r_out = std::max(5.0, 6.8 * f.s);
+        const double r_in = std::max(3.2, 4.6 * f.s);
+        const int x0 = std::max(0, (int)std::floor(ox - r_out - 2));
+        const int x1 = std::min((int)w - 1, (int)std::ceil(ox + r_out + 2));
+        const int y0 = std::max(0, (int)std::floor(oy - r_out - 2));
+        const int y1 = std::min((int)h - 1, (int)std::ceil(oy + r_out + 2));
+        for (int py = y0; py <= y1; py++) {
+            for (int px = x0; px <= x1; px++) {
+                const double dx = (double)px + 0.5 - (double)ox;
+                const double dy = (double)py + 0.5 - (double)oy;
+                const double dist = std::sqrt(dx * dx + dy * dy);
+                const bool ring = (dist >= r_in && dist <= r_out);
+                const bool slash = (std::fabs(dx + dy) <= 1.3 * f.s && dist <= r_out + 1.5);
+                if (ring || slash)
+                    blend_px(rgba, w, h, px, py, 240, 246, 255, 245);
+            }
+        }
+        rgba_text_bold(rgba, w, h, avg_buf, ox + f.L(12), oy + f.L(8),
+                       f.cap(22), f.han(22), kColWhite, kAlignLeft);
     }
 
     /* 5. Clean compact footer (HV SOC + Range, or Fuel Range + 12V) */
@@ -1485,7 +1505,8 @@ int bc_page_parse(const std::string &name)
 bool BcData::same(const BcData &o) const
 {
     if (page != o.page || trip_km_x10 != o.trip_km_x10 || drive_min != o.drive_min ||
-        fuel_x10 != o.fuel_x10 || elec_x10 != o.elec_x10 || range_km != o.range_km ||
+        fuel_x10 != o.fuel_x10 || inst_fuel_x10 != o.inst_fuel_x10 || elec_x10 != o.elec_x10 ||
+        range_km != o.range_km ||
         ev_range_km != o.ev_range_km || hv_soc != o.hv_soc || batt_c != o.batt_c ||
         drive_pct != o.drive_pct || recup_pct != o.recup_pct || oil_c != o.oil_c ||
         coolant_c != o.coolant_c || soc12 != o.soc12 || title != o.title ||
@@ -1544,6 +1565,7 @@ bool bc_read_shared(BcData *out)
         else if (!std::strcmp(key, "trip_km_x10")) d.trip_km_x10 = std::atoi(val);
         else if (!std::strcmp(key, "drive_min")) d.drive_min = std::atoi(val);
         else if (!std::strcmp(key, "fuel_x10")) d.fuel_x10 = std::atoi(val);
+        else if (!std::strcmp(key, "inst_fuel_x10")) d.inst_fuel_x10 = std::atoi(val);
         else if (!std::strcmp(key, "elec_x10")) d.elec_x10 = std::atoi(val);
         else if (!std::strcmp(key, "range_km")) d.range_km = std::atoi(val);
         else if (!std::strcmp(key, "ev_range_km")) d.ev_range_km = std::atoi(val);

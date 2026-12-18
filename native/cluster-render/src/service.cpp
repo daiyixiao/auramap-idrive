@@ -6,6 +6,8 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <cstdio>
+#include <cstring>
 
 #include "log.h"
 
@@ -63,6 +65,10 @@ void Service::after_poll(const std::vector<pollfd> &fds, size_t first, int64_t n
     slots_.tick(now_ms);
     comp_->render(now_ms);
     server_->report(now_ms);
+    if (now_ms - probe_ms_ >= 1000) {
+        probe_ms_ = now_ms;
+        check_link_slow(now_ms);
+    }
     if (now_ms - minute_ms_ >= kMinuteMs) {
         minute_ms_ = now_ms;
         log_minute(now_ms);
@@ -80,6 +86,57 @@ void Service::after_poll(const std::vector<pollfd> &fds, size_t first, int64_t n
             else
                 unlink(tmp.c_str());
         }
+    }
+}
+
+void Service::check_link_slow(int64_t now_ms)
+{
+    uint64_t total_bytes = 0;
+    bool any_shown = false;
+    for (size_t i = 0; i < slots_.targets().size(); i++) {
+        if (slots_.status((int)i).state == TargetState::Shown) {
+            any_shown = true;
+            total_bytes += comp_->write_stats((int)i).bytes;
+        }
+    }
+    const bool uploading = any_shown && total_bytes > probe_bytes_;
+    probe_bytes_ = total_bytes;
+    if (!uploading)
+        return;
+
+    /* Probe /proc/net/tcp & tcp6 for established non-loopback sockets with
+     * active retransmission timeouts or large queued retransmits (upstream #398/#400). */
+    for (const char *path : {"/proc/net/tcp", "/proc/net/tcp6"}) {
+        FILE *fp = std::fopen(path, "r");
+        if (!fp)
+            continue;
+        char line[512];
+        if (!std::fgets(line, sizeof line, fp)) {
+            std::fclose(fp);
+            continue;
+        }
+        while (std::fgets(line, sizeof line, fp)) {
+            unsigned sl = 0, st = 0, tr = 0, retr = 0;
+            unsigned long long tx_q = 0, rx_q = 0, tm_when = 0;
+            char rem[80] = "";
+            if (std::sscanf(line, " %u: %*[^ ] %79[^ ] %x %llx:%llx %x:%llx %x",
+                            &sl, rem, &st, &tx_q, &rx_q, &tr, &tm_when, &retr) != 8)
+                continue;
+            if (st != 1) /* TCP_ESTABLISHED */
+                continue;
+            if (std::strncmp(rem, "0100007F:", 9) == 0 ||
+                std::strncmp(rem, "00000000000000000000000001000000:", 33) == 0)
+                continue;
+            if (retr > 0 || ((tr == 1 || tr == 4) && tx_q >= 65536ULL)) {
+                char detail[96];
+                std::snprintf(detail, sizeof detail, "tcp %s q=%lluKB tr=%u rto=%u",
+                              rem, (unsigned long long)(tx_q / 1024), tr, retr);
+                comp_->governor().evidence(Evidence::LinkSlow, now_ms, detail);
+                std::fclose(fp);
+                return;
+            }
+        }
+        std::fclose(fp);
     }
 }
 

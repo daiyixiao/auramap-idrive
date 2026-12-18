@@ -1293,17 +1293,19 @@ static void draw_adas_bar(uint32_t w, uint32_t h, uint32_t bar_h, const AdasStat
     const double icx = (double)bx + (double)icon_sz * 0.5;
     const double icy = (double)by + (double)icon_sz * 0.5;
     if (adas.mode == 3) {
-        /* Assisted Driving: car+radar arc on left + steering wheel on right (matches OEM cluster) */
-        const double wcx = (double)bx + (double)icon_sz * 0.62;
-        draw_circle_ring(wcx, icy, 8.8 * s, 6.4 * s, 0.0, 0.0, ar, ag, ab);
-        draw_circle_ring(wcx, icy, 2.2 * s, 0.0, 0.0, 0.0, ar, ag, ab);
-        draw_rect(wcx - 7.4 * s, icy - 1.1 * s, 14.8 * s, 2.2 * s, ar, ag, ab);
-        draw_rect(wcx - 1.1 * s, icy, 2.2 * s, 7.6 * s, ar, ag, ab);
-        /* Mini car + radar arc to the left of steering wheel */
-        draw_rect((double)bx - 4.0 * s, (double)by + 8.0 * s, 8.0 * s, 10.0 * s, ar, ag, ab);
-        draw_rect((double)bx - 2.5 * s, (double)by + 18.0 * s, 2.2 * s, 3.0 * s, ar, ag, ab);
-        draw_rect((double)bx + 0.5 * s, (double)by + 18.0 * s, 2.2 * s, 3.0 * s, ar, ag, ab);
-        draw_circle_ring((double)bx + 3.0 * s, (double)by + 5.5 * s, 5.5 * s, 3.5 * s, -2.5, -0.3, ar, ag, ab);
+        /* Assisted Driving: BMW car+radar arc on left + steering wheel on right (matches OEM cluster) */
+        const double wcx = (double)bx + (double)icon_sz * 0.68;
+        draw_circle_ring(wcx, icy, 8.6 * s, 6.2 * s, 0.0, 0.0, ar, ag, ab);
+        draw_circle_ring(wcx, icy, 2.1 * s, 0.0, 0.0, 0.0, ar, ag, ab);
+        draw_rect(wcx - 7.2 * s, icy - 1.1 * s, 14.4 * s, 2.2 * s, ar, ag, ab);
+        draw_rect(wcx - 1.1 * s, icy, 2.2 * s, 7.4 * s, ar, ag, ab);
+        /* Crisp car silhouette (cabin + body + wheels) + forward radar arc on left */
+        const double cx0 = (double)bx - 5.0 * s;
+        draw_rect(cx0 + 1.5 * s, (double)by + 7.5 * s, 6.5 * s, 3.2 * s, ar, ag, ab);
+        draw_rect(cx0, (double)by + 10.7 * s, 9.5 * s, 5.8 * s, ar, ag, ab);
+        draw_rect(cx0 + 0.8 * s, (double)by + 16.5 * s, 2.2 * s, 2.8 * s, ar, ag, ab);
+        draw_rect(cx0 + 6.5 * s, (double)by + 16.5 * s, 2.2 * s, 2.8 * s, ar, ag, ab);
+        draw_circle_ring(cx0 + 7.5 * s, (double)by + 6.0 * s, 6.2 * s, 4.2 * s, -2.55, -0.35, ar, ag, ab);
     } else if (adas.mode == 2) {
         /* ACC / Cruise: speedometer arc + needle */
         draw_circle_ring(icx, icy + 2.0 * s, 10.5 * s, 8.0 * s, -3.5, 0.35, ar, ag, ab);

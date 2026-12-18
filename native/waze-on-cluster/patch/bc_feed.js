@@ -31,6 +31,7 @@ var HMI_MEDIA_SVC = 'de.bmw.infotainment.hmi.hmimediastate.HmiMediaState';
 var MEDIA_PLAYER_SVC = 'de.bmw.infotainment.entertainment.mediaplayer.MediaPlayer';
 var EFF_SVC = 'de.bmw.infotainment.drivingexcitement.Efficiencytainment2';
 var CDS_SVC = 'de.bmw.infotainment.vehicle.CDS';
+var CDS2_SVC = 'de.bmw.infotainment.vehicle.CDS2';
 var VEH2_SVC = 'de.bmw.infotainment.vehicle.Vehicle2';
 
 var BC_BIT = 0x40;
@@ -38,6 +39,7 @@ var SHORT_PRESS_MAX_MS = 1200;
 var THROTTLE_MS = 1000;
 var CALL_MS = 1500;
 var POLL_MS = 6000;
+var MEDIA_HOLD_MS = 5000;
 var PAGES = ['trip', 'tpms', 'media', 'energy', 'off'];
 
 function finiteNum(x) {
@@ -60,6 +62,7 @@ function createStateMachine(initialPage, onEmit) {
         trip_km_x10: -1,
         drive_min: -1,
         fuel_x10: -1,
+        inst_fuel_x10: -1,
         elec_x10: -1,
         range_km: -1,
         ev_range_km: -1,
@@ -83,6 +86,7 @@ function createStateMachine(initialPage, onEmit) {
     };
     var pressedAt = 0;
     var lastEmitAt = 0;
+    var lastMediaAt = 0;
     var timer = null;
     var dirty = false;
 
@@ -92,6 +96,7 @@ function createStateMachine(initialPage, onEmit) {
             trip_km_x10: state.trip_km_x10,
             drive_min: state.drive_min,
             fuel_x10: state.fuel_x10,
+            inst_fuel_x10: state.inst_fuel_x10,
             elec_x10: state.elec_x10,
             range_km: state.range_km,
             ev_range_km: state.ev_range_km,
@@ -157,6 +162,14 @@ function createStateMachine(initialPage, onEmit) {
 
     function updateData(patch, nowMs) {
         if (!patch || typeof patch !== 'object') return false;
+        var t = nowMs || Date.now();
+        if (typeof patch.title === 'string' && patch.title.length > 0) {
+            lastMediaAt = t;
+        } else if (patch.title === '' && state.title && (t - lastMediaAt) < MEDIA_HOLD_MS) {
+            delete patch.title;
+            if (patch.artist === '') delete patch.artist;
+            if (patch.playing === 0) delete patch.playing;
+        }
         var changed = false;
         Object.keys(patch).forEach(function (k) {
             var v = patch[k];
@@ -536,6 +549,7 @@ function formatSharedFile(s) {
         'trip_km_x10=' + s.trip_km_x10,
         'drive_min=' + s.drive_min,
         'fuel_x10=' + s.fuel_x10,
+        'inst_fuel_x10=' + s.inst_fuel_x10,
         'elec_x10=' + s.elec_x10,
         'range_km=' + s.range_km,
         'ev_range_km=' + s.ev_range_km,
@@ -718,6 +732,7 @@ function savePage(page) {
 }
 
 function main() {
+    var liveSpeedKmh = 0, lastInjRaw = null, lastInjT = 0;
     var probe = process.argv.indexOf('--probe') >= 0;
     var someip = require('/usr/lib/someip.node');
     var pmgSchema = require('./pmg_schema.js');
@@ -845,11 +860,43 @@ function main() {
                 if (patch) sm.updateData(patch, Date.now());
             }),
         subscribeSvc('Vehicle2', VEH2_SVC, '1',
-            ['highVoltageStorageInfoToExternal'],
+            ['highVoltageStorageInfoToExternal', 'statusCarSpeed2'],
             ['highVoltageStorageInfoToExternal'],
             function (f, v) {
+                if (f === 'statusCarSpeed2' && v && finiteNum(v.speedVehicleCentreOfGravity)) {
+                    liveSpeedKmh = Math.max(0, v.speedVehicleCentreOfGravity * 0.01);
+                    return;
+                }
                 var patch = parseEnergy(f, v);
                 if (patch) sm.updateData(patch, Date.now());
+            }),
+        subscribeSvc('CDS2', CDS2_SVC, '1',
+            ['statusInjectionVolume'],
+            [],
+            function (f, v) {
+                if (f !== 'statusInjectionVolume' || !v || !finiteNum(v.injectionVolumeFuelEngine)) return;
+                var raw = v.injectionVolumeFuelEngine;
+                var nowMs = Date.now();
+                if (raw >= 0 && raw < 65535 && lastInjRaw !== null && lastInjT > 0) {
+                    var dtS = (nowMs - lastInjT) / 1000;
+                    if (dtS >= 0.25 && dtS <= 5.0) {
+                        var delta = raw >= lastInjRaw ? (raw - lastInjRaw) : ((raw - lastInjRaw + 65536) % 65536);
+                        if (liveSpeedKmh > 15 && delta === 0 && dtS >= 0.9) {
+                            sm.updateData({ inst_fuel_x10: 0 }, nowMs);
+                        } else if (liveSpeedKmh > 2 && delta > 0 && delta < 40000) {
+                            var lPerHr = (delta / dtS) * 0.0036;
+                            var l100 = Math.min(30.0, Math.max(0.0, (lPerHr / liveSpeedKmh) * 100.0));
+                            sm.updateData({ inst_fuel_x10: Math.round(l100 * 10) }, nowMs);
+                        } else if (liveSpeedKmh <= 2) {
+                            sm.updateData({ inst_fuel_x10: -1 }, nowMs);
+                        }
+                        lastInjRaw = raw;
+                        lastInjT = nowMs;
+                    }
+                } else if (raw >= 0 && raw < 65535) {
+                    lastInjRaw = raw;
+                    lastInjT = nowMs;
+                }
             })
     ];
 
