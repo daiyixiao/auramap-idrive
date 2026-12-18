@@ -1286,20 +1286,24 @@ static void draw_adas_bar(uint32_t w, uint32_t h, uint32_t bar_h, const AdasStat
     const uint32_t gap2 = std::max(10u, icon_sz / 3u);
     const uint32_t total_w = icon_sz + gap1 + lw + (show_gap ? gap2 + gap_w : 0u);
     const uint32_t bx = total_w < w ? (w - total_w) / 2u : 8u;
-    /* Sport-mode arrangement: speed digits above, ADAS icon + SET + gap bars below. */
-    const uint32_t by = h - bar_h + (bar_h > icon_sz ? (bar_h - icon_sz) / 2u : 0u);
+    /* BMW OEM Sport/Assisted layout: ADAS icons + SET above a horizontal line, speed digits below. */
+    const uint32_t by = (bar_h > icon_sz + 8u) ? (bar_h - icon_sz - 8u) / 2u : 2u;
 
     /* 1. Stock-style vector icon */
     const double icx = (double)bx + (double)icon_sz * 0.5;
     const double icy = (double)by + (double)icon_sz * 0.5;
     if (adas.mode == 3) {
-        /* Assisted Driving: steering wheel + left/right lane lines */
-        draw_circle_ring(icx, icy, 9.5 * s, 7.0 * s, 0.0, 0.0, ar, ag, ab);
-        draw_circle_ring(icx, icy, 2.5 * s, 0.0, 0.0, 0.0, ar, ag, ab);
-        draw_rect(icx - 8.0 * s, icy - 1.2 * s, 16.0 * s, 2.4 * s, ar, ag, ab);
-        draw_rect(icx - 1.2 * s, icy, 2.4 * s, 8.5 * s, ar, ag, ab);
-        draw_rect((double)bx, (double)by + 3.0 * s, 2.2 * s, 20.0 * s, ar, ag, ab);
-        draw_rect((double)bx + (double)icon_sz - 2.2 * s, (double)by + 3.0 * s, 2.2 * s, 20.0 * s, ar, ag, ab);
+        /* Assisted Driving: car+radar arc on left + steering wheel on right (matches OEM cluster) */
+        const double wcx = (double)bx + (double)icon_sz * 0.62;
+        draw_circle_ring(wcx, icy, 8.8 * s, 6.4 * s, 0.0, 0.0, ar, ag, ab);
+        draw_circle_ring(wcx, icy, 2.2 * s, 0.0, 0.0, 0.0, ar, ag, ab);
+        draw_rect(wcx - 7.4 * s, icy - 1.1 * s, 14.8 * s, 2.2 * s, ar, ag, ab);
+        draw_rect(wcx - 1.1 * s, icy, 2.2 * s, 7.6 * s, ar, ag, ab);
+        /* Mini car + radar arc to the left of steering wheel */
+        draw_rect((double)bx - 4.0 * s, (double)by + 8.0 * s, 8.0 * s, 10.0 * s, ar, ag, ab);
+        draw_rect((double)bx - 2.5 * s, (double)by + 18.0 * s, 2.2 * s, 3.0 * s, ar, ag, ab);
+        draw_rect((double)bx + 0.5 * s, (double)by + 18.0 * s, 2.2 * s, 3.0 * s, ar, ag, ab);
+        draw_circle_ring((double)bx + 3.0 * s, (double)by + 5.5 * s, 5.5 * s, 3.5 * s, -2.5, -0.3, ar, ag, ab);
     } else if (adas.mode == 2) {
         /* ACC / Cruise: speedometer arc + needle */
         draw_circle_ring(icx, icy + 2.0 * s, 10.5 * s, 8.0 * s, -3.5, 0.35, ar, ag, ab);
@@ -1360,6 +1364,11 @@ static void draw_adas_bar(uint32_t w, uint32_t h, uint32_t bar_h, const AdasStat
             draw_rect(rx, ry, bw, 2.8 * s, lit ? ar : 96, lit ? ag : 104, lit ? ab : 114);
         }
     }
+    /* 4. OEM horizontal separator line between ADAS row and speed digits */
+    const uint32_t line_y = bar_h > 4u ? bar_h - 4u : bar_h;
+    const uint32_t line_pad = std::max(16u, w / 10u);
+    if (w > line_pad * 2u)
+        draw_rect((double)line_pad, (double)line_y, (double)(w - line_pad * 2u), 1.8, 175, 190, 210);
 }
 
 bool speed_overlay_draw_rgba(const SpeedOverlaySpec &spec, std::vector<uint8_t> *rgba)
@@ -1371,8 +1380,9 @@ bool speed_overlay_draw_rgba(const SpeedOverlaySpec &spec, std::vector<uint8_t> 
     std::vector<uint8_t> fg, fg_u, fg_v;
     const bool has_adas = spec.adas.mode > 0 && h >= 88u;
     const uint32_t bar_h = !has_adas ? 0u : (h >= 120u ? std::min(60u, std::max(46u, h * 37u / 100u)) : 36u);
+    const uint32_t band_y = has_adas ? bar_h : 0u;
     const uint32_t band_h = has_adas ? (h - bar_h) : 0u;
-    draw_tech_digits(&fg, &fg_u, &fg_v, spec, 0u, band_h);
+    draw_tech_digits(&fg, &fg_u, &fg_v, spec, band_y, band_h);
 
     std::vector<uint8_t> cr(n_px, 255), cg(n_px, 255), cb(n_px, 255);
     for (size_t i = 0; i < n_px; i++) {

@@ -944,178 +944,139 @@ void draw_oem_trip_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, cons
 
 void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, const BcData &d)
 {
+    /* BMW iDrive 7 OEM right-dial Consumption & Power gauge:
+     * Drawn directly over the dial (no dark box) with:
+     *   - Left: large consumption readout + unit (kWh/100km or L/100km)
+     *   - Right: bent boomerang `]` scale (0..20..40..60 or 0..10..20..30)
+     *     with live cyan/amber fill + white average marker & `avg` value. */
     const RwFrame f = rw_frame(w, h);
-    const int mid_x = f.X(194);
-    const int left_x = f.X(48);
-    const int right_x = f.X(340);
-    const int full_w = right_x - left_x;
-
-    const int card_x = f.X(32);
-    const int card_y = f.Y(136);
-    const int card_w = f.L(324);
-    const int card_h = f.L(294);
-    rgba_fill_round_rect(rgba, w, h, card_x, card_y, (double)card_w, (double)card_h,
-                         18.0 * f.s, {10, 18, 32, 208});
-    rgba_fill_round_rect(rgba, w, h, card_x + f.L(8), card_y + f.L(3),
-                         (double)(card_w - f.L(16)), (double)std::max(3, f.L(10)),
-                         6.0 * f.s, {165, 215, 255, 22});
-    rgba_stroke_round_rect(rgba, w, h, card_x, card_y, (double)card_w, (double)card_h,
-                           18.0 * f.s, std::max(1, f.L(2)), {92, 148, 210, 165});
-
-    rgba_text_bold(rgba, w, h, "能耗监测", mid_x, f.Y(164), f.cap(21), f.han(21),
-                   kColTagGray, kAlignCenter);
-    rgba_fill_rect(rgba, w, h, left_x, f.Y(178), full_w, 2, kColDivider);
-    rgba_fill_rect(rgba, w, h, mid_x - f.L(32), f.Y(178), f.L(64), 2, {56, 199, 255, 225});
-
     const bool has_ev = (d.ev_range_km >= 0 || d.elec_x10 >= 0 || d.hv_soc >= 0 ||
                          d.drive_pct >= 0 || d.recup_pct >= 0);
 
-    /* Left column: large crisp readouts (x = 48 .. 244) */
-    char hero_val[16] = "--";
-    const char *hero_lbl = has_ev ? "平均电耗" : "平均油耗";
-    const char *hero_unit = has_ev ? "kWh/100" : "L/100";
-    double scale_max = has_ev ? 30.0 : 20.0;
-    double cur_val = -1.0;
-    if (has_ev && d.elec_x10 >= 0) {
-        std::snprintf(hero_val, sizeof hero_val, "%d.%d", d.elec_x10 / 10, d.elec_x10 % 10);
-        cur_val = (double)d.elec_x10 / 10.0;
-    } else if (!has_ev && d.fuel_x10 >= 0) {
-        std::snprintf(hero_val, sizeof hero_val, "%d.%d", d.fuel_x10 / 10, d.fuel_x10 % 10);
-        cur_val = (double)d.fuel_x10 / 10.0;
+    const double scale_max = has_ev ? 60.0 : 30.0;
+    double avg_val = -1.0;
+    if (has_ev && d.elec_x10 >= 0)
+        avg_val = (double)d.elec_x10 / 10.0;
+    else if (!has_ev && d.fuel_x10 >= 0)
+        avg_val = (double)d.fuel_x10 / 10.0;
+
+    /* Live bar level: use eDRIVE % when actively driving, else avg_val */
+    const int raw_dp = d.drive_pct >= 0 ? std::max(0, std::min(100, d.drive_pct)) : 0;
+    const int raw_rp = d.recup_pct >= 0 ? std::max(0, std::min(100, d.recup_pct)) : 0;
+    const int dp = (raw_dp == raw_rp) ? 0 : raw_dp;
+    const int rp = (raw_dp == raw_rp) ? 0 : raw_rp;
+    double live_val = avg_val;
+    if (has_ev) {
+        if (rp > dp && rp > 0)
+            live_val = 0.0;
+        else if (dp > 0)
+            live_val = std::min(scale_max, (double)dp * 0.6);
     }
 
-    rgba_text_bold(rgba, w, h, hero_lbl, left_x, f.Y(206), f.cap(17), f.han(17),
-                   kColTagBlue, kAlignLeft);
-    rgba_text_bold(rgba, w, h, hero_val, left_x, f.Y(246), f.cap(36), f.han(36),
-                   kColWhite, kAlignLeft);
-    rgba_text_bold(rgba, w, h, hero_unit, left_x + f.L(92), f.Y(244), f.cap(15), f.han(15),
-                   kColSoftBlu, kAlignLeft);
+    /* 1. Left readout: large number + unit */
+    char hero_val[16] = "--";
+    if (live_val >= 0.0)
+        std::snprintf(hero_val, sizeof hero_val, "%.1f", live_val);
+    rgba_text_bold(rgba, w, h, hero_val, f.X(118), f.Y(278), f.cap(40), f.han(40),
+                   kColWhite, kAlignRight);
+    rgba_text_bold(rgba, w, h, has_ev ? "kWh/" : "L/", f.X(118), f.Y(306),
+                   f.cap(17), f.han(17), kColSoftBlu, kAlignRight);
+    rgba_text_bold(rgba, w, h, "100km", f.X(118), f.Y(326),
+                   f.cap(17), f.han(17), kColSoftBlu, kAlignRight);
 
-    rgba_fill_rect(rgba, w, h, left_x, f.Y(262), f.L(196), 1, {82, 134, 192, 70});
+    /* 2. Bent boomerang gauge (`0 .. 20 .. 40 .. 60` from bottom to top) */
+    auto gauge_x = [&](double t) -> double {
+        /* 0 (bottom) -> 1 (top): bends left at t=0.45 then back right */
+        if (t <= 0.45) {
+            double u = t / 0.45;
+            return 246.0 - 44.0 * u;
+        }
+        double u = (t - 0.45) / 0.55;
+        return 202.0 + 52.0 * u;
+    };
+    auto gauge_y = [&](double t) -> double {
+        return 358.0 - 208.0 * t;
+    };
+    const double bar_half_w = 13.0;
 
-    /* Right column: BMW OEM bracket-shaped vertical column (`]` shape, y = 196 .. 408) */
-    const int br_top = f.Y(196);
-    const int br_bot = f.Y(408);
-    const int br_mid = (br_top + br_bot) / 2;
-    const int br_x0 = f.X(292);
-    const int br_x1 = f.X(332);
-    const int br_t = std::max(3, f.L(4));
-    const RgbaCol br_col = {130, 178, 228, 220};
+    const int steps = 160;
+    const int x_lo = std::max(0, f.X(155));
+    const int x_hi = std::min((int)w - 1, f.X(305));
+    const int y_lo = std::max(0, f.Y(140));
+    const int y_hi = std::min((int)h - 1, f.Y(370));
 
-    /* Outer `]` bracket: top cap, bottom cap, right spine */
-    rgba_fill_rect(rgba, w, h, br_x0, br_top, br_x1 - br_x0, br_t, br_col);
-    rgba_fill_rect(rgba, w, h, br_x0, br_bot - br_t, br_x1 - br_x0, br_t, br_col);
-    rgba_fill_rect(rgba, w, h, br_x1 - br_t, br_top, br_t, br_bot - br_top, br_col);
+    const double fill_t = (live_val >= 0.0) ? std::max(0.0, std::min(1.0, live_val / scale_max)) : 0.0;
+    const double avg_t = (avg_val >= 0.0) ? std::max(0.0, std::min(1.0, avg_val / scale_max)) : -1.0;
 
-    const int bar_x = f.X(296);
-    const int bar_w = f.L(26);
-    const int bar_y0 = br_top + br_t + f.L(4);
-    const int bar_y1 = br_bot - br_t - f.L(4);
-    const int bar_h = bar_y1 - bar_y0;
-    rgba_fill_round_rect(rgba, w, h, bar_x, bar_y0, (double)bar_w, (double)bar_h,
-                         3.0 * f.s, {18, 30, 48, 220});
+    for (int py = y_lo; py <= y_hi; py++) {
+        const double ly = ((double)py - f.oy) / f.s;
+        const double t = (358.0 - ly) / 208.0;
+        if (t < -0.02 || t > 1.02)
+            continue;
+        const double tc = std::max(0.0, std::min(1.0, t));
+        const double cx = gauge_x(tc);
+        for (int px = x_lo; px <= x_hi; px++) {
+            const double lx = ((double)px - f.ox) / f.s;
+            const double dx = std::fabs(lx - cx);
+            const bool cap = (t >= -0.01 && t <= 0.01) || (t >= 0.99 && t <= 1.01);
+            if (cap && dx <= bar_half_w + 2.0) {
+                blend_px(rgba, w, h, px, py, 200, 218, 236, 225);
+                continue;
+            }
+            if (t < 0.0 || t > 1.0)
+                continue;
+            if (dx >= bar_half_w && dx <= bar_half_w + 2.0) {
+                blend_px(rgba, w, h, px, py, 200, 218, 236, 225);
+            } else if (dx < bar_half_w) {
+                /* Inside gauge: recessed dark track, or filled bar up to fill_t */
+                if (avg_t >= 0.0 && std::fabs(t - avg_t) <= 0.012) {
+                    blend_px(rgba, w, h, px, py, 255, 255, 255, 255);
+                } else if (t <= fill_t && fill_t > 0.0) {
+                    const RgbaCol fc = has_ev ? RgbaCol{56, 178, 246, 235} : RgbaCol{245, 166, 56, 235};
+                    blend_px(rgba, w, h, px, py, fc.r, fc.g, fc.b, fc.a);
+                } else {
+                    blend_px(rgba, w, h, px, py, 16, 26, 42, 175);
+                }
+            }
+        }
+    }
+    (void)steps;
 
+    /* 3. Scale labels along the left of the boomerang gauge */
+    const char *ticks[4] = {
+        "0", has_ev ? "20" : "10", has_ev ? "40" : "20", has_ev ? "60" : "30"
+    };
+    for (int i = 0; i < 4; i++) {
+        const double tt = (double)i / 3.0;
+        const int tx = f.X(gauge_x(tt) - bar_half_w - 10.0);
+        const int ty = f.Y(gauge_y(tt) + 6.0);
+        rgba_text_bold(rgba, w, h, ticks[i], tx, ty, f.cap(16), f.han(16), kColTagGray, kAlignRight);
+    }
+
+    /* 4. White average marker readout on right of gauge */
+    if (avg_t >= 0.0) {
+        char avg_buf[24];
+        std::snprintf(avg_buf, sizeof avg_buf, "%.1f", avg_val);
+        const int ax = f.X(gauge_x(avg_t) + bar_half_w + 10.0);
+        const int ay = f.Y(gauge_y(avg_t) + 7.0);
+        rgba_text_bold(rgba, w, h, avg_buf, ax, ay, f.cap(22), f.han(22), kColWhite, kAlignLeft);
+    }
+
+    /* 5. Clean compact footer (HV SOC + Range, or Fuel Range + 12V) */
     if (has_ev) {
-        const int raw_dp = d.drive_pct >= 0 ? std::max(0, std::min(100, d.drive_pct)) : 0;
-        const int raw_rp = d.recup_pct >= 0 ? std::max(0, std::min(100, d.recup_pct)) : 0;
-        const int dp = (raw_dp == raw_rp) ? 0 : raw_dp;
-        const int rp = (raw_dp == raw_rp) ? 0 : raw_rp;
-        const bool regen = (rp > dp && rp > 0);
-        char pwr_str[32];
-        if (regen) std::snprintf(pwr_str, sizeof pwr_str, "CHARGE %d%%", rp);
-        else if (dp > 0) std::snprintf(pwr_str, sizeof pwr_str, "eDRIVE %d%%", dp);
-        else std::snprintf(pwr_str, sizeof pwr_str, "READY");
-
-        rgba_text_bold(rgba, w, h, "实时功率", left_x, f.Y(286), f.cap(17), f.han(17),
-                       kColTagBlue, kAlignLeft);
-        rgba_text_bold(rgba, w, h, pwr_str, left_x, f.Y(322), f.cap(25), f.han(25),
-                       regen ? RgbaCol{52, 232, 98, 255} : (dp > 0 ? kColCyan : kColWhite), kAlignLeft);
-
-        rgba_fill_rect(rgba, w, h, left_x, f.Y(338), f.L(196), 1, {82, 134, 192, 70});
-
-        char hv_str[32] = "--%";
-        if (d.hv_soc >= 0 && d.batt_c > -99 && d.batt_c < 160)
-            std::snprintf(hv_str, sizeof hv_str, "%d%%  %dC", d.hv_soc, d.batt_c);
-        else if (d.hv_soc >= 0)
-            std::snprintf(hv_str, sizeof hv_str, "%d%%", d.hv_soc);
-
-        char ev_str[24] = "-- km";
-        if (d.ev_range_km >= 0)
-            std::snprintf(ev_str, sizeof ev_str, "%d km", d.ev_range_km);
-
-        rgba_text_bold(rgba, w, h, "高压电池", left_x, f.Y(362), f.cap(16), f.han(16),
-                       kColTagBlue, kAlignLeft);
-        rgba_text_bold(rgba, w, h, hv_str, left_x, f.Y(398), f.cap(24), f.han(24),
-                       kColWhite, kAlignLeft);
-        rgba_text_bold(rgba, w, h, "续航", f.X(174), f.Y(362), f.cap(16), f.han(16),
-                       kColTagBlue, kAlignLeft);
-        rgba_text_bold(rgba, w, h, ev_str, f.X(174), f.Y(398), f.cap(24), f.han(24),
-                       kColCyan, kAlignLeft);
-
-        /* Center 0 tick on bracket */
-        rgba_fill_rect(rgba, w, h, br_x0 - f.L(4), br_mid - 1, br_x1 - br_x0 + f.L(4), 2, kColWhite);
-        const int half_h = (bar_y1 - bar_y0) / 2 - f.L(2);
-        const int up_pct = dp > 0 ? dp : (cur_val >= 0.0 ? (int)std::lround(std::min(100.0, cur_val / scale_max * 100.0)) : 0);
-        if (up_pct > 0) {
-            const int fh = std::max(4, half_h * up_pct / 100);
-            rgba_fill_round_rect(rgba, w, h, bar_x, br_mid - f.L(2) - fh, (double)bar_w, (double)fh,
-                                 2.0 * f.s, kColCyan);
-        }
-        if (rp > 0) {
-            const int fh = std::max(4, half_h * rp / 100);
-            rgba_fill_round_rect(rgba, w, h, bar_x, br_mid + f.L(2), (double)bar_w, (double)fh,
-                                 2.0 * f.s, {52, 232, 98, 245});
-        }
-        /* Average consumption marker line inside upper bracket */
-        if (cur_val >= 0.0) {
-            const double frac = std::max(0.05, std::min(1.0, cur_val / scale_max));
-            const int my = br_mid - f.L(2) - (int)std::lround((double)half_h * frac);
-            rgba_fill_rect(rgba, w, h, bar_x - f.L(3), my, bar_w + f.L(6), 2, kColWhite);
-        }
-        rgba_text_bold(rgba, w, h, "30", f.X(284), br_top + f.L(12), f.cap(12), f.han(12), kColTagGray, kAlignRight);
-        rgba_text_bold(rgba, w, h, "0", f.X(284), br_mid + f.L(4), f.cap(12), f.han(12), kColTagGray, kAlignRight);
-        rgba_text_bold(rgba, w, h, "CHG", f.X(284), br_bot - f.L(2), f.cap(11), f.han(11),
-                       RgbaCol{52, 232, 98, 220}, kAlignRight);
-    } else {
-        char oil_str[24] = "--C";
-        if (d.oil_c > -99 && d.oil_c < 220)
-            std::snprintf(oil_str, sizeof oil_str, "%dC", d.oil_c);
-        char cool_str[24] = "--C";
-        if (d.coolant_c > -99 && d.coolant_c < 200)
-            std::snprintf(cool_str, sizeof cool_str, "%dC", d.coolant_c);
-        char fuel_range_str[24] = "-- km";
-        if (d.range_km >= 0)
-            std::snprintf(fuel_range_str, sizeof fuel_range_str, "%d km", d.range_km);
-        char s12_str[24] = "--%";
-        if (d.soc12 >= 0)
-            std::snprintf(s12_str, sizeof s12_str, "%d%%", d.soc12);
-
-        const RgbaCol oil_col = (d.oil_c >= 120) ? kColAmber : kColWhite;
-        const RgbaCol cool_col = (d.coolant_c >= 108) ? kColAmber : kColWhite;
-        rgba_text_bold(rgba, w, h, "机油温度", left_x, f.Y(286), f.cap(16), f.han(16), kColTagBlue, kAlignLeft);
-        rgba_text_bold(rgba, w, h, oil_str, left_x, f.Y(320), f.cap(25), f.han(25), oil_col, kAlignLeft);
-        rgba_text_bold(rgba, w, h, "冷却液", f.X(174), f.Y(286), f.cap(16), f.han(16), kColTagBlue, kAlignLeft);
-        rgba_text_bold(rgba, w, h, cool_str, f.X(174), f.Y(320), f.cap(25), f.han(25), cool_col, kAlignLeft);
-
-        rgba_fill_rect(rgba, w, h, left_x, f.Y(338), f.L(196), 1, {82, 134, 192, 70});
-        rgba_text_bold(rgba, w, h, "燃油续航", left_x, f.Y(362), f.cap(16), f.han(16), kColTagBlue, kAlignLeft);
-        rgba_text_bold(rgba, w, h, fuel_range_str, left_x, f.Y(398), f.cap(24), f.han(24), kColCyan, kAlignLeft);
-        rgba_text_bold(rgba, w, h, "12V", f.X(174), f.Y(362), f.cap(16), f.han(16), kColTagBlue, kAlignLeft);
-        const RgbaCol s12_col = (d.soc12 >= 0 && d.soc12 < 55) ? kColAmber : kColWhite;
-        rgba_text_bold(rgba, w, h, s12_str, f.X(174), f.Y(398), f.cap(24), f.han(24), s12_col, kAlignLeft);
-
-        /* Full-height 0..20 L/100 column inside `]` bracket */
-        rgba_fill_rect(rgba, w, h, br_x0 - f.L(3), br_mid, br_x1 - br_x0 + f.L(3), 2, {140, 175, 210, 160});
-        if (cur_val >= 0.0) {
-            const double frac = std::max(0.05, std::min(1.0, cur_val / scale_max));
-            const int fh = std::max(6, (int)std::lround((double)bar_h * frac));
-            const RgbaCol fc = (cur_val <= 8.5) ? kColCyan : kColAmber;
-            rgba_fill_round_rect(rgba, w, h, bar_x, bar_y1 - fh, (double)bar_w, (double)fh, 2.0 * f.s, fc);
-            rgba_fill_rect(rgba, w, h, bar_x - f.L(3), bar_y1 - fh, bar_w + f.L(6), 2, kColWhite);
-        }
-        rgba_text_bold(rgba, w, h, "20", f.X(284), br_top + f.L(12), f.cap(12), f.han(12), kColTagGray, kAlignRight);
-        rgba_text_bold(rgba, w, h, "10", f.X(284), br_mid + f.L(4), f.cap(12), f.han(12), kColTagGray, kAlignRight);
-        rgba_text_bold(rgba, w, h, "0", f.X(284), br_bot - f.L(2), f.cap(12), f.han(12), kColTagGray, kAlignRight);
+        char bot_buf[48] = "";
+        if (d.hv_soc >= 0 && d.ev_range_km >= 0)
+            std::snprintf(bot_buf, sizeof bot_buf, "电量 %d%%  |  %d km", d.hv_soc, d.ev_range_km);
+        else if (d.ev_range_km >= 0)
+            std::snprintf(bot_buf, sizeof bot_buf, "续航 %d km", d.ev_range_km);
+        if (bot_buf[0])
+            rgba_text_bold(rgba, w, h, bot_buf, f.X(194), f.Y(416), f.cap(18), f.han(18),
+                           kColCyan, kAlignCenter);
+    } else if (d.range_km >= 0) {
+        char bot_buf[32];
+        std::snprintf(bot_buf, sizeof bot_buf, "燃油续航 %d km", d.range_km);
+        rgba_text_bold(rgba, w, h, bot_buf, f.X(194), f.Y(416), f.cap(18), f.han(18),
+                       kColCyan, kAlignCenter);
     }
 }
 
