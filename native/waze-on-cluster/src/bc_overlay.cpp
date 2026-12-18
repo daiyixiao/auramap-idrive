@@ -1036,7 +1036,7 @@ void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, co
             } else if (dx >= -bar_half_w && dx < bar_half_w) {
                 if (is_tick_line && dx >= bar_half_w - 11.0) {
                     blend_px(rgba, w, h, px, py, 195, 210, 228, 210);
-                } else if (ev_regen && t <= 0.08) {
+                } else if (ev_regen && t <= std::max(0.08, std::min(0.38, (double)rp * 0.004))) {
                     blend_px(rgba, w, h, px, py, 52, 232, 98, 240);
                 } else if (t <= fill_t && fill_t > 0.0) {
                     const RgbaCol fc = has_ev ? RgbaCol{56, 178, 246, 238} : RgbaCol{245, 166, 56, 238};

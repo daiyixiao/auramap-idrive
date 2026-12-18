@@ -858,18 +858,17 @@ function main() {
                         var cur = sm.state();
                         var dp = patch.drive_pct !== undefined ? patch.drive_pct : cur.drive_pct;
                         var rp = patch.recup_pct !== undefined ? patch.recup_pct : cur.recup_pct;
-                        if (liveSpeedKmh > 2 && dp >= 0 && rp >= 0) {
+                        if (dp >= 0 && rp >= 0) {
                             if (rp > dp && rp > 0) {
                                 patch.inst_elec_x10 = 0;
                             } else if (dp > rp && dp > 0) {
-                                var kw = dp * 1.4;
-                                var kwh100 = Math.min(60.0, Math.max(0.0, (kw / liveSpeedKmh) * 100.0));
+                                var kwh100 = (liveSpeedKmh > 2)
+                                    ? Math.min(60.0, Math.max(0.0, ((dp * 1.4) / liveSpeedKmh) * 100.0))
+                                    : Math.min(60.0, dp * 0.6);
                                 patch.inst_elec_x10 = Math.round(kwh100 * 10);
                             } else {
                                 patch.inst_elec_x10 = 0;
                             }
-                        } else if (liveSpeedKmh <= 2) {
-                            patch.inst_elec_x10 = -1;
                         }
                     }
                     sm.updateData(patch, Date.now());
@@ -888,6 +887,11 @@ function main() {
             function (f, v) {
                 if (f === 'statusCarSpeed2' && v && finiteNum(v.speedVehicleCentreOfGravity)) {
                     liveSpeedKmh = Math.max(0, v.speedVehicleCentreOfGravity * 0.01);
+                    var cur = sm.state();
+                    if (cur.drive_pct > 0 && cur.drive_pct > cur.recup_pct && liveSpeedKmh > 2) {
+                        var kwh100 = Math.min(60.0, Math.max(0.0, ((cur.drive_pct * 1.4) / liveSpeedKmh) * 100.0));
+                        sm.updateData({ inst_elec_x10: Math.round(kwh100 * 10) }, Date.now());
+                    }
                     return;
                 }
                 var patch = parseEnergy(f, v);
@@ -895,24 +899,27 @@ function main() {
             }),
         subscribeSvc('CDS2', CDS2_SVC, '1',
             ['statusInjectionVolume'],
-            [],
+            ['statusInjectionVolume'],
             function (f, v) {
                 if (f !== 'statusInjectionVolume' || !v || !finiteNum(v.injectionVolumeFuelEngine)) return;
                 var raw = v.injectionVolumeFuelEngine;
                 var nowMs = Date.now();
                 if (raw >= 0 && raw < 65535 && lastInjRaw !== null && lastInjT > 0) {
                     var dtS = (nowMs - lastInjT) / 1000;
-                    if (dtS >= 0.25 && dtS <= 5.0) {
+                    if (dtS >= 0.2 && dtS <= 5.0) {
                         var delta = raw >= lastInjRaw ? (raw - lastInjRaw) : ((raw - lastInjRaw + 65536) % 65536);
-                        if (liveSpeedKmh > 15 && delta === 0 && dtS >= 0.9) {
+                        if (liveSpeedKmh > 15 && delta === 0 && dtS >= 0.8) {
                             sm.updateData({ inst_fuel_x10: 0 }, nowMs);
                         } else if (liveSpeedKmh > 2 && delta > 0 && delta < 40000) {
                             var lPerHr = (delta / dtS) * 0.0036;
                             var l100 = Math.min(30.0, Math.max(0.0, (lPerHr / liveSpeedKmh) * 100.0));
                             sm.updateData({ inst_fuel_x10: Math.round(l100 * 10) }, nowMs);
                         } else if (liveSpeedKmh <= 2) {
-                            sm.updateData({ inst_fuel_x10: -1 }, nowMs);
+                            sm.updateData({ inst_fuel_x10: 0 }, nowMs);
                         }
+                        lastInjRaw = raw;
+                        lastInjT = nowMs;
+                    } else if (dtS > 5.0) {
                         lastInjRaw = raw;
                         lastInjT = nowMs;
                     }
