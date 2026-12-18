@@ -944,11 +944,12 @@ void draw_oem_trip_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, cons
 
 void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, const BcData &d)
 {
-    /* BMW iDrive 7 OEM right-dial Consumption & Power gauge:
-     * Drawn directly over the dial (no dark box) with:
-     *   - Left: large consumption readout + unit (kWh/100km or L/100km)
-     *   - Right: bent boomerang `]` scale (0..20..40..60 or 0..10..20..30)
-     *     with live cyan/amber fill + white average marker & `avg` value. */
+    /* BMW iDrive 7 OEM right-dial Consumption arch (matches KOMBI4 photo):
+     *   - Arched horizontal bracket (`0` on RIGHT -> `60` EV / `30` ICE on LEFT)
+     *   - Fills counter-clockwise from RIGHT (`0`) toward LEFT (`60`)
+     *   - White average marker tick + `Ø xx.x` ABOVE the arch
+     *   - Scale ticks `0, 20, 40, 60` BELOW the arch
+     *   - Large `xx.x` + `kWh/100km` centered BELOW the arch. */
     const RwFrame f = rw_frame(w, h);
     const bool has_ev = (d.ev_range_km >= 0 || d.elec_x10 >= 0 || d.hv_soc >= 0 ||
                          d.drive_pct >= 0 || d.recup_pct >= 0);
@@ -960,7 +961,6 @@ void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, co
     else if (!has_ev && d.fuel_x10 >= 0)
         avg_val = (double)d.fuel_x10 / 10.0;
 
-    /* Live bar level: use eDRIVE % when actively driving, else avg_val */
     const int raw_dp = d.drive_pct >= 0 ? std::max(0, std::min(100, d.drive_pct)) : 0;
     const int raw_rp = d.recup_pct >= 0 ? std::max(0, std::min(100, d.recup_pct)) : 0;
     const int dp = (raw_dp == raw_rp) ? 0 : raw_dp;
@@ -980,62 +980,50 @@ void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, co
         live_val = std::min(scale_max, (double)d.inst_fuel_x10 / 10.0);
     }
 
-    /* 1. Left readout: large number + unit (green during EV regen) */
-    char hero_val[16] = "--";
-    if (live_val >= 0.0)
-        std::snprintf(hero_val, sizeof hero_val, "%.1f", live_val);
-    rgba_text_bold(rgba, w, h, hero_val, f.X(118), f.Y(278), f.cap(40), f.han(40),
-                   ev_regen ? RgbaCol{52, 232, 98, 255} : kColWhite, kAlignRight);
-    rgba_text_bold(rgba, w, h, has_ev ? "kWh/" : "L/", f.X(118), f.Y(306),
-                   f.cap(17), f.han(17), kColSoftBlu, kAlignRight);
-    rgba_text_bold(rgba, w, h, "100km", f.X(118), f.Y(326),
-                   f.cap(17), f.han(17), kColSoftBlu, kAlignRight);
-
-    /* 2. Bent boomerang gauge (`0 .. 20 .. 40 .. 60` from bottom to top) */
-    auto gauge_x = [&](double t) -> double {
-        /* 0 (bottom) -> 1 (top): bends left at t=0.45 then back right */
+    /* Arch curve parameterized by t in [0, 1]: t=0 on RIGHT (0), t=1 on LEFT (60/30). */
+    auto arch_x = [&](double t) -> double {
+        return 326.0 - 214.0 * t;
+    };
+    auto arch_y = [&](double t) -> double {
+        /* Peak around t=0.45 (y=204), dropping to 264 at right (t=0) and 248 at left (t=1) */
         if (t <= 0.45) {
             double u = t / 0.45;
-            return 246.0 - 44.0 * u;
+            return 264.0 - 60.0 * std::sin(u * 1.5707963);
         }
         double u = (t - 0.45) / 0.55;
-        return 202.0 + 52.0 * u;
+        return 204.0 + 44.0 * (1.0 - std::cos(u * 1.5707963));
     };
-    auto gauge_y = [&](double t) -> double {
-        return 358.0 - 208.0 * t;
-    };
-    const double bar_half_w = 13.0;
-
-    const int steps = 160;
-    const int x_lo = std::max(0, f.X(155));
-    const int x_hi = std::min((int)w - 1, f.X(305));
-    const int y_lo = std::max(0, f.Y(140));
-    const int y_hi = std::min((int)h - 1, f.Y(370));
+    const double bar_half_h = 12.0;
 
     const double fill_t = (live_val >= 0.0) ? std::max(0.0, std::min(1.0, live_val / scale_max)) : 0.0;
     const double avg_t = (avg_val >= 0.0) ? std::max(0.0, std::min(1.0, avg_val / scale_max)) : -1.0;
 
-    for (int py = y_lo; py <= y_hi; py++) {
-        const double ly = ((double)py - f.oy) / f.s;
-        const double t = (358.0 - ly) / 208.0;
-        if (t < -0.02 || t > 1.02)
+    const int x_lo = std::max(0, f.X(104));
+    const int x_hi = std::min((int)w - 1, f.X(334));
+    const int y_lo = std::max(0, f.Y(184));
+    const int y_hi = std::min((int)h - 1, f.Y(284));
+
+    for (int px = x_lo; px <= x_hi; px++) {
+        const double lx = ((double)px - f.ox) / f.s;
+        const double t = (326.0 - lx) / 214.0;
+        if (t < -0.015 || t > 1.015)
             continue;
         const double tc = std::max(0.0, std::min(1.0, t));
-        const double cx = gauge_x(tc);
-        for (int px = x_lo; px <= x_hi; px++) {
-            const double lx = ((double)px - f.ox) / f.s;
-            const double dx = std::fabs(lx - cx);
-            const bool cap = (t >= -0.01 && t <= 0.01) || (t >= 0.99 && t <= 1.01);
-            if (cap && dx <= bar_half_w + 2.0) {
-                blend_px(rgba, w, h, px, py, 200, 218, 236, 225);
+        const double cy = arch_y(tc);
+        for (int py = y_lo; py <= y_hi; py++) {
+            const double ly = ((double)py - f.oy) / f.s;
+            const double dy = std::fabs(ly - cy);
+            const bool cap = (t >= -0.012 && t <= 0.012) || (t >= 0.988 && t <= 1.012);
+            if (cap && dy <= bar_half_h + 2.0) {
+                blend_px(rgba, w, h, px, py, 210, 224, 240, 230);
                 continue;
             }
             if (t < 0.0 || t > 1.0)
                 continue;
-            if (dx >= bar_half_w && dx <= bar_half_w + 2.0) {
-                blend_px(rgba, w, h, px, py, 200, 218, 236, 225);
-            } else if (dx < bar_half_w) {
-                /* Inside gauge: recessed dark track, or filled bar up to fill_t */
+            /* Outer top & bottom bracket rails */
+            if (dy >= bar_half_h && dy <= bar_half_h + 2.0) {
+                blend_px(rgba, w, h, px, py, 210, 224, 240, 230);
+            } else if (dy < bar_half_h) {
                 if (avg_t >= 0.0 && std::fabs(t - avg_t) <= 0.012) {
                     blend_px(rgba, w, h, px, py, 255, 255, 255, 255);
                 } else if (ev_regen && t <= 0.08) {
@@ -1049,39 +1037,26 @@ void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, co
             }
         }
     }
-    (void)steps;
 
-    /* 3. Scale labels along the left of the boomerang gauge */
-    const char *ticks[4] = {
-        "0", has_ev ? "20" : "10", has_ev ? "40" : "20", has_ev ? "60" : "30"
-    };
-    for (int i = 0; i < 4; i++) {
-        const double tt = (double)i / 3.0;
-        const int tx = f.X(gauge_x(tt) - bar_half_w - 10.0);
-        const int ty = f.Y(gauge_y(tt) + 6.0);
-        rgba_text_bold(rgba, w, h, ticks[i], tx, ty, f.cap(16), f.han(16), kColTagGray, kAlignRight);
-    }
-
-    /* 4. White average marker readout with OEM `Ø` symbol on right of gauge */
+    /* White average marker + `Ø` symbol ABOVE the arch */
     if (avg_t >= 0.0) {
         char avg_buf[24];
         std::snprintf(avg_buf, sizeof avg_buf, "%.1f", avg_val);
-        const int ox = f.X(gauge_x(avg_t) + bar_half_w + 18.0);
-        const int oy = f.Y(gauge_y(avg_t));
-        const double r_out = std::max(5.0, 6.8 * f.s);
-        const double r_in = std::max(3.2, 4.6 * f.s);
-        const int x0 = std::max(0, (int)std::floor(ox - r_out - 2));
-        const int x1 = std::min((int)w - 1, (int)std::ceil(ox + r_out + 2));
-        const int y0 = std::max(0, (int)std::floor(oy - r_out - 2));
-        const int y1 = std::min((int)h - 1, (int)std::ceil(oy + r_out + 2));
-        for (int py = y0; py <= y1; py++) {
-            for (int px = x0; px <= x1; px++) {
+        const int ox = f.X(arch_x(avg_t) - 18.0);
+        const int oy = f.Y(arch_y(avg_t) - bar_half_h - 18.0);
+        const double r_out = std::max(5.0, 6.5 * f.s);
+        const double r_in = std::max(3.2, 4.4 * f.s);
+        const int gx0 = std::max(0, (int)std::floor(ox - r_out - 2));
+        const int gx1 = std::min((int)w - 1, (int)std::ceil(ox + r_out + 2));
+        const int gy0 = std::max(0, (int)std::floor(oy - r_out - 2));
+        const int gy1 = std::min((int)h - 1, (int)std::ceil(oy + r_out + 2));
+        for (int py = gy0; py <= gy1; py++) {
+            for (int px = gx0; px <= gx1; px++) {
                 const double dx = (double)px + 0.5 - (double)ox;
                 const double dy = (double)py + 0.5 - (double)oy;
                 const double dist = std::sqrt(dx * dx + dy * dy);
-                const bool ring = (dist >= r_in && dist <= r_out);
-                const bool slash = (std::fabs(dx + dy) <= 1.3 * f.s && dist <= r_out + 1.5);
-                if (ring || slash)
+                if ((dist >= r_in && dist <= r_out) ||
+                    (std::fabs(dx + dy) <= 1.2 * f.s && dist <= r_out + 1.5))
                     blend_px(rgba, w, h, px, py, 240, 246, 255, 245);
             }
         }
@@ -1089,7 +1064,29 @@ void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, co
                        f.cap(22), f.han(22), kColWhite, kAlignLeft);
     }
 
-    /* 5. Clean compact footer (HV SOC + Range, or Fuel Range + 12V) */
+    /* Scale numbers `0, 20, 40, 60` (`0, 10, 20, 30` ICE) BELOW the arch */
+    const char *ticks[4] = {
+        "0", has_ev ? "20" : "10", has_ev ? "40" : "20", has_ev ? "60" : "30"
+    };
+    for (int i = 0; i < 4; i++) {
+        const double tt = (double)i / 3.0;
+        const int tx = f.X(arch_x(tt));
+        const int ty = f.Y(arch_y(tt) + bar_half_h + 24.0);
+        rgba_text_bold(rgba, w, h, ticks[i], tx, ty, f.cap(16), f.han(16), kColTagGray, kAlignCenter);
+    }
+
+    /* Hero consumption readout centered BELOW the arch (matches `8.5 kWh/100km` in photo) */
+    char hero_val[16] = "--";
+    if (live_val >= 0.0)
+        std::snprintf(hero_val, sizeof hero_val, "%.1f", live_val);
+    rgba_text_bold(rgba, w, h, hero_val, f.X(210), f.Y(350), f.cap(40), f.han(40),
+                   ev_regen ? RgbaCol{52, 232, 98, 255} : kColWhite, kAlignRight);
+    rgba_text_bold(rgba, w, h, has_ev ? "kWh/" : "L/", f.X(220), f.Y(328),
+                   f.cap(17), f.han(17), kColSoftBlu, kAlignLeft);
+    rgba_text_bold(rgba, w, h, "100km", f.X(220), f.Y(350),
+                   f.cap(17), f.han(17), kColSoftBlu, kAlignLeft);
+
+    /* Compact footer (HV SOC + Range, or Fuel Range) */
     if (has_ev) {
         char bot_buf[48] = "";
         if (d.hv_soc >= 0 && d.ev_range_km >= 0)
@@ -1097,12 +1094,12 @@ void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, co
         else if (d.ev_range_km >= 0)
             std::snprintf(bot_buf, sizeof bot_buf, "续航 %d km", d.ev_range_km);
         if (bot_buf[0])
-            rgba_text_bold(rgba, w, h, bot_buf, f.X(194), f.Y(416), f.cap(18), f.han(18),
+            rgba_text_bold(rgba, w, h, bot_buf, f.X(216), f.Y(404), f.cap(18), f.han(18),
                            kColCyan, kAlignCenter);
     } else if (d.range_km >= 0) {
         char bot_buf[32];
         std::snprintf(bot_buf, sizeof bot_buf, "燃油续航 %d km", d.range_km);
-        rgba_text_bold(rgba, w, h, bot_buf, f.X(194), f.Y(416), f.cap(18), f.han(18),
+        rgba_text_bold(rgba, w, h, bot_buf, f.X(216), f.Y(404), f.cap(18), f.han(18),
                        kColCyan, kAlignCenter);
     }
 }
