@@ -852,9 +852,9 @@ void draw_oem_trip_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, cons
     const int right_x = f.X(340);
     const int full_w = right_x - left_x;
 
-    /* Single trip-card-style frosted liquid-glass panel so text has maximum room. */
+    /* Single trip-card-style frosted liquid-glass panel, centered vertically in the right dial. */
     const int card_x = f.X(32);
-    const int card_y = f.Y(90);
+    const int card_y = f.Y(136);
     const int card_w = f.L(324);
     const int card_h = f.L(294);
     rgba_fill_round_rect(rgba, w, h, card_x, card_y, (double)card_w, (double)card_h,
@@ -865,10 +865,10 @@ void draw_oem_trip_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, cons
     rgba_stroke_round_rect(rgba, w, h, card_x, card_y, (double)card_w, (double)card_h,
                            18.0 * f.s, std::max(1, f.L(2)), {92, 148, 210, 165});
 
-    rgba_text_bold(rgba, w, h, "行车电脑", mid_x, f.Y(118), f.cap(21), f.han(21),
+    rgba_text_bold(rgba, w, h, "行车电脑", mid_x, f.Y(164), f.cap(21), f.han(21),
                    kColTagGray, kAlignCenter);
-    rgba_fill_rect(rgba, w, h, left_x, f.Y(132), full_w, 2, kColDivider);
-    rgba_fill_rect(rgba, w, h, mid_x - f.L(32), f.Y(132), f.L(64), 2, {56, 199, 255, 225});
+    rgba_fill_rect(rgba, w, h, left_x, f.Y(178), full_w, 2, kColDivider);
+    rgba_fill_rect(rgba, w, h, mid_x - f.L(32), f.Y(178), f.L(64), 2, {56, 199, 255, 225});
 
     char ev_str[32] = "-- km";
     if (d.ev_range_km >= 0)
@@ -911,33 +911,33 @@ void draw_oem_trip_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, cons
         rgba_text_bold(rgba, w, h, val, x, f.Y(y + 38), f.cap(vsize), f.han(vsize), vc, align);
     };
 
-    rgba_fill_rect(rgba, w, h, left_x, f.Y(218), full_w, 1, {82, 134, 192, 70});
-    rgba_fill_rect(rgba, w, h, left_x, f.Y(298), full_w, 1, {82, 134, 192, 70});
+    rgba_fill_rect(rgba, w, h, left_x, f.Y(264), full_w, 1, {82, 134, 192, 70});
+    rgba_fill_rect(rgba, w, h, left_x, f.Y(344), full_w, 1, {82, 134, 192, 70});
 
     if (is_bev) {
-        cell("平均电耗", elec_str, left_x, 152, kAlignLeft, kColWhite, 24);
-        cell("纯电续航", ev_str, right_x, 152, kAlignRight, kColCyan, 32);
-        cell("行驶里程", dist_str, left_x, 232, kAlignLeft, kColWhite, 30);
-        cell("行驶时间", dur_str, right_x, 232, kAlignRight, kColWhite, 30);
-        rgba_text_bold(rgba, w, h, "平均车速", left_x, f.Y(342), f.cap(20), f.han(20),
+        cell("平均电耗", elec_str, left_x, 198, kAlignLeft, kColWhite, 24);
+        cell("纯电续航", ev_str, right_x, 198, kAlignRight, kColCyan, 32);
+        cell("行驶里程", dist_str, left_x, 278, kAlignLeft, kColWhite, 30);
+        cell("行驶时间", dur_str, right_x, 278, kAlignRight, kColWhite, 30);
+        rgba_text_bold(rgba, w, h, "平均车速", left_x, f.Y(388), f.cap(20), f.han(20),
                        kColTagBlue, kAlignLeft);
-        rgba_text_bold(rgba, w, h, spd_str, right_x, f.Y(344), f.cap(32), f.han(32),
+        rgba_text_bold(rgba, w, h, spd_str, right_x, f.Y(390), f.cap(32), f.han(32),
                        kColWhite, kAlignRight);
     } else if (is_phev) {
-        cell("平均油耗", fuel_str, left_x, 152, kAlignLeft, kColWhite, 25);
-        cell("平均电耗", elec_str, right_x, 152, kAlignRight, kColCyan, 23);
-        cell("燃油续航", fuel_range_str, left_x, 232, kAlignLeft, kColWhite, 30);
-        cell("纯电续航", ev_str, right_x, 232, kAlignRight, kColCyan, 30);
-        cell("行驶里程", dist_str, left_x, 312, kAlignLeft, kColWhite, 30);
-        cell("行驶时间", dur_str, right_x, 312, kAlignRight, kColWhite, 30);
+        cell("平均油耗", fuel_str, left_x, 198, kAlignLeft, kColWhite, 25);
+        cell("平均电耗", elec_str, right_x, 198, kAlignRight, kColCyan, 23);
+        cell("燃油续航", fuel_range_str, left_x, 278, kAlignLeft, kColWhite, 30);
+        cell("纯电续航", ev_str, right_x, 278, kAlignRight, kColCyan, 30);
+        cell("行驶里程", dist_str, left_x, 358, kAlignLeft, kColWhite, 30);
+        cell("行驶时间", dur_str, right_x, 358, kAlignRight, kColWhite, 30);
     } else {
-        cell("平均油耗", fuel_str, left_x, 152, kAlignLeft, kColWhite, 26);
-        cell("燃油续航", fuel_range_str, right_x, 152, kAlignRight, kColCyan, 32);
-        cell("行驶里程", dist_str, left_x, 232, kAlignLeft, kColWhite, 30);
-        cell("行驶时间", dur_str, right_x, 232, kAlignRight, kColWhite, 30);
-        rgba_text_bold(rgba, w, h, "平均车速", left_x, f.Y(342), f.cap(20), f.han(20),
+        cell("平均油耗", fuel_str, left_x, 198, kAlignLeft, kColWhite, 26);
+        cell("燃油续航", fuel_range_str, right_x, 198, kAlignRight, kColCyan, 32);
+        cell("行驶里程", dist_str, left_x, 278, kAlignLeft, kColWhite, 30);
+        cell("行驶时间", dur_str, right_x, 278, kAlignRight, kColWhite, 30);
+        rgba_text_bold(rgba, w, h, "平均车速", left_x, f.Y(388), f.cap(20), f.han(20),
                        kColTagBlue, kAlignLeft);
-        rgba_text_bold(rgba, w, h, spd_str, right_x, f.Y(344), f.cap(32), f.han(32),
+        rgba_text_bold(rgba, w, h, spd_str, right_x, f.Y(390), f.cap(32), f.han(32),
                        kColWhite, kAlignRight);
     }
 }
@@ -951,7 +951,7 @@ void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, co
     const int full_w = right_x - left_x;
 
     const int card_x = f.X(32);
-    const int card_y = f.Y(90);
+    const int card_y = f.Y(136);
     const int card_w = f.L(324);
     const int card_h = f.L(294);
     rgba_fill_round_rect(rgba, w, h, card_x, card_y, (double)card_w, (double)card_h,
@@ -962,122 +962,142 @@ void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, co
     rgba_stroke_round_rect(rgba, w, h, card_x, card_y, (double)card_w, (double)card_h,
                            18.0 * f.s, std::max(1, f.L(2)), {92, 148, 210, 165});
 
-    rgba_text_bold(rgba, w, h, "能耗监测", mid_x, f.Y(118), f.cap(21), f.han(21),
+    rgba_text_bold(rgba, w, h, "能耗监测", mid_x, f.Y(164), f.cap(21), f.han(21),
                    kColTagGray, kAlignCenter);
-    rgba_fill_rect(rgba, w, h, left_x, f.Y(132), full_w, 2, kColDivider);
-    rgba_fill_rect(rgba, w, h, mid_x - f.L(32), f.Y(132), f.L(64), 2, {56, 199, 255, 225});
-
-    char elec_str[32] = "-- kWh/100";
-    if (d.elec_x10 >= 0)
-        std::snprintf(elec_str, sizeof elec_str, "%d.%d kWh/100", d.elec_x10 / 10, d.elec_x10 % 10);
-
-    char fuel_str[32] = "-- L/100";
-    if (d.fuel_x10 >= 0)
-        std::snprintf(fuel_str, sizeof fuel_str, "%d.%d L/100", d.fuel_x10 / 10, d.fuel_x10 % 10);
-
-    char ev_str[32] = "-- km";
-    if (d.ev_range_km >= 0)
-        std::snprintf(ev_str, sizeof ev_str, "%d km", d.ev_range_km);
-
-    char fuel_range_str[32] = "-- km";
-    if (d.range_km >= 0)
-        std::snprintf(fuel_range_str, sizeof fuel_range_str, "%d km", d.range_km);
-
-    char hv_str[24] = "--%";
-    if (d.hv_soc >= 0)
-        std::snprintf(hv_str, sizeof hv_str, "%d%%", d.hv_soc);
-
-    char batt_str[24] = "--C";
-    if (d.batt_c > -99 && d.batt_c < 160)
-        std::snprintf(batt_str, sizeof batt_str, "%dC", d.batt_c);
-
-    char oil_str[24] = "--C";
-    if (d.oil_c > -99 && d.oil_c < 220)
-        std::snprintf(oil_str, sizeof oil_str, "%dC", d.oil_c);
-
-    char cool_str[24] = "--C";
-    if (d.coolant_c > -99 && d.coolant_c < 200)
-        std::snprintf(cool_str, sizeof cool_str, "%dC", d.coolant_c);
-
-    char s12_str[24] = "--%";
-    if (d.soc12 >= 0)
-        std::snprintf(s12_str, sizeof s12_str, "%d%%", d.soc12);
+    rgba_fill_rect(rgba, w, h, left_x, f.Y(178), full_w, 2, kColDivider);
+    rgba_fill_rect(rgba, w, h, mid_x - f.L(32), f.Y(178), f.L(64), 2, {56, 199, 255, 225});
 
     const bool has_ev = (d.ev_range_km >= 0 || d.elec_x10 >= 0 || d.hv_soc >= 0 ||
                          d.drive_pct >= 0 || d.recup_pct >= 0);
-    const bool has_ice = (d.fuel_x10 >= 0 || (d.range_km >= 0 && d.range_km != d.ev_range_km));
-    const bool is_phev = has_ev && has_ice;
 
-    auto cell = [&](const char *lbl, const char *val, int x, double y, TextAlign align,
-                    RgbaCol vc, double vsize) {
-        rgba_text_bold(rgba, w, h, lbl, x, f.Y(y), f.cap(18), f.han(18), kColTagBlue, align);
-        rgba_text_bold(rgba, w, h, val, x, f.Y(y + 38), f.cap(vsize), f.han(vsize), vc, align);
-    };
+    /* 1. BMW OEM Horizontal Consumption Scale Bar (0 .. 30 kWh/100 or 0 .. 20 L/100) */
+    char hero_val[16] = "--";
+    const char *hero_lbl = has_ev ? "平均电耗" : "平均油耗";
+    const char *hero_unit = has_ev ? "kWh/100km" : "L/100km";
+    double scale_max = has_ev ? 30.0 : 20.0;
+    double cur_val = -1.0;
+    if (has_ev && d.elec_x10 >= 0) {
+        std::snprintf(hero_val, sizeof hero_val, "%d.%d", d.elec_x10 / 10, d.elec_x10 % 10);
+        cur_val = (double)d.elec_x10 / 10.0;
+    } else if (!has_ev && d.fuel_x10 >= 0) {
+        std::snprintf(hero_val, sizeof hero_val, "%d.%d", d.fuel_x10 / 10, d.fuel_x10 % 10);
+        cur_val = (double)d.fuel_x10 / 10.0;
+    }
 
-    rgba_fill_rect(rgba, w, h, left_x, f.Y(218), full_w, 1, {82, 134, 192, 70});
-    rgba_fill_rect(rgba, w, h, left_x, f.Y(298), full_w, 1, {82, 134, 192, 70});
+    rgba_text_bold(rgba, w, h, hero_lbl, left_x, f.Y(204), f.cap(17), f.han(17),
+                   kColTagBlue, kAlignLeft);
+    rgba_text_bold(rgba, w, h, hero_val, right_x - f.L(92), f.Y(226), f.cap(36), f.han(36),
+                   kColWhite, kAlignRight);
+    rgba_text_bold(rgba, w, h, hero_unit, right_x, f.Y(224), f.cap(15), f.han(15),
+                   kColSoftBlu, kAlignRight);
 
+    const int gauge_y = f.Y(238);
+    const int gauge_h = std::max(8, f.L(10));
+    rgba_fill_round_rect(rgba, w, h, left_x, gauge_y, (double)full_w, (double)gauge_h,
+                         3.0 * f.s, {24, 38, 60, 220});
+    if (cur_val >= 0.0) {
+        const double frac = std::max(0.03, std::min(1.0, cur_val / scale_max));
+        const int fill_w = std::max(gauge_h + 2, (int)std::lround((double)full_w * frac));
+        const RgbaCol g_col = has_ev ? kColCyan : kColAmber;
+        rgba_slant_bar(rgba, w, h, left_x, gauge_y, full_w, gauge_h, fill_w, g_col);
+    }
+    /* Scale ticks: 0, 10, 20, 30 (or 0, 5, 10, 15, 20) */
+    for (int t = 1; t <= 2; t++) {
+        const int tx = left_x + full_w * t / 3;
+        rgba_fill_rect(rgba, w, h, tx, gauge_y - f.L(2), 2, gauge_h + f.L(4), {140, 175, 210, 160});
+    }
+    rgba_text_bold(rgba, w, h, "0", left_x, f.Y(264), f.cap(12), f.han(12), kColTagGray, kAlignLeft);
+    rgba_text_bold(rgba, w, h, has_ev ? "15" : "10", mid_x, f.Y(264), f.cap(12), f.han(12),
+                   kColTagGray, kAlignCenter);
+    rgba_text_bold(rgba, w, h, has_ev ? "30" : "20", right_x, f.Y(264), f.cap(12), f.han(12),
+                   kColTagGray, kAlignRight);
+
+    rgba_fill_rect(rgba, w, h, left_x, f.Y(274), full_w, 1, {82, 134, 192, 70});
+
+    /* 2. Middle: BMW OEM CHARGE <-> eDRIVE Power Gauge (EV/PHEV) or Engine Temps (ICE) */
     if (has_ev) {
-        if (is_phev) {
-            cell("平均电耗", elec_str, left_x, 152, kAlignLeft, kColCyan, 23);
-            cell("平均油耗", fuel_str, right_x, 152, kAlignRight, kColWhite, 25);
-        } else {
-            cell("平均电耗", elec_str, left_x, 152, kAlignLeft, kColWhite, 24);
-            cell("纯电续航", ev_str, right_x, 152, kAlignRight, kColCyan, 32);
-        }
-        cell("高压电池", hv_str, left_x, 232, kAlignLeft, kColCyan, 30);
-        const RgbaCol bt_col = (d.batt_c >= 45) ? kColAmber : kColWhite;
-        cell("电池温度", batt_str, right_x, 232, kAlignRight, bt_col, 30);
+        const int raw_dp = d.drive_pct >= 0 ? std::max(0, std::min(100, d.drive_pct)) : 0;
+        const int raw_rp = d.recup_pct >= 0 ? std::max(0, std::min(100, d.recup_pct)) : 0;
+        const int dp = (raw_dp == raw_rp) ? 0 : raw_dp;
+        const int rp = (raw_dp == raw_rp) ? 0 : raw_rp;
+        const bool regen = (rp > dp && rp > 0);
+        char pwr_str[32];
+        if (regen) std::snprintf(pwr_str, sizeof pwr_str, "CHARGE %d%%", rp);
+        else if (dp > 0) std::snprintf(pwr_str, sizeof pwr_str, "eDRIVE %d%%", dp);
+        else std::snprintf(pwr_str, sizeof pwr_str, "READY");
 
-        if (d.drive_pct >= 0 || d.recup_pct >= 0) {
-            const int raw_dp = std::max(0, std::min(100, d.drive_pct));
-            const int raw_rp = std::max(0, std::min(100, d.recup_pct));
-            const int dp = (raw_dp == raw_rp) ? 0 : raw_dp;
-            const int rp = (raw_dp == raw_rp) ? 0 : raw_rp;
-            const bool regen = (rp > dp && rp > 0);
-            char pwr_str[32];
-            if (regen) std::snprintf(pwr_str, sizeof pwr_str, "回收 %d%%", rp);
-            else if (dp > 0) std::snprintf(pwr_str, sizeof pwr_str, "电驱 %d%%", dp);
-            else std::snprintf(pwr_str, sizeof pwr_str, "待机 0%%");
-            rgba_text_bold(rgba, w, h, "实时功率", left_x, f.Y(332), f.cap(18), f.han(18),
-                           kColTagBlue, kAlignLeft);
-            rgba_text_bold(rgba, w, h, pwr_str, right_x, f.Y(334), f.cap(24), f.han(24),
-                           regen ? RgbaCol{52, 232, 98, 255} : kColCyan, kAlignRight);
-            const int bar_y = f.Y(350);
-            const int bar_h = std::max(6, f.L(8));
-            const int half_w = full_w / 2 - f.L(2);
-            rgba_fill_round_rect(rgba, w, h, left_x, bar_y, (double)full_w, (double)bar_h,
-                                 3.0 * f.s, {24, 38, 60, 210});
-            rgba_fill_rect(rgba, w, h, mid_x - 1, bar_y - f.L(2), 2, bar_h + f.L(4), kColTagGray);
-            if (rp > 0) {
-                const int rw = std::max(4, half_w * rp / 100);
-                rgba_fill_round_rect(rgba, w, h, mid_x - f.L(2) - rw, bar_y, (double)rw, (double)bar_h,
-                                     3.0 * f.s, {52, 232, 98, 240});
-            }
-            if (dp > 0) {
-                const int dw = std::max(4, half_w * dp / 100);
-                rgba_fill_round_rect(rgba, w, h, mid_x + f.L(2), bar_y, (double)dw, (double)bar_h,
-                                     3.0 * f.s, kColCyan);
-            }
-        } else {
-            const RgbaCol s12_col = (d.soc12 >= 0 && d.soc12 < 55) ? kColAmber : kColWhite;
-            rgba_text_bold(rgba, w, h, "12V 蓄电池", left_x, f.Y(342), f.cap(20), f.han(20),
-                           kColTagBlue, kAlignLeft);
-            rgba_text_bold(rgba, w, h, s12_str, right_x, f.Y(344), f.cap(32), f.han(32),
-                           s12_col, kAlignRight);
+        rgba_text_bold(rgba, w, h, "动能回收", left_x, f.Y(298), f.cap(14), f.han(14),
+                       regen ? RgbaCol{52, 232, 98, 255} : kColTagGray, kAlignLeft);
+        rgba_text_bold(rgba, w, h, pwr_str, mid_x, f.Y(298), f.cap(17), f.han(17),
+                       regen ? RgbaCol{52, 232, 98, 255} : (dp > 0 ? kColCyan : kColWhite), kAlignCenter);
+        rgba_text_bold(rgba, w, h, "电驱输出", right_x, f.Y(298), f.cap(14), f.han(14),
+                       dp > 0 ? kColCyan : kColTagGray, kAlignRight);
+
+        const int bar_y = f.Y(312);
+        const int bar_h = std::max(8, f.L(10));
+        const int half_w = full_w / 2 - f.L(2);
+        rgba_fill_round_rect(rgba, w, h, left_x, bar_y, (double)full_w, (double)bar_h,
+                             3.0 * f.s, {24, 38, 60, 220});
+        rgba_fill_rect(rgba, w, h, mid_x - 1, bar_y - f.L(3), 2, bar_h + f.L(6), kColWhite);
+        if (rp > 0) {
+            const int rw = std::max(4, half_w * rp / 100);
+            rgba_fill_round_rect(rgba, w, h, mid_x - f.L(2) - rw, bar_y, (double)rw, (double)bar_h,
+                                 3.0 * f.s, {52, 232, 98, 245});
         }
+        if (dp > 0) {
+            const int dw = std::max(4, half_w * dp / 100);
+            rgba_fill_round_rect(rgba, w, h, mid_x + f.L(2), bar_y, (double)dw, (double)bar_h,
+                                 3.0 * f.s, kColCyan);
+        }
+
+        rgba_fill_rect(rgba, w, h, left_x, f.Y(340), full_w, 1, {82, 134, 192, 70});
+
+        /* 3. Bottom: HV Battery SOC + Temp | EV Range */
+        char hv_str[32] = "--%";
+        if (d.hv_soc >= 0 && d.batt_c > -99 && d.batt_c < 160)
+            std::snprintf(hv_str, sizeof hv_str, "%d%%  %dC", d.hv_soc, d.batt_c);
+        else if (d.hv_soc >= 0)
+            std::snprintf(hv_str, sizeof hv_str, "%d%%", d.hv_soc);
+
+        char ev_str[24] = "-- km";
+        if (d.ev_range_km >= 0)
+            std::snprintf(ev_str, sizeof ev_str, "%d km", d.ev_range_km);
+
+        rgba_text_bold(rgba, w, h, "高压电池", left_x, f.Y(364), f.cap(17), f.han(17),
+                       kColTagBlue, kAlignLeft);
+        rgba_text_bold(rgba, w, h, hv_str, left_x, f.Y(402), f.cap(26), f.han(26),
+                       kColWhite, kAlignLeft);
+        rgba_text_bold(rgba, w, h, "纯电续航", right_x, f.Y(364), f.cap(17), f.han(17),
+                       kColTagBlue, kAlignRight);
+        rgba_text_bold(rgba, w, h, ev_str, right_x, f.Y(402), f.cap(30), f.han(30),
+                       kColCyan, kAlignRight);
     } else {
-        cell("平均油耗", fuel_str, left_x, 152, kAlignLeft, kColWhite, 26);
-        cell("燃油续航", fuel_range_str, right_x, 152, kAlignRight, kColCyan, 32);
+        char oil_str[24] = "--C";
+        if (d.oil_c > -99 && d.oil_c < 220)
+            std::snprintf(oil_str, sizeof oil_str, "%dC", d.oil_c);
+        char cool_str[24] = "--C";
+        if (d.coolant_c > -99 && d.coolant_c < 200)
+            std::snprintf(cool_str, sizeof cool_str, "%dC", d.coolant_c);
+        char fuel_range_str[24] = "-- km";
+        if (d.range_km >= 0)
+            std::snprintf(fuel_range_str, sizeof fuel_range_str, "%d km", d.range_km);
+        char s12_str[24] = "--%";
+        if (d.soc12 >= 0)
+            std::snprintf(s12_str, sizeof s12_str, "%d%%", d.soc12);
+
         const RgbaCol oil_col = (d.oil_c >= 120) ? kColAmber : kColWhite;
         const RgbaCol cool_col = (d.coolant_c >= 108) ? kColAmber : kColWhite;
-        cell("机油温度", oil_str, left_x, 232, kAlignLeft, oil_col, 30);
-        cell("冷却液温", cool_str, right_x, 232, kAlignRight, cool_col, 30);
+        rgba_text_bold(rgba, w, h, "机油温度", left_x, f.Y(296), f.cap(17), f.han(17), kColTagBlue, kAlignLeft);
+        rgba_text_bold(rgba, w, h, oil_str, left_x, f.Y(330), f.cap(28), f.han(28), oil_col, kAlignLeft);
+        rgba_text_bold(rgba, w, h, "冷却液温", right_x, f.Y(296), f.cap(17), f.han(17), kColTagBlue, kAlignRight);
+        rgba_text_bold(rgba, w, h, cool_str, right_x, f.Y(330), f.cap(28), f.han(28), cool_col, kAlignRight);
+
+        rgba_fill_rect(rgba, w, h, left_x, f.Y(344), full_w, 1, {82, 134, 192, 70});
+        rgba_text_bold(rgba, w, h, "燃油续航", left_x, f.Y(366), f.cap(17), f.han(17), kColTagBlue, kAlignLeft);
+        rgba_text_bold(rgba, w, h, fuel_range_str, left_x, f.Y(402), f.cap(28), f.han(28), kColCyan, kAlignLeft);
+        rgba_text_bold(rgba, w, h, "12V 蓄电池", right_x, f.Y(366), f.cap(17), f.han(17), kColTagBlue, kAlignRight);
         const RgbaCol s12_col = (d.soc12 >= 0 && d.soc12 < 55) ? kColAmber : kColWhite;
-        rgba_text_bold(rgba, w, h, "12V 蓄电池", left_x, f.Y(342), f.cap(20), f.han(20),
-                       kColTagBlue, kAlignLeft);
-        rgba_text_bold(rgba, w, h, s12_str, right_x, f.Y(344), f.cap(32), f.han(32),
-                       s12_col, kAlignRight);
+        rgba_text_bold(rgba, w, h, s12_str, right_x, f.Y(402), f.cap(28), f.han(28), s12_col, kAlignRight);
     }
 }
 
@@ -1194,19 +1214,19 @@ void draw_oem_tpms_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, cons
     };
 
     if (!alert) {
-        rgba_radial_glow(rgba, w, h, (double)mid_x, (double)f.Y(244), (double)f.L(156), 56, 178, 246, 24);
-        rgba_text_bold(rgba, w, h, "胎压与胎温", mid_x, f.Y(114), f.cap(18), f.han(18),
+        rgba_radial_glow(rgba, w, h, (double)mid_x, (double)f.Y(280), (double)f.L(156), 56, 178, 246, 24);
+        rgba_text_bold(rgba, w, h, "胎压与胎温", mid_x, f.Y(150), f.cap(18), f.han(18),
                        kColTagGray, kAlignCenter);
-        rgba_fill_rect(rgba, w, h, banner_x + f.L(8), f.Y(130), banner_w - f.L(16), 2, {0, 2, 6, 195});
-        rgba_fill_rect(rgba, w, h, banner_x + f.L(8), f.Y(128), banner_w - f.L(16), 2, kColDivider);
-        wheel_block(f.Y(166), f.Y(168), f.Y(276));
+        rgba_fill_rect(rgba, w, h, banner_x + f.L(8), f.Y(166), banner_w - f.L(16), 2, {0, 2, 6, 195});
+        rgba_fill_rect(rgba, w, h, banner_x + f.L(8), f.Y(164), banner_w - f.L(16), 2, kColDivider);
+        wheel_block(f.Y(202), f.Y(204), f.Y(312));
 
         bool any_live = false;
         for (int i = 0; i < 4; i++)
             if (corner_severity(d, i) > 0)
                 any_live = true;
         if (!any_live)
-            rgba_text_bold(rgba, w, h, "行驶后更新", mid_x, f.Y(396), f.cap(17), f.han(17),
+            rgba_text_bold(rgba, w, h, "行驶后更新", mid_x, f.Y(432), f.cap(17), f.han(17),
                            kColTagGray, kAlignCenter);
         return;
     }
@@ -1357,7 +1377,7 @@ void draw_oem_media_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, con
     const int mid_x = f.X(220);
     const int cover_side = std::max(16, f.L(176));
     const int cover_x = f.X(132);
-    const int cover_y = f.Y(98);
+    const int cover_y = f.Y(120);
     const double cover_r = (double)std::max(3, f.L(4));
     const bool has_media = !d.title.empty();
     const DecodedCover *cov = (has_media && d.cover_rev > 0)
