@@ -944,12 +944,12 @@ void draw_oem_trip_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, cons
 
 void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, const BcData &d)
 {
-    /* BMW iDrive 7 OEM right-dial Consumption arch (matches KOMBI4 photo):
-     *   - Arched horizontal bracket (`0` on RIGHT -> `60` EV / `30` ICE on LEFT)
-     *   - Fills counter-clockwise from RIGHT (`0`) toward LEFT (`60`)
-     *   - White average marker tick + `Ø xx.x` ABOVE the arch
-     *   - Scale ticks `0, 20, 40, 60` BELOW the arch
-     *   - Large `xx.x` + `kWh/100km` centered BELOW the arch. */
+    /* BMW iDrive 7 OEM right-dial Consumption gauge (upright orientation matching photo):
+     *   - Vertical right-convex arc (`)` bracket): `0` at BOTTOM -> `60` (EV) / `30` (ICE) at TOP
+     *   - Fills upward from `0` (bottom) toward `60` (top)
+     *   - Scale numbers `60, 40, 20, 0` on the LEFT (inner) side of the arc
+     *   - White average tick line + `Ø xx.x` on the RIGHT (outer) side of the arc
+     *   - Large `xx.x` + `kWh/` + `100km` centered on the LEFT of the arc. */
     const RwFrame f = rw_frame(w, h);
     const bool has_ev = (d.ev_range_km >= 0 || d.elec_x10 >= 0 || d.hv_soc >= 0 ||
                          d.drive_pct >= 0 || d.recup_pct >= 0);
@@ -980,70 +980,80 @@ void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, co
         live_val = std::min(scale_max, (double)d.inst_fuel_x10 / 10.0);
     }
 
-    /* Arch curve parameterized by t in [0, 1]: t=0 on RIGHT (0), t=1 on LEFT (60/30). */
-    auto arch_x = [&](double t) -> double {
-        return 326.0 - 214.0 * t;
+    /* Vertical right-convex arc parameterized by t in [0, 1]:
+     * t=0 at BOTTOM (y=368, "0"), t=1 at TOP (y=148, "60"/"30"). */
+    const double y_bot = 368.0;
+    const double y_top = 148.0;
+    auto arc_y = [&](double t) -> double {
+        return y_bot - (y_bot - y_top) * t;
     };
-    auto arch_y = [&](double t) -> double {
-        /* Peak around t=0.45 (y=204), dropping to 264 at right (t=0) and 248 at left (t=1) */
-        if (t <= 0.45) {
-            double u = t / 0.45;
-            return 264.0 - 60.0 * std::sin(u * 1.5707963);
+    auto arc_cx = [&](double t) -> double {
+        if (t <= 0.42) {
+            double u = t / 0.42;
+            return 236.0 + 62.0 * std::sin(u * 1.5707963);
         }
-        double u = (t - 0.45) / 0.55;
-        return 204.0 + 44.0 * (1.0 - std::cos(u * 1.5707963));
+        double u = (t - 0.42) / 0.58;
+        return 298.0 - 92.0 * (1.0 - std::cos(u * 1.5707963));
     };
-    const double bar_half_h = 12.0;
+    const double bar_half_w = 15.0;
 
     const double fill_t = (live_val >= 0.0) ? std::max(0.0, std::min(1.0, live_val / scale_max)) : 0.0;
     const double avg_t = (avg_val >= 0.0) ? std::max(0.0, std::min(1.0, avg_val / scale_max)) : -1.0;
 
-    const int x_lo = std::max(0, f.X(104));
-    const int x_hi = std::min((int)w - 1, f.X(334));
-    const int y_lo = std::max(0, f.Y(184));
-    const int y_hi = std::min((int)h - 1, f.Y(284));
+    const int x_lo = std::max(0, f.X(180));
+    const int x_hi = std::min((int)w - 1, f.X(332));
+    const int y_lo = std::max(0, f.Y(142));
+    const int y_hi = std::min((int)h - 1, f.Y(374));
 
-    for (int px = x_lo; px <= x_hi; px++) {
-        const double lx = ((double)px - f.ox) / f.s;
-        const double t = (326.0 - lx) / 214.0;
-        if (t < -0.015 || t > 1.015)
+    for (int py = y_lo; py <= y_hi; py++) {
+        const double ly = ((double)py - f.oy) / f.s;
+        const double t = (y_bot - ly) / (y_bot - y_top);
+        if (t < -0.014 || t > 1.014)
             continue;
         const double tc = std::max(0.0, std::min(1.0, t));
-        const double cy = arch_y(tc);
-        for (int py = y_lo; py <= y_hi; py++) {
-            const double ly = ((double)py - f.oy) / f.s;
-            const double dy = std::fabs(ly - cy);
-            const bool cap = (t >= -0.012 && t <= 0.012) || (t >= 0.988 && t <= 1.012);
-            if (cap && dy <= bar_half_h + 2.0) {
-                blend_px(rgba, w, h, px, py, 210, 224, 240, 230);
+        const double cx = arc_cx(tc);
+        const bool is_cap = (t >= -0.012 && t <= 0.012) || (t >= 0.988 && t <= 1.012);
+        const bool is_avg_line = (avg_t >= 0.0 && std::fabs(t - avg_t) <= 0.013);
+        const bool is_tick_line = (std::fabs(t - 1.0 / 3.0) <= 0.006 || std::fabs(t - 2.0 / 3.0) <= 0.006);
+
+        for (int px = x_lo; px <= x_hi; px++) {
+            const double lx = ((double)px - f.ox) / f.s;
+            const double dx = lx - cx;
+            if (is_cap) {
+                /* Top/bottom horizontal white bracket caps */
+                if (lx >= cx - bar_half_w - 6.0 && lx <= cx + bar_half_w + 2.5)
+                    blend_px(rgba, w, h, px, py, 225, 234, 245, 235);
                 continue;
             }
             if (t < 0.0 || t > 1.0)
                 continue;
-            /* Outer top & bottom bracket rails */
-            if (dy >= bar_half_h && dy <= bar_half_h + 2.0) {
-                blend_px(rgba, w, h, px, py, 210, 224, 240, 230);
-            } else if (dy < bar_half_h) {
-                if (avg_t >= 0.0 && std::fabs(t - avg_t) <= 0.012) {
-                    blend_px(rgba, w, h, px, py, 255, 255, 255, 255);
+
+            if (is_avg_line && lx >= cx - bar_half_w && lx <= cx + bar_half_w + 7.0) {
+                blend_px(rgba, w, h, px, py, 255, 255, 255, 255);
+            } else if (dx >= bar_half_w && dx <= bar_half_w + 2.2) {
+                /* Outer (RIGHT) bright white contour rail */
+                blend_px(rgba, w, h, px, py, 225, 234, 245, 235);
+            } else if (dx >= -bar_half_w && dx < bar_half_w) {
+                if (is_tick_line && dx >= bar_half_w - 8.0) {
+                    blend_px(rgba, w, h, px, py, 195, 210, 228, 210);
                 } else if (ev_regen && t <= 0.08) {
                     blend_px(rgba, w, h, px, py, 52, 232, 98, 240);
                 } else if (t <= fill_t && fill_t > 0.0) {
-                    const RgbaCol fc = has_ev ? RgbaCol{56, 178, 246, 235} : RgbaCol{245, 166, 56, 235};
+                    const RgbaCol fc = has_ev ? RgbaCol{56, 178, 246, 238} : RgbaCol{245, 166, 56, 238};
                     blend_px(rgba, w, h, px, py, fc.r, fc.g, fc.b, fc.a);
                 } else {
-                    blend_px(rgba, w, h, px, py, 16, 26, 42, 175);
+                    blend_px(rgba, w, h, px, py, 26, 36, 52, 175);
                 }
             }
         }
     }
 
-    /* White average marker + `Ø` symbol ABOVE the arch */
+    /* White `Ø xx.x` average readout on the RIGHT (outer) side of the arc */
     if (avg_t >= 0.0) {
         char avg_buf[24];
         std::snprintf(avg_buf, sizeof avg_buf, "%.1f", avg_val);
-        const int ox = f.X(arch_x(avg_t) - 18.0);
-        const int oy = f.Y(arch_y(avg_t) - bar_half_h - 18.0);
+        const int ox = f.X(arc_cx(avg_t) + bar_half_w + 18.0);
+        const int oy = f.Y(arc_y(avg_t));
         const double r_out = std::max(5.0, 6.5 * f.s);
         const double r_in = std::max(3.2, 4.4 * f.s);
         const int gx0 = std::max(0, (int)std::floor(ox - r_out - 2));
@@ -1060,31 +1070,33 @@ void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, co
                     blend_px(rgba, w, h, px, py, 240, 246, 255, 245);
             }
         }
-        rgba_text_bold(rgba, w, h, avg_buf, ox + f.L(12), oy + f.L(8),
+        rgba_text_bold(rgba, w, h, avg_buf, ox + f.L(11), oy + f.L(7),
                        f.cap(22), f.han(22), kColWhite, kAlignLeft);
     }
 
-    /* Scale numbers `0, 20, 40, 60` (`0, 10, 20, 30` ICE) BELOW the arch */
+    /* Scale numbers `0, 20, 40, 60` (`0, 10, 20, 30` ICE) on the LEFT (inner) side of the arc */
     const char *ticks[4] = {
         "0", has_ev ? "20" : "10", has_ev ? "40" : "20", has_ev ? "60" : "30"
     };
     for (int i = 0; i < 4; i++) {
         const double tt = (double)i / 3.0;
-        const int tx = f.X(arch_x(tt));
-        const int ty = f.Y(arch_y(tt) + bar_half_h + 24.0);
-        rgba_text_bold(rgba, w, h, ticks[i], tx, ty, f.cap(16), f.han(16), kColTagGray, kAlignCenter);
+        const double extra = (i == 0 || i == 3) ? 14.0 : 12.0;
+        const int tx = f.X(arc_cx(tt) - bar_half_w - extra);
+        const int ty = f.Y(arc_y(tt) + 6.0);
+        rgba_text_bold(rgba, w, h, ticks[i], tx, ty, f.cap(17), f.han(17),
+                       RgbaCol{220, 228, 240, 240}, kAlignRight);
     }
 
-    /* Hero consumption readout centered BELOW the arch (matches `8.5 kWh/100km` in photo) */
+    /* Hero consumption readout centered on the LEFT of the arc (matches `8.5 / kWh/ / 100km` in photo) */
     char hero_val[16] = "--";
     if (live_val >= 0.0)
         std::snprintf(hero_val, sizeof hero_val, "%.1f", live_val);
-    rgba_text_bold(rgba, w, h, hero_val, f.X(210), f.Y(350), f.cap(40), f.han(40),
-                   ev_regen ? RgbaCol{52, 232, 98, 255} : kColWhite, kAlignRight);
-    rgba_text_bold(rgba, w, h, has_ev ? "kWh/" : "L/", f.X(220), f.Y(328),
-                   f.cap(17), f.han(17), kColSoftBlu, kAlignLeft);
-    rgba_text_bold(rgba, w, h, "100km", f.X(220), f.Y(350),
-                   f.cap(17), f.han(17), kColSoftBlu, kAlignLeft);
+    rgba_text_bold(rgba, w, h, hero_val, f.X(148), f.Y(254), f.cap(38), f.han(38),
+                   ev_regen ? RgbaCol{52, 232, 98, 255} : kColWhite, kAlignCenter);
+    rgba_text_bold(rgba, w, h, has_ev ? "kWh/" : "L/", f.X(148), f.Y(282),
+                   f.cap(18), f.han(18), RgbaCol{225, 234, 246, 245}, kAlignCenter);
+    rgba_text_bold(rgba, w, h, "100km", f.X(148), f.Y(304),
+                   f.cap(18), f.han(18), RgbaCol{225, 234, 246, 245}, kAlignCenter);
 
     /* Compact footer (HV SOC + Range, or Fuel Range) */
     if (has_ev) {
