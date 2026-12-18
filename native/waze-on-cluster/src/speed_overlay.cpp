@@ -1275,9 +1275,12 @@ static void draw_adas_bar(uint32_t w, uint32_t h, uint32_t bar_h, const AdasStat
         else std::snprintf(label, sizeof label, "LIM");
     } else if (adas.mode == 4) {
         std::snprintf(label, sizeof label, "HDC");
+    } else if (adas.mode == 3) {
+        if (adas.set_kmh > 0) std::snprintf(label, sizeof label, "LKA %d", adas.set_kmh);
+        else std::snprintf(label, sizeof label, "LKA");
     } else {
-        if (adas.set_kmh > 0) std::snprintf(label, sizeof label, "SET %d", adas.set_kmh);
-        else std::snprintf(label, sizeof label, "SET --");
+        if (adas.set_kmh > 0) std::snprintf(label, sizeof label, "ACC %d", adas.set_kmh);
+        else std::snprintf(label, sizeof label, "ACC");
     }
     const uint32_t lw = text_width(label, text_h);
     const bool show_gap = (adas.mode == 2 || adas.mode == 3) && adas.gap > 0;
@@ -1290,7 +1293,6 @@ static void draw_adas_bar(uint32_t w, uint32_t h, uint32_t bar_h, const AdasStat
     const uint32_t by = (bar_h > icon_sz + 8u) ? (bar_h - icon_sz - 8u) / 2u : 2u;
 
     /* 1. Stock-style vector icon */
-    const double icx = (double)bx + (double)icon_sz * 0.5;
     const double icy = (double)by + (double)icon_sz * 0.5;
     if (adas.mode == 3) {
         /* Assisted Driving: BMW car+radar arc on left + steering wheel on right (matches OEM cluster) */
@@ -1307,18 +1309,14 @@ static void draw_adas_bar(uint32_t w, uint32_t h, uint32_t bar_h, const AdasStat
         draw_rect(cx0 + 6.5 * s, (double)by + 16.5 * s, 2.2 * s, 2.8 * s, ar, ag, ab);
         draw_circle_ring(cx0 + 7.5 * s, (double)by + 6.0 * s, 6.2 * s, 4.2 * s, -2.55, -0.35, ar, ag, ab);
     } else if (adas.mode == 2) {
-        /* ACC / Cruise: speedometer arc + needle */
-        draw_circle_ring(icx, icy + 2.0 * s, 10.5 * s, 8.0 * s, -3.5, 0.35, ar, ag, ab);
-        draw_circle_ring(icx, icy + 2.0 * s, 2.2 * s, 0.0, 0.0, 0.0, ar, ag, ab);
-        const Pt needle[4] = {
-            {icx - 1.0 * s, icy + 1.0 * s}, {icx + 6.5 * s, icy - 6.5 * s},
-            {icx + 7.5 * s, icy - 5.2 * s}, {icx + 0.5 * s, icy + 2.5 * s}
-        };
-        std::vector<uint8_t> tmp((size_t)w * h, 0);
-        fill_poly(&tmp, w, h, needle, 4);
-        for (uint32_t y = by; y < by + icon_sz && y < h; y++)
-            for (uint32_t x = bx; x < bx + icon_sz && x < w; x++)
-                paint_px((int)x, (int)y, tmp[(size_t)y * w + x], ar, ag, ab);
+        /* ACC: BMW car silhouette + forward distance radar arc (no steering wheel) */
+        const double cx0 = (double)bx + 4.0 * s;
+        draw_rect(cx0 + 2.0 * s, (double)by + 7.5 * s, 9.0 * s, 3.6 * s, ar, ag, ab);
+        draw_rect(cx0, (double)by + 11.1 * s, 13.0 * s, 6.2 * s, ar, ag, ab);
+        draw_rect(cx0 + 1.0 * s, (double)by + 17.3 * s, 2.8 * s, 2.8 * s, ar, ag, ab);
+        draw_rect(cx0 + 9.2 * s, (double)by + 17.3 * s, 2.8 * s, 2.8 * s, ar, ag, ab);
+        draw_circle_ring(cx0 + 11.5 * s, (double)by + 6.5 * s, 7.6 * s, 5.2 * s, -2.55, -0.35, ar, ag, ab);
+        draw_circle_ring(cx0 + 11.5 * s, (double)by + 6.5 * s, 11.2 * s, 9.0 * s, -2.45, -0.45, ar, ag, ab);
     } else if (adas.mode == 1) {
         /* LIM: outlined pill badge */
         draw_rect((double)bx + 1.0 * s, (double)by + 4.0 * s, (double)icon_sz - 2.0 * s, 2.2 * s, ar, ag, ab);

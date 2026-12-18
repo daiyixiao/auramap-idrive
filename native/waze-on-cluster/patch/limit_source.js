@@ -45,6 +45,7 @@ var FAS = 'de.bmw.infotainment.fasus.FASuS';
 var FAS_INSTANCE = '1';
 var FAS_LDM = 'displayDriverAssistenceSystemLongitudinalGuidance';
 var FAS_MOD = 'displayDrivingAssistentSystemsMode';
+var FAS_LAT = 'displayDriverAssistenceSystemLateralGuidance';
 var ADAS_OUT = '/dev/shm/waze-on-cluster-adas';
 var RETRY_MS = 5000;        /* the provider can still be coming up */
 var SILENT_MS = 45000;      /* no event for this long: the limit is stale */
@@ -151,6 +152,7 @@ var fasProxy = null;
 var fasConnecting = false;
 var fasLdm = null;
 var fasMod = null;
+var fasLat = null;
 var lastAdasKey = '';
 var lastAdasMode = 0;
 var lastAdasAt = 0;
@@ -170,28 +172,65 @@ function decodeRequestSpeed(raw) {
     return (kmh >= 1 && kmh <= 250) ? kmh : 0;
 }
 
+function parseFasMode(mod) {
+    if (!mod) return 0;
+    var curs = String(mod.dispFasModCurs !== undefined ? mod.dispFasModCurs : '').toUpperCase();
+    if (curs === 'MODUS_1' || curs === '1') return 1;
+    if (curs === 'MODUS_2' || curs === '2') return 2;
+    if (curs === 'MODUS_3' || curs === '3') return 3;
+    return 0;
+}
+
+function isLatActive(lat, mod) {
+    if (lat) {
+        var vals = Object.keys(lat).map(function (k) { return String(lat[k]).toUpperCase(); });
+        for (var i = 0; i < vals.length; i++) {
+            var v = vals[i];
+            if (v.indexOf('AKTIV') >= 0 || v.indexOf('ACTIVE') >= 0 || v.indexOf('BEREIT') >= 0 ||
+                v.indexOf('STANDBY') >= 0 || v === '1' || v === '2' || v === '3')
+                return true;
+        }
+    }
+    if (mod) {
+        var keys = Object.keys(mod);
+        for (var j = 0; j < keys.length; j++) {
+            var kl = keys[j].toLowerCase();
+            if (kl.indexOf('lka') >= 0 || kl.indexOf('hca') >= 0 || kl.indexOf('steer') >= 0 ||
+                kl.indexOf('lat') >= 0 || kl.indexOf('qmf') >= 0) {
+                var mv = String(mod[keys[j]]).toUpperCase();
+                if (mv !== '0' && mv !== 'OFF' && mv !== 'KEINE_ANZEIGE' && mv !== 'FALSE')
+                    return true;
+            }
+        }
+    }
+    return false;
+}
+
 function publishAdas() {
     lastAdasAt = Date.now();
     var ldm = fasLdm || {};
     var mod = fasMod || {};
-    var fn = String(ldm.activeFunctionDriverAssistenceSystemLDM || '');
+    var lat = fasLat || null;
+    var fn = String(ldm.activeFunctionDriverAssistenceSystemLDM || '').toUpperCase();
     var xcc = Number(ldm.displayXCC || 0);
     var sld = Number(ldm.displaySLD || 0);
     var gap = Number(ldm.displayGapChoice || 0);
     if (!isFinite(gap) || gap < 0 || gap > 4) gap = 0;
     var reqDisp = Number(ldm.displayRequestSpeed || 0);
     var setKmh = reqDisp >= 6 ? decodeRequestSpeed(ldm.valueRequestSpeed) : 0;
-    var curs = String(mod.dispFasModCurs || '');
-    var fasMode = curs === 'MODUS_1' ? 1 : (curs === 'MODUS_2' ? 2 : 0);
+    var fasMode = parseFasMode(mod);
+    var latOn = isLatActive(lat, mod);
 
-    var active = (fn === 'XCC_AKTIV' || fn === 'SLD_AKTIV' || fn === 'HDC_AKTIV') ? 1 : 0;
+    var active = (fn.indexOf('AKTIV') >= 0 && fn !== 'KEINE_AKTIV') ? 1 : 0;
     var mode = 0;
     if (fn === 'SLD_AKTIV' || sld > 0) {
         mode = 1;           /* LIM */
     } else if (fn === 'HDC_AKTIV') {
         mode = 4;           /* HDC */
-    } else if (fn === 'XCC_AKTIV' || xcc > 0 || fasMode > 0) {
-        mode = (fasMode === 1) ? 3 : 2;   /* 3: Assisted Driving, 2: ACC/Cruise */
+    } else if (fn === 'XCC_AKTIV' || xcc > 0 || fasMode > 0 || latOn) {
+        /* 3: Lane Keeping / Assisted Driving; 2: ACC / Cruise */
+        mode = (latOn || fasMode === 1 || fasMode === 2) ? (latOn || fasMode === 1 ? 3 : 2) : 2;
+        if (latOn) mode = 3;
     }
 
     var body = 'mode=' + mode + '\nactive=' + active + '\nset_kmh=' + setKmh +
@@ -201,7 +240,8 @@ function publishAdas() {
     lastAdasMode = mode;
     writeAdasShared(body);
     console.log('adas mode=' + mode + ' active=' + active + ' set=' + setKmh +
-                ' gap=' + gap + ' fas=' + fasMode + ' (' + fn + ')');
+                ' gap=' + gap + ' fas=' + fasMode + ' lat=' + (latOn ? 1 : 0) +
+                ' (' + fn + ') mod=' + JSON.stringify(mod));
 }
 
 function attachFas() {
@@ -212,14 +252,20 @@ function attachFas() {
         .then(function () { return pmgSchema(loadCatalog(), FAS); })
         .then(function (schema) {
             return Promise.resolve(someip.buildProxy(schema, FAS_INSTANCE))
-                .then(function (p) { return p.init().then(function () { return p; }); });
+                .then(function (p) { return p.init().then(function () { return { p: p, schema: schema }; }); });
         })
-        .then(function (p) {
+        .then(function (res) {
+            var p = res.p;
             fasProxy = p;
-            return Promise.all([
+            var subs = [
                 p.subscribe({ name: FAS_LDM, onReceive: function (v) { fasLdm = v; publishAdas(); } }),
                 p.subscribe({ name: FAS_MOD, onReceive: function (v) { fasMod = v; publishAdas(); } })
-            ]);
+            ];
+            var evs = (res.schema && res.schema.events) ? Object.keys(res.schema.events) : [];
+            if (evs.indexOf(FAS_LAT) >= 0) {
+                subs.push(p.subscribe({ name: FAS_LAT, onReceive: function (v) { fasLat = v; publishAdas(); } }));
+            }
+            return Promise.all(subs);
         })
         .then(function () {
             fasConnecting = false;
