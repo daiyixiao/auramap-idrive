@@ -1,4 +1,6 @@
 {
   "SID_WOC_TITLE": "Waze no painel",
-  "SID_WOC_LOGS": "Registros"
+  "SID_WOC_LOGS": "Registros",
+  "SID_WOC_CARDS": "Cartões",
+  "SID_WOC_HUD": "HUD"
 }

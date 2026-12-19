@@ -6,7 +6,6 @@
     "uk_UA"
   ],
   "words": {
-    "General": "Загальне",
     "Logs": "Журнали",
     "Restart head unit": "Перезапустити пристрій",
     "Hide BMW's turn box": "Приховати підказки поворотів BMW",
@@ -64,8 +63,6 @@
     "Save failed": "Помилка збереження",
     "Waze on cluster": "Waze на приладах",
     "Show on": "Показувати на",
-    "Cluster": "Прилади",
-    "HUD (experimental)": "HUD (експериментально)",
     "HUD": "HUD",
     "HUD map: {0}": "Карта на HUD: {0}",
     "Showing": "Показується",
@@ -89,7 +86,6 @@
     "2.4 GHz": "2,4 ГГц",
     "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "Звук може перериватися. На iPhone вимкніть і знову ввімкніть Wi-Fi.",
     "Own settings for this driver": "Власні налаштування для цього водія",
-    "Full view": "Повний вигляд",
     "Original": "Оригінальний",
     "Full panel": "Повна панель",
     "Mode: {0}": "Режим: {0}",
@@ -115,6 +111,12 @@
     "Attention camera": "Камера уваги",
     "Both": "Обидва",
     "At: {0}": "Положення: {0}",
-    "Reset card": "Скинути картку"
+    "Reset card": "Скинути картку",
+    "Map mode": "Map mode",
+    "HUD mode": "HUD mode",
+    "Projection": "Projection",
+    "Display & diagnostics": "Display & diagnostics",
+    "System status": "System status",
+    "BC widget": "BC widget"
   }
 }

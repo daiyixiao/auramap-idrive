@@ -6,7 +6,6 @@
     "no_NO"
   ],
   "words": {
-    "General": "Generelt",
     "Logs": "Logger",
     "Restart head unit": "Start hovedenheten på nytt",
     "Hide BMW's turn box": "Skjul BMWs svinganvisning",
@@ -64,8 +63,6 @@
     "Save failed": "Lagring mislyktes",
     "Waze on cluster": "Waze i instrumentpanelet",
     "Show on": "Vis i",
-    "Cluster": "Instrumentpanel",
-    "HUD (experimental)": "HUD (eksperimentell)",
     "HUD": "HUD",
     "HUD map: {0}": "Kart i HUD: {0}",
     "Showing": "Vises",
@@ -89,7 +86,6 @@
     "2.4 GHz": "2,4 GHz",
     "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "Lyden kan falle ut. Slå Wi-Fi av og på igjen på iPhone.",
     "Own settings for this driver": "Egne innstillinger for denne føreren",
-    "Full view": "Full visning",
     "Original": "Original",
     "Full panel": "Fullt panel",
     "Mode: {0}": "Modus: {0}",
@@ -115,6 +111,12 @@
     "Attention camera": "Oppmerksomhetskamera",
     "Both": "Begge",
     "At: {0}": "Posisjon: {0}",
-    "Reset card": "Tilbakestill kort"
+    "Reset card": "Tilbakestill kort",
+    "Map mode": "Map mode",
+    "HUD mode": "HUD mode",
+    "Projection": "Projection",
+    "Display & diagnostics": "Display & diagnostics",
+    "System status": "System status",
+    "BC widget": "BC widget"
   }
 }

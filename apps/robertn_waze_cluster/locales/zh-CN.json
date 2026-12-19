@@ -8,7 +8,6 @@
     "zh_yue_Hans_CN"
   ],
   "words": {
-    "General": "常规",
     "Logs": "运行日志与导出",
     "Restart head unit": "重启主机",
     "Hide BMW's turn box": "隐藏原厂转向提示",
@@ -68,8 +67,6 @@
     "Show on": "投屏模式",
     "Map mode": "地图模式",
     "HUD mode": "HUD 模式",
-    "Cluster": "仪表盘",
-    "HUD (experimental)": "HUD（实验性）",
     "HUD": "HUD 显示设置",
     "HUD map: {0}": "HUD 地图：{0}",
     "Showing": "正在显示",
@@ -95,7 +92,6 @@
     "Own settings for this driver": "当前驾驶员独立配置",
     "Projection": "投屏设置",
     "Display & diagnostics": "显示与诊断",
-    "Full view": "全屏视图",
     "Original": "原厂",
     "Full panel": "全屏面板",
     "Mode: {0}": "模式：{0}",
@@ -121,6 +117,8 @@
     "Attention camera": "注意力摄像头",
     "Both": "两者都有",
     "At: {0}": "位置：{0}",
-    "Reset card": "复位卡片"
+    "Reset card": "复位卡片",
+    "System status": "系统状态",
+    "BC widget": "右侧小组件"
   }
 }

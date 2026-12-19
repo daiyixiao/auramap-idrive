@@ -33,6 +33,8 @@ var EFF_SVC = 'de.bmw.infotainment.drivingexcitement.Efficiencytainment2';
 var CDS_SVC = 'de.bmw.infotainment.vehicle.CDS';
 var CDS2_SVC = 'de.bmw.infotainment.vehicle.CDS2';
 var VEH2_SVC = 'de.bmw.infotainment.vehicle.Vehicle2';
+var FES_SVC = 'de.bmw.infotainment.drivingexcitement.FES';
+var CLIMATE2_SVC = 'de.bmw.infotainment.climate.Climate2';
 
 var BC_BIT = 0x40;
 var SHORT_PRESS_MAX_MS = 1200;
@@ -40,7 +42,7 @@ var THROTTLE_MS = 200;
 var CALL_MS = 1500;
 var POLL_MS = 6000;
 var MEDIA_HOLD_MS = 5000;
-var PAGES = ['trip', 'tpms', 'media', 'energy', 'off'];
+var PAGES = ['trip', 'tpms', 'media', 'energy'];
 
 function finiteNum(x) {
     return typeof x === 'number' && isFinite(x);
@@ -198,6 +200,52 @@ function createStateMachine(initialPage, onEmit) {
         emitNow: emitNow,
         dispose: function () { if (timer) { clearTimeout(timer); timer = null; } }
     };
+}
+
+function computeFesEnergy(opts) {
+    var speed = finiteNum(opts.speedKmh) ? opts.speedKmh : 0;
+    var rpm = finiteNum(opts.rpm) ? opts.rpm : 0;
+    var trqNm = finiteNum(opts.trqNm) ? opts.trqNm : 0;
+    var pwrKw = finiteNum(opts.pwrKw) ? opts.pwrKw : 0;
+    var crankNm = finiteNum(opts.crankNm) ? opts.crankNm : 0;
+    var effMode = finiteNum(opts.effMode) ? opts.effMode : 0;
+    var acCompRaw = finiteNum(opts.acCompRaw) ? opts.acCompRaw : -1;
+    var kombiAcRep = finiteNum(opts.kombiAcRep) ? opts.kombiAcRep : 0;
+
+    var mechKw = pwrKw > 0 ? pwrKw : ((trqNm > 0 && rpm > 0) ? (trqNm * rpm / 9550.0) : 0);
+    var driveKw = mechKw > 0 ? (mechKw / 0.85) : 0;
+    var acKw = acCompRaw >= 0
+        ? (acCompRaw > 0 ? (acCompRaw / 254.0) * 3.5 : 0)
+        : (kombiAcRep > 0 ? Math.min(4.0, kombiAcRep * 0.4) : 0);
+    var auxKw = 0.4; /* baseline 12V DCDC, pumps, lighting & infotainment */
+    var totalKw = driveKw + acKw + auxKw;
+    if (speed < 0.5 && rpm < 10) {
+        return { inst_elec_x10: 0, drive_pct: 0, recup_pct: 0 };
+    }
+    if (driveKw > 0.05 && speed >= 0.5) {
+        var kwh100 = Math.min(60.0, Math.max(0.0, (totalKw / speed) * 100.0));
+        return {
+            inst_elec_x10: Math.round(kwh100 * 10),
+            drive_pct: Math.max(1, Math.min(100, Math.round((totalKw / 150.0) * 100.0))),
+            recup_pct: 0
+        };
+    }
+    if (effMode === 264 || (rpm >= 10 && trqNm === 0 && Math.abs(crankNm) > 2.5)) {
+        return {
+            inst_elec_x10: 0,
+            drive_pct: 0,
+            recup_pct: Math.max(1, Math.min(100, Math.round(Math.abs(crankNm) * 0.8)))
+        };
+    }
+    if (speed >= 0.5) {
+        var coastKwh100 = Math.min(60.0, Math.max(0.0, (totalKw / speed) * 100.0));
+        return {
+            inst_elec_x10: Math.round(coastKwh100 * 10),
+            drive_pct: Math.max(1, Math.min(100, Math.round((totalKw / 150.0) * 100.0))),
+            recup_pct: 0
+        };
+    }
+    return { inst_elec_x10: 0, drive_pct: 0, recup_pct: 0 };
 }
 
 function normalizePressKpa(v) {
@@ -401,52 +449,6 @@ function parseTpms(field, v, prevTargets, prevPress) {
     return Object.keys(patch).length ? patch : null;
 }
 
-function parseEnergy(field, v) {
-    if (!v || typeof v !== 'object') return null;
-    var patch = {};
-    if (field === 'statusPowerRelativHybrid') {
-        var rec = v;
-        if (rec.displayActualValuePowerRelativeDrivingElectric === undefined) {
-            var arr = Array.isArray(v.list) ? v.list : (Array.isArray(v.elements) ? v.elements : null);
-            if (arr && arr[0]) rec = arr[0];
-        }
-        var dp = rec && rec.displayActualValuePowerRelativeDrivingElectric;
-        var rp = rec && rec.displayActualValuePowerRelativeRecuperation;
-        if (finiteNum(dp) && dp >= 0 && dp <= 254)
-            patch.drive_pct = Math.round(Math.min(100, dp));
-        if (finiteNum(rp) && rp >= 0 && rp <= 254)
-            patch.recup_pct = Math.round(Math.min(100, rp));
-    } else if (field === 'statusChargeOfBatteryHybrid') {
-        var ch = finiteNum(v.displayChargingConditionHighVoltageStorage) ? v.displayChargingConditionHighVoltageStorage : null;
-        if (ch !== null && ch >= 0 && ch <= 100)
-            patch.hv_soc = Math.round(ch);
-    } else if (field === 'statusBatteryTemperature') {
-        var rawBt = v.actualValueTemperatureHighVoltageStorage;
-        if (rawBt === undefined && Array.isArray(v.list) && v.list[0])
-            rawBt = v.list[0].actualValueTemperatureHighVoltageStorage;
-        if (finiteNum(rawBt) && rawBt >= 0 && rawBt < 254) {
-            var bt = Math.round(rawBt) - 50;
-            if (bt > -40 && bt < 85)
-                patch.batt_c = bt;
-        }
-    } else if (field === 'highVoltageStorageInfoToExternal') {
-        var pres = v.energyDischargeHighVoltageStoragePresentDynamic;
-        var maxE = v.energyDischargeHighVoltageStorageMaximalDynamic;
-        if (finiteNum(pres) && finiteNum(maxE) && maxE > 50 && maxE < 65530 && pres >= 0 && pres <= maxE)
-            patch.hv_soc = Math.round((pres / maxE) * 100);
-    } else if (field === 'statusEngineTemperature') {
-        if (finiteNum(v.temperatureEngineDrive) && v.temperatureEngineDrive >= 0 && v.temperatureEngineDrive < 254)
-            patch.coolant_c = Math.round(v.temperatureEngineDrive) - 48;
-        if (finiteNum(v.temperatureEngineOilDrive) && v.temperatureEngineOilDrive >= 0 && v.temperatureEngineOilDrive < 254)
-            patch.oil_c = Math.round(v.temperatureEngineOilDrive) - 48;
-    } else if (field === 'statusBattery2') {
-        var s12 = v.conditionBatteryChargingCondition;
-        if (finiteNum(s12) && s12 >= 0 && s12 <= 100)
-            patch.soc12 = Math.round(s12);
-    }
-    return Object.keys(patch).length ? patch : null;
-}
-
 function parseMedia(v) {
     if (typeof v === 'string') {
         if (/PLAY/i.test(v) && !/PAUSE|STOP|UNKNOWN/i.test(v)) return { playing: 1 };
@@ -496,52 +498,6 @@ function parseMedia(v) {
             : finiteNum(v.dur_s) ? v.dur_s : null;
     if (pos !== null && pos >= 0 && pos < 86400) patch.pos_s = Math.round(pos);
     if (dur !== null && dur >= 0 && dur < 86400) patch.dur_s = Math.round(dur);
-    return Object.keys(patch).length ? patch : null;
-}
-
-function parseEnergy(field, v) {
-    if (!v || typeof v !== 'object') return null;
-    var patch = {};
-    if (field === 'statusPowerRelativHybrid') {
-        var rec = v;
-        if (rec.displayActualValuePowerRelativeDrivingElectric === undefined) {
-            var arr = Array.isArray(v.list) ? v.list : (Array.isArray(v.elements) ? v.elements : null);
-            if (arr && arr[0]) rec = arr[0];
-        }
-        var dp = rec && rec.displayActualValuePowerRelativeDrivingElectric;
-        var rp = rec && rec.displayActualValuePowerRelativeRecuperation;
-        if (finiteNum(dp) && dp >= 0 && dp <= 254)
-            patch.drive_pct = Math.round(Math.min(100, dp));
-        if (finiteNum(rp) && rp >= 0 && rp <= 254)
-            patch.recup_pct = Math.round(Math.min(100, rp));
-    } else if (field === 'statusChargeOfBatteryHybrid') {
-        var ch = finiteNum(v.displayChargingConditionHighVoltageStorage) ? v.displayChargingConditionHighVoltageStorage : null;
-        if (ch !== null && ch >= 0 && ch <= 100)
-            patch.hv_soc = Math.round(ch);
-    } else if (field === 'statusBatteryTemperature') {
-        var rawBt = v.actualValueTemperatureHighVoltageStorage;
-        if (rawBt === undefined && Array.isArray(v.list) && v.list[0])
-            rawBt = v.list[0].actualValueTemperatureHighVoltageStorage;
-        if (finiteNum(rawBt) && rawBt >= 0 && rawBt < 254) {
-            var bt = Math.round(rawBt) - 50;
-            if (bt > -40 && bt < 85)
-                patch.batt_c = bt;
-        }
-    } else if (field === 'highVoltageStorageInfoToExternal') {
-        var pres = v.energyDischargeHighVoltageStoragePresentDynamic;
-        var maxE = v.energyDischargeHighVoltageStorageMaximalDynamic;
-        if (finiteNum(pres) && finiteNum(maxE) && maxE > 50 && maxE < 65530 && pres >= 0 && pres <= maxE)
-            patch.hv_soc = Math.round((pres / maxE) * 100);
-    } else if (field === 'statusEngineTemperature') {
-        if (finiteNum(v.temperatureEngineDrive) && v.temperatureEngineDrive >= 0 && v.temperatureEngineDrive < 254)
-            patch.coolant_c = Math.round(v.temperatureEngineDrive) - 48;
-        if (finiteNum(v.temperatureEngineOilDrive) && v.temperatureEngineOilDrive >= 0 && v.temperatureEngineOilDrive < 254)
-            patch.oil_c = Math.round(v.temperatureEngineOilDrive) - 48;
-    } else if (field === 'statusBattery2') {
-        var s12 = v.conditionBatteryChargingCondition;
-        if (finiteNum(s12) && s12 >= 0 && s12 <= 100)
-            patch.soc12 = Math.round(s12);
-    }
     return Object.keys(patch).length ? patch : null;
 }
 
@@ -736,6 +692,9 @@ function savePage(page) {
 
 function main() {
     var liveSpeedKmh = 0, lastInjRaw = null, lastInjT = 0;
+    var fesRpm = 0, fesTrqNm = 0, fesPwrKw = 0, fesCrank = 0, fesSeen = false;
+    var effMode = 0, effLive = false;
+    var acCompRaw = -1, kombiAcRep = 0;
     var probe = process.argv.indexOf('--probe') >= 0;
     var someip = require('/usr/lib/someip.node');
     var pmgSchema = require('./pmg_schema.js');
@@ -819,19 +778,12 @@ function main() {
              'statusConsumptionAverageElectricVehicle', 'statusRangeTankStatus', 'displayRangeElectricVehicle', 'statusECORange',
              'statusDisplayElectricalPowerDistribution'],
             ['statusBordcomputerTravelData', 'statusBordcomputerAverage',
-             'statusConsumptionAverageElectricVehicle', 'statusRangeTankStatus', 'displayRangeElectricVehicle', 'statusECORange',
-             'statusDisplayElectricalPowerDistribution'],
+             'statusConsumptionAverageElectricVehicle', 'statusRangeTankStatus', 'displayRangeElectricVehicle', 'statusECORange'],
             function (f, v) {
-                if (f === 'statusDisplayElectricalPowerDistribution' && v && finiteNum(v.displayRepartitionDriveElectricPower)) {
-                    var rep = v.displayRepartitionDriveElectricPower;
-                    if (rep >= 0 && rep < 254) {
-                        var cur = sm.state();
-                        if (cur.drive_pct === cur.recup_pct || cur.drive_pct < 0) {
-                            var kwh100 = (liveSpeedKmh > 2)
-                                ? Math.min(60.0, Math.max(0.0, ((rep * 2.5) / liveSpeedKmh) * 100.0))
-                                : Math.min(60.0, rep * 1.5);
-                            sm.updateData({ inst_elec_x10: Math.round(kwh100 * 10) }, Date.now());
-                        }
+                if (f === 'statusDisplayElectricalPowerDistribution') {
+                    if (v && finiteNum(v.displayRepartitionAirConditioningElectricPower) &&
+                        v.displayRepartitionAirConditioningElectricPower >= 0 && v.displayRepartitionAirConditioningElectricPower < 254) {
+                        kombiAcRep = v.displayRepartitionAirConditioningElectricPower;
                     }
                     return;
                 }
@@ -864,16 +816,30 @@ function main() {
                 if (f === 'coverArt') coverMgr.feedCoverArt(v, Date.now());
             }),
         subscribeSvc('Efficiencytainment2', EFF_SVC, '1',
-            ['statusPowerRelativHybrid', 'statusChargeOfBatteryHybrid', 'statusBatteryTemperature'],
+            ['statusPowerRelativHybrid', 'statusChargeOfBatteryHybrid', 'statusBatteryTemperature', 'statusOperatingModeHybrid'],
             ['statusPowerRelativHybrid', 'statusChargeOfBatteryHybrid', 'statusBatteryTemperature'],
             function (f, v) {
+                if (f === 'statusOperatingModeHybrid' && v && finiteNum(v.displayOperatingModeDriveHybrid)) {
+                    effMode = v.displayOperatingModeDriveHybrid;
+                    return;
+                }
                 var patch = parseEnergy(f, v);
                 if (patch) {
                     if (patch.drive_pct !== undefined || patch.recup_pct !== undefined) {
                         var cur = sm.state();
                         var dp = patch.drive_pct !== undefined ? patch.drive_pct : cur.drive_pct;
                         var rp = patch.recup_pct !== undefined ? patch.recup_pct : cur.recup_pct;
-                        if (dp >= 0 && rp >= 0) {
+                        if (dp >= 0 && rp >= 0 && dp === rp) {
+                            if (fesSeen) {
+                                /* On BEVs where statusPowerRelativHybrid stays at 15/15 baseline,
+                                 * let FES.displaySportPowertrain drive real-time energy metrics. */
+                                delete patch.drive_pct;
+                                delete patch.recup_pct;
+                            } else {
+                                patch.inst_elec_x10 = 0;
+                            }
+                        } else if (dp >= 0 && rp >= 0) {
+                            effLive = true;
                             if (rp > dp && rp > 0) {
                                 patch.inst_elec_x10 = 0;
                             } else if (dp > rp) {
@@ -882,12 +848,43 @@ function main() {
                                     ? Math.min(60.0, Math.max(0.0, ((netPct * 1.4) / liveSpeedKmh) * 100.0))
                                     : Math.min(60.0, netPct * 0.7);
                                 patch.inst_elec_x10 = Math.round(kwh100 * 10);
-                            } else {
-                                patch.inst_elec_x10 = 0;
                             }
                         }
                     }
-                    sm.updateData(patch, Date.now());
+                    if (Object.keys(patch).length) sm.updateData(patch, Date.now());
+                }
+            }),
+        subscribeSvc('FES', FES_SVC, '1',
+            ['displaySportPowertrain', 'statusActualValueTorque2'],
+            [],
+            function (f, v) {
+                if (!v || typeof v !== 'object') return;
+                if (f === 'statusActualValueTorque2' && finiteNum(v.actualValueTorqueCrankshaft)) {
+                    var c = v.actualValueTorqueCrankshaft;
+                    if (c >= 0 && c < 4095) fesCrank = (c - 2047) * 0.5;
+                    return;
+                }
+                if (f !== 'displaySportPowertrain') return;
+                if (finiteNum(v.displaySportRpmEmachine) && v.displaySportRpmEmachine >= 0 && v.displaySportRpmEmachine < 65535)
+                    fesRpm = v.displaySportRpmEmachine;
+                if (finiteNum(v.displaySportTorquePowertrain) && v.displaySportTorquePowertrain >= 0 && v.displaySportTorquePowertrain <= 4094)
+                    fesTrqNm = Math.max(0, v.displaySportTorquePowertrain - 2047);
+                if (finiteNum(v.displaySportPowerPowertrain) && v.displaySportPowerPowertrain >= 0 && v.displaySportPowerPowertrain <= 4094)
+                    fesPwrKw = Math.max(0, v.displaySportPowerPowertrain - 2047);
+                fesSeen = true;
+                if (effLive) return;
+                sm.updateData(computeFesEnergy({
+                    speedKmh: liveSpeedKmh, rpm: fesRpm, trqNm: fesTrqNm, pwrKw: fesPwrKw,
+                    crankNm: fesCrank, effMode: effMode, acCompRaw: acCompRaw, kombiAcRep: kombiAcRep
+                }), Date.now());
+            }),
+        subscribeSvc('Climate2', CLIMATE2_SVC, '1',
+            ['statusActualValuePowerACCompressor'],
+            [],
+            function (f, v) {
+                if (f === 'statusActualValuePowerACCompressor' && v && finiteNum(v.actualValuePowerACCompressor)) {
+                    var p = v.actualValuePowerACCompressor;
+                    if (p >= 0 && p < 255) acCompRaw = p;
                 }
             }),
         subscribeSvc('CDS', CDS_SVC, '1',
@@ -902,9 +899,10 @@ function main() {
             ['highVoltageStorageInfoToExternal'],
             function (f, v) {
                 if (f === 'statusCarSpeed2' && v && finiteNum(v.speedVehicleCentreOfGravity)) {
-                    liveSpeedKmh = Math.max(0, v.speedVehicleCentreOfGravity * 0.01);
+                    if (v.speedVehicleCentreOfGravity >= 0 && v.speedVehicleCentreOfGravity < 65535)
+                        liveSpeedKmh = v.speedVehicleCentreOfGravity / 64.0;
                     var cur = sm.state();
-                    if (cur.drive_pct > cur.recup_pct && liveSpeedKmh > 2) {
+                    if (!fesSeen && cur.drive_pct > cur.recup_pct && liveSpeedKmh > 2) {
                         var kwh100 = Math.min(60.0, Math.max(0.0, (((cur.drive_pct - cur.recup_pct) * 1.4) / liveSpeedKmh) * 100.0));
                         sm.updateData({ inst_elec_x10: Math.round(kwh100 * 10) }, Date.now());
                     }
@@ -970,6 +968,7 @@ if (require.main === module) {
         parseEnergy: parseEnergy,
         parseTpms: parseTpms,
         parseMedia: parseMedia,
+        computeFesEnergy: computeFesEnergy,
         createCoverManager: createCoverManager,
         formatSharedFile: formatSharedFile
     };

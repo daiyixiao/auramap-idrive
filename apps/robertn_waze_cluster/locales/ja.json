@@ -6,7 +6,6 @@
     "ja_JP"
   ],
   "words": {
-    "General": "一般",
     "Logs": "ログ",
     "Restart head unit": "ヘッドユニットを再起動",
     "Hide BMW's turn box": "BMWの進路案内を非表示",
@@ -64,8 +63,6 @@
     "Save failed": "保存に失敗",
     "Waze on cluster": "Waze メーター表示",
     "Show on": "表示先",
-    "Cluster": "メーター",
-    "HUD (experimental)": "HUD（試験的）",
     "HUD": "HUD",
     "HUD map: {0}": "HUDの地図：{0}",
     "Showing": "表示中",
@@ -89,7 +86,6 @@
     "2.4 GHz": "2.4 GHz",
     "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "音声が途切れることがあります。iPhoneでWi-Fiをオフにしてからオンにしてください。",
     "Own settings for this driver": "このドライバー専用の設定",
-    "Full view": "全画面表示",
     "Original": "標準",
     "Full panel": "全パネル",
     "Mode: {0}": "モード：{0}",
@@ -115,6 +111,12 @@
     "Attention camera": "注意監視カメラ",
     "Both": "両方",
     "At: {0}": "位置: {0}",
-    "Reset card": "カードをリセット"
+    "Reset card": "カードをリセット",
+    "Map mode": "Map mode",
+    "HUD mode": "HUD mode",
+    "Projection": "Projection",
+    "Display & diagnostics": "Display & diagnostics",
+    "System status": "System status",
+    "BC widget": "BC widget"
   }
 }

@@ -1,4 +1,6 @@
 {
   "SID_WOC_TITLE": "Waze στα όργανα",
-  "SID_WOC_LOGS": "Αρχεία καταγραφής"
+  "SID_WOC_LOGS": "Αρχεία καταγραφής",
+  "SID_WOC_CARDS": "Κάρτες",
+  "SID_WOC_HUD": "HUD"
 }

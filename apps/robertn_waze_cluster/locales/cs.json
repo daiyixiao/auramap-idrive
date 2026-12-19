@@ -6,7 +6,6 @@
     "cs_CZ"
   ],
   "words": {
-    "General": "Obecné",
     "Logs": "Protokoly",
     "Restart head unit": "Restartovat hlavní jednotku",
     "Hide BMW's turn box": "Skrýt okno odbočení BMW",
@@ -64,8 +63,6 @@
     "Save failed": "Uložení selhalo",
     "Waze on cluster": "Waze na přístrojovém štítu",
     "Show on": "Zobrazit na",
-    "Cluster": "Štít",
-    "HUD (experimental)": "HUD (experimentální)",
     "HUD": "HUD",
     "HUD map: {0}": "Mapa na HUD: {0}",
     "Showing": "Zobrazuje se",
@@ -89,7 +86,6 @@
     "2.4 GHz": "2,4 GHz",
     "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "Zvuk se může přerušovat. Na iPhonu vypněte a zapněte Wi-Fi.",
     "Own settings for this driver": "Vlastní nastavení pro tohoto řidiče",
-    "Full view": "Celé zobrazení",
     "Original": "Původní",
     "Full panel": "Celý panel",
     "Mode: {0}": "Režim: {0}",
@@ -115,6 +111,12 @@
     "Attention camera": "Kamera pozornosti",
     "Both": "Obojí",
     "At: {0}": "Poloha: {0}",
-    "Reset card": "Obnovit kartu"
+    "Reset card": "Obnovit kartu",
+    "Map mode": "Map mode",
+    "HUD mode": "HUD mode",
+    "Projection": "Projection",
+    "Display & diagnostics": "Display & diagnostics",
+    "System status": "System status",
+    "BC widget": "BC widget"
   }
 }

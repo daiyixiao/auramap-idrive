@@ -1,4 +1,6 @@
 {
   "SID_WOC_TITLE": "Waze au combiné",
-  "SID_WOC_LOGS": "Journaux"
+  "SID_WOC_LOGS": "Journaux",
+  "SID_WOC_CARDS": "Cartes",
+  "SID_WOC_HUD": "HUD"
 }

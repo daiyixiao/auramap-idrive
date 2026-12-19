@@ -6,7 +6,6 @@
     "sl_SI"
   ],
   "words": {
-    "General": "Splošno",
     "Logs": "Dnevniki",
     "Restart head unit": "Znova zaženi enoto",
     "Hide BMW's turn box": "Skrij navodila BMW",
@@ -64,8 +63,6 @@
     "Save failed": "Shranjevanje ni uspelo",
     "Waze on cluster": "Waze na armaturi",
     "Show on": "Prikaži na",
-    "Cluster": "Armatura",
-    "HUD (experimental)": "HUD (eksperimentalno)",
     "HUD": "HUD",
     "HUD map: {0}": "Zemljevid na HUD: {0}",
     "Showing": "Prikazano",
@@ -89,7 +86,6 @@
     "2.4 GHz": "2,4 GHz",
     "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "Zvok se lahko prekinja. Na iPhonu izklopite in vklopite Wi-Fi.",
     "Own settings for this driver": "Lastne nastavitve za tega voznika",
-    "Full view": "Celoten pogled",
     "Original": "Izvirno",
     "Full panel": "Celotna plošča",
     "Mode: {0}": "Način: {0}",
@@ -115,6 +111,12 @@
     "Attention camera": "Kamera pozornosti",
     "Both": "Oboje",
     "At: {0}": "Položaj: {0}",
-    "Reset card": "Ponastavi kartico"
+    "Reset card": "Ponastavi kartico",
+    "Map mode": "Map mode",
+    "HUD mode": "HUD mode",
+    "Projection": "Projection",
+    "Display & diagnostics": "Display & diagnostics",
+    "System status": "System status",
+    "BC widget": "BC widget"
   }
 }

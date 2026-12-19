@@ -59,7 +59,7 @@ const OnlineApp = require('oap-sdk/src/core/OnlineApp.js');
 const logging = require('oap-sdk/src/logging/logging');
 const someipBuilders = require('oap-sdk/src/someip/someipBuilders');
 const i18n = require('./i18n.js');
-const { WazeClusterControl, ZOOM_STEP, SHOWN_ON, CARD_PRESETS, CARD_PRESET_WORDS, CARD_NAMES, CARD_NAME_WORDS } =
+const { WazeClusterControl, ZOOM_STEP, SHOWN_ON, CARD_PRESETS, CARD_PRESET_WORDS, CARD_NAMES, CARD_TOGGLE_NAMES, CARD_NAME_WORDS } =
     require('./waze_cluster_control.js');
 const { LogsControl, ROWS: LOGS_ROWS } = require('./logs_control.js');
 const { qrPng } = require('./qr.js');
@@ -88,7 +88,8 @@ const HUD_CENTRE_NAME = 'wocHudCentre';
 const HEAD_FULLVIEW_NAME = 'wocHeadFullview';
 const FULLVIEW_CAR_NAME = 'wocFullviewCar';
 const HEAD_CARDS_NAME = 'wocHeadCards';
-const CARD_ON_NAMES = { speed: 'wocCardSpeed', turn: 'wocCardTurn', trip: 'wocCardTrip' };
+const HEAD_CARPLAY_NAME = 'wocHeadCarPlay';
+const CARD_ON_NAMES = { speed: 'wocCardSpeed', turn: 'wocCardTurn', trip: 'wocCardTrip', bc: 'wocCardBc' };
 const CARD_PRESET_NAME = 'wocCardPreset';
 const CARD_WHICH_NAME = 'wocCardWhich';
 const CARD_AT_NAME = 'wocCardAt';
@@ -241,7 +242,7 @@ class WazeClusterApp extends OnlineApp {
             return Promise.reject(new Error(`uiDescription lacks one of ${STATE_NAME}, ${CARDS_STATE}, ${HUD_STATE}, ${LOGS_STATE}`));
         }
         const names = [STATUS_NAME, RESTART_STATUS_NAME, WIFI_NAME, WIFI_HINT_NAME, RESTART_NAME, GUIDE_NAME,
-            HEAD_GENERAL_NAME, HEAD_HUD_NAME, SHOW_ON_NAME, PROFILE_NAME, HUD_NAME, HUD_KEEP_NAME, HUD_SIZE_NAME, HUD_POS_NAME,
+            HEAD_GENERAL_NAME, HEAD_HUD_NAME, HEAD_CARPLAY_NAME, SHOW_ON_NAME, PROFILE_NAME, HUD_NAME, HUD_KEEP_NAME, HUD_SIZE_NAME, HUD_POS_NAME,
             HEAD_FULLVIEW_NAME, FULLVIEW_CAR_NAME, HEAD_CARDS_NAME, CARD_PRESET_NAME, CARD_WHICH_NAME, CARD_AT_NAME,
             CARD_RESET_NAME]
             .concat(Object.values(HUD_MOVE_NAMES),
@@ -299,7 +300,7 @@ class WazeClusterApp extends OnlineApp {
          * is forgotten here and written again from the answer. Dashboard
          * picks the preset the profile filled in; Adjust card only picks
          * which card the Move buttons act on, and is never sent anywhere. */
-        CARD_NAMES.forEach((name) => {
+        CARD_TOGGLE_NAMES.forEach((name) => {
             this._bind(CARD_ON_NAMES[name], () => {
                 delete this._written[`selected:${CARD_ON_NAMES[name]}`];
                 const on = this._control.cardOn(name);
@@ -572,6 +573,14 @@ class WazeClusterApp extends OnlineApp {
         }
     }
 
+    /* A drop-down: its header, its items and the choice at `index`, '—' in
+     * place of the first item while there is none (index < 0). */
+    _writeDropDown(name, header, items, index) {
+        this._writeCell(name, 'HeaderText', header, 'Text');
+        items.forEach((text, row) => this._writeCell(name, 'ItemText', row === 0 && index < 0 ? '\u2014' : text, 'Text', row));
+        this._writeCell(name, 'SelectedItem', Math.max(index, 0), 'UInt');
+    }
+
     /* Enables a component unless it already holds that state (the
      * drop-down and the slider have no setEnabled, only the property). */
     _setEnabled(name, enabled) {
@@ -611,6 +620,7 @@ class WazeClusterApp extends OnlineApp {
         const c = this._control;
         [[HEAD_GENERAL_NAME, t('Projection')], [NAV_CARDS_NAME, t('Cards')], [NAV_HUD_NAME, t('HUD')],
             [CARDS_TITLE_NAME, t('Cards')], [HUD_TITLE_NAME, t('HUD')],
+            [HEAD_CARPLAY_NAME, t('System status')],
             [LOGS_NAME, t('Logs')], [HEAD_HUD_NAME, t('HUD')],
             [HUD_MOVE_NAMES.left, t('Move left')], [HUD_MOVE_NAMES.right, t('Move right')], [HUD_MOVE_NAMES.up, t('Move up')],
             [HUD_MOVE_NAMES.down, t('Move down')], [HUD_CENTRE_NAME, t('Centre')],
@@ -635,11 +645,8 @@ class WazeClusterApp extends OnlineApp {
         const hide = c.hideGuidance();
         const unavailable = c.guidanceUnavailable();
         /* where the map shows: the choice, '—' in its place until the render has said */
-        const shownOn = SHOWN_ON.indexOf(c.shownOn());
-        this._writeCell(SHOW_ON_NAME, 'HeaderText', t('Show on'), 'Text');
-        [t('Map mode'), t('HUD mode'), t('Off')].forEach((text, row) =>
-            this._writeCell(SHOW_ON_NAME, 'ItemText', row === 0 && shownOn < 0 ? '—' : text, 'Text', row));
-        this._writeCell(SHOW_ON_NAME, 'SelectedItem', Math.max(shownOn, 0), 'UInt');
+        this._writeDropDown(SHOW_ON_NAME, t('Show on'), [t('Map mode'), t('HUD mode'), t('Off')],
+            SHOWN_ON.indexOf(c.shownOn()));
         this._setEnabled(SHOW_ON_NAME, c.canChooseShownOn());
         const profiles = this._profiles;
         this._write(PROFILE_NAME, t('Own settings for this driver'));
@@ -683,27 +690,22 @@ class WazeClusterApp extends OnlineApp {
          * box and the buttons are greyed rather than lying. */
         this._write(HEAD_CARDS_NAME, t('Cards'));
         const cards = c.canChangeCards();
+        this._setEnabled(NAV_CARDS_NAME, cards);
         const isStock = c.fullviewMode() === 'stock';
         if (isStock && this._cardWhich === 'speed') {
             this._cardWhich = 'turn';
         }
-        CARD_NAMES.forEach((name) => {
+        CARD_TOGGLE_NAMES.forEach((name) => {
             const box = CARD_ON_NAMES[name];
             this._write(box, t(CARD_NAME_WORDS[name]));
             this._setSelected(box, c.cardOn(name) === true);
             this._setEnabled(box, cards && !(isStock && name === 'speed') && c.cardOn(name) !== null);
         });
-        const preset = CARD_PRESETS.indexOf(c.cardPreset());
-        this._writeCell(CARD_PRESET_NAME, 'HeaderText', t('Dashboard'), 'Text');
-        CARD_PRESETS.forEach((name, row) =>
-            this._writeCell(CARD_PRESET_NAME, 'ItemText', t(CARD_PRESET_WORDS[name]), 'Text', row));
-        this._writeCell(CARD_PRESET_NAME, 'SelectedItem', Math.max(preset, 0), 'UInt');
-        this._setEnabled(CARD_PRESET_NAME, cards && preset >= 0);
-        const which = Math.max(CARD_NAMES.indexOf(this._cardWhich), 0);
-        this._writeCell(CARD_WHICH_NAME, 'HeaderText', t('Adjust card'), 'Text');
-        CARD_NAMES.forEach((name, row) =>
-            this._writeCell(CARD_WHICH_NAME, 'ItemText', t(CARD_NAME_WORDS[name]), 'Text', row));
-        this._writeCell(CARD_WHICH_NAME, 'SelectedItem', which, 'UInt');
+        this._writeDropDown(CARD_PRESET_NAME, t('Dashboard'),
+            CARD_PRESETS.map((name) => t(CARD_PRESET_WORDS[name])), CARD_PRESETS.indexOf(c.cardPreset()));
+        this._setEnabled(CARD_PRESET_NAME, cards && CARD_PRESETS.indexOf(c.cardPreset()) >= 0);
+        this._writeDropDown(CARD_WHICH_NAME, t('Adjust card'),
+            CARD_NAMES.map((name) => t(CARD_NAME_WORDS[name])), Math.max(CARD_NAMES.indexOf(this._cardWhich), 0));
         this._setEnabled(CARD_WHICH_NAME, cards);
         this._write(CARD_AT_NAME, c.cardAtText());
         const at = c.cardOffset(this._cardWhich);
@@ -717,11 +719,19 @@ class WazeClusterApp extends OnlineApp {
         }
         this._write(LOGS_SAVE, t('Save logs'));
         this._write(LOGS_STATUS, this._logs.statusText());
+        const url = this._logs.url();
         this._write(LOGS_URL, this._logs.urlText());
         this._setEnabled(LOGS_SAVE, this._logs.canSave());
         const rows = this._logs.rows();
-        LOGS_ROW_NAMES.forEach((name, i) => this._write(name, oneRow(rows[i])));
-        this._showQr(this._logs.url());
+        LOGS_ROW_NAMES.forEach((name, i) => {
+            const text = oneRow(rows[i]);
+            this._write(name, text);
+            this._setVisibleComp(name, text !== '');
+        });
+        this._setVisibleComp(LOGS_QR, !!url);
+        if (url) {
+            this._showQr(url);
+        }
     }
 
     /* Writes url's QR code (none: a blank square) as a new file and shows it,

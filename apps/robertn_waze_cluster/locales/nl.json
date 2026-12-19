@@ -8,7 +8,6 @@
     "nl_BE"
   ],
   "words": {
-    "General": "Algemeen",
     "Logs": "Logs",
     "Restart head unit": "Headunit herstarten",
     "Hide BMW's turn box": "BMW-afslaginfo verbergen",
@@ -66,8 +65,6 @@
     "Save failed": "Opslaan mislukt",
     "Waze on cluster": "Waze in instrumentpaneel",
     "Show on": "Tonen in",
-    "Cluster": "Paneel",
-    "HUD (experimental)": "HUD (experimenteel)",
     "HUD": "HUD",
     "HUD map: {0}": "Kaart in HUD: {0}",
     "Showing": "Wordt getoond",
@@ -91,7 +88,6 @@
     "2.4 GHz": "2,4 GHz",
     "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "Het geluid kan wegvallen. Zet Wi-Fi op je iPhone uit en weer aan.",
     "Own settings for this driver": "Eigen instellingen voor deze bestuurder",
-    "Full view": "Volledig beeld",
     "Original": "Origineel",
     "Full panel": "Volledig paneel",
     "Mode: {0}": "Modus: {0}",
@@ -117,6 +113,12 @@
     "Attention camera": "Aandachtscamera",
     "Both": "Beide",
     "At: {0}": "Positie: {0}",
-    "Reset card": "Kaart resetten"
+    "Reset card": "Kaart resetten",
+    "Map mode": "Map mode",
+    "HUD mode": "HUD mode",
+    "Projection": "Projection",
+    "Display & diagnostics": "Display & diagnostics",
+    "System status": "System status",
+    "BC widget": "BC widget"
   }
 }

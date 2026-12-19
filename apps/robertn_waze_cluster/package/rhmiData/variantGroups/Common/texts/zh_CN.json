@@ -1,4 +1,6 @@
 {
-  "SID_WOC_TITLE": "仪表盘显示",
-  "SID_WOC_LOGS": "日志"
+  "SID_WOC_TITLE": "流光投屏",
+  "SID_WOC_LOGS": "运行日志与导出",
+  "SID_WOC_CARDS": "仪表卡片设置",
+  "SID_WOC_HUD": "HUD 显示设置"
 }

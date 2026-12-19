@@ -6,7 +6,6 @@
     "fi_FI"
   ],
   "words": {
-    "General": "Yleiset",
     "Logs": "Lokit",
     "Restart head unit": "Käynnistä pääyksikkö uudelleen",
     "Hide BMW's turn box": "Piilota BMW:n kääntymisohje",
@@ -64,8 +63,6 @@
     "Save failed": "Tallennus epäonnistui",
     "Waze on cluster": "Waze mittaristossa",
     "Show on": "Näytä",
-    "Cluster": "Mittaristo",
-    "HUD (experimental)": "HUD (kokeellinen)",
     "HUD": "HUD",
     "HUD map: {0}": "HUD-kartta: {0}",
     "Showing": "Näytetään",
@@ -89,7 +86,6 @@
     "2.4 GHz": "2,4 GHz",
     "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "Ääni voi katkeilla. Laita iPhonen Wi-Fi pois ja takaisin päälle.",
     "Own settings for this driver": "Omat asetukset tälle kuljettajalle",
-    "Full view": "Koko näkymä",
     "Original": "Alkuperäinen",
     "Full panel": "Koko paneeli",
     "Mode: {0}": "Tila: {0}",
@@ -115,6 +111,12 @@
     "Attention camera": "Tarkkaavaisuuskamera",
     "Both": "Molemmat",
     "At: {0}": "Sijainti: {0}",
-    "Reset card": "Palauta kortti"
+    "Reset card": "Palauta kortti",
+    "Map mode": "Map mode",
+    "HUD mode": "HUD mode",
+    "Projection": "Projection",
+    "Display & diagnostics": "Display & diagnostics",
+    "System status": "System status",
+    "BC widget": "BC widget"
   }
 }

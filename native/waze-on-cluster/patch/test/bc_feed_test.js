@@ -44,16 +44,13 @@ function ok(name, cond) {
     sm.onStalk({ operationColumnStalks: 0x00 }, 6201);
     ok('long press > 1200ms is ignored', sm.state().page === 'media');
 
-    /* Short presses: media -> energy -> off -> trip */
+    /* Short presses: media -> energy -> trip (no blank off page) */
     sm.onStalk({ operationColumnStalks: 0x40 }, 7000);
     sm.onStalk({ operationColumnStalks: 0x00 }, 7150);
     ok('cycles media -> energy', sm.state().page === 'energy');
     sm.onStalk({ operationColumnStalks: 0x40 }, 7500);
     sm.onStalk({ operationColumnStalks: 0x00 }, 7650);
-    ok('cycles energy -> off', sm.state().page === 'off');
-    sm.onStalk({ operationColumnStalks: 0x40 }, 8000);
-    sm.onStalk({ operationColumnStalks: 0x00 }, 8150);
-    ok('cycles off -> trip', sm.state().page === 'trip');
+    ok('cycles energy -> trip', sm.state().page === 'trip');
     sm.dispose();
 })();
 
@@ -111,22 +108,42 @@ function ok(name, cond) {
         rm2.pos_s === 8 && rm2.dur_s === 248 && rm3.playing === 1);
 })();
 
-/* 3. Throttling <= 1 Hz for data updates */
+/* 3. Throttling <= 5 Hz (THROTTLE_MS=200) for real-time energy widget */
 (function () {
     var emits = 0;
     var sm = bc.createStateMachine('trip', function () { emits++; });
     sm.updateData({ range_km: 400 }, 10000);
-    sm.updateData({ range_km: 399 }, 10200);
-    sm.updateData({ range_km: 398 }, 10400);
-    ok('rapid data updates throttled to 1 immediate emit within 1s window', emits === 1);
-    sm.updateData({ range_km: 397 }, 11100);
-    ok('next update >= 1000ms emits immediately', emits === 2);
+    sm.updateData({ range_km: 399 }, 10050);
+    sm.updateData({ range_km: 398 }, 10120);
+    ok('rapid data updates throttled to 1 immediate emit within 200ms window', emits === 1);
+    sm.updateData({ range_km: 397 }, 10250);
+    ok('next update >= 200ms emits immediately', emits === 2);
 
     var shared = bc.formatSharedFile(sm.state());
     ok('formatSharedFile emits key=value lines',
         shared.indexOf('page=trip\n') >= 0 && shared.indexOf('range_km=397\n') >= 0 &&
         shared.indexOf('cover_rev=0\n') >= 0);
     sm.dispose();
+})();
+
+/* 4. FES + Climate2 + aux pure SOME/IP energy model */
+(function () {
+    var stopped = bc.computeFesEnergy({ speedKmh: 0, rpm: 0, trqNm: 0, pwrKw: 0, crankNm: 0, effMode: 32, acCompRaw: 127 });
+    ok('stopped returns 0 kWh/100km and 0 bars', stopped.inst_elec_x10 === 0 && stopped.drive_pct === 0 && stopped.recup_pct === 0);
+
+    var drive = bc.computeFesEnergy({ speedKmh: 50, rpm: 3000, trqNm: 30, pwrKw: 10, crankNm: 30, effMode: 264, acCompRaw: 0 });
+    /* driveKw = 10/0.85 = 11.76, aux = 0.4 -> 12.16 kW @ 50 km/h = 24.3 kWh/100km */
+    ok('drive overrides stale effMode=264 and computes kWh/100km',
+        drive.recup_pct === 0 && drive.drive_pct > 0 && drive.inst_elec_x10 === 243);
+
+    var withAc = bc.computeFesEnergy({ speedKmh: 50, rpm: 3000, trqNm: 30, pwrKw: 10, crankNm: 30, effMode: 288, acCompRaw: 254 });
+    /* adds 3.5 kW AC -> 15.66 kW @ 50 km/h = 31.3 kWh/100km */
+    ok('Climate2 AC compressor load adds to total consumption',
+        withAc.inst_elec_x10 === 313 && withAc.inst_elec_x10 > drive.inst_elec_x10);
+
+    var regen = bc.computeFesEnergy({ speedKmh: 30, rpm: 1500, trqNm: 0, pwrKw: 0, crankNm: -19, effMode: 264, acCompRaw: 0 });
+    ok('regen sets inst_elec_x10=0 and recup_pct from 0.5 Nm/bit crank torque',
+        regen.inst_elec_x10 === 0 && regen.drive_pct === 0 && regen.recup_pct === 15);
 })();
 
 /* 4. Cover art single/multi-chunk reassembly and deduplication */
@@ -154,7 +171,10 @@ function ok(name, cond) {
         !mid && fin && cm.rev() === 2 && Buffer.compare(fs.readFileSync(tmpCover), full2) === 0);
 
     cm.feedCoverArt({ coverArt: Buffer.alloc(0), totalSize: 0 }, 1300);
-    ok('empty coverArt (totalSize=0) clears cover file and resets rev',
+    ok('transient empty coverArt keeps cover intact (anti-flicker)',
+        cm.rev() === 2 && fs.existsSync(tmpCover));
+    cm.clearCover(1350);
+    ok('explicit clearCover removes file and resets rev',
         cm.rev() === 0 && !fs.existsSync(tmpCover));
     try { if (fs.existsSync(tmpCover)) fs.unlinkSync(tmpCover); } catch (e) {}
 })();

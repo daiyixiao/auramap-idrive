@@ -6,7 +6,6 @@
     "th_TH"
   ],
   "words": {
-    "General": "ทั่วไป",
     "Logs": "ล็อก",
     "Restart head unit": "รีสตาร์ทเฮดยูนิต",
     "Hide BMW's turn box": "ซ่อนกล่องบอกทางเลี้ยวของ BMW",
@@ -64,8 +63,6 @@
     "Save failed": "บันทึกไม่สำเร็จ",
     "Waze on cluster": "Waze บนหน้าปัด",
     "Show on": "แสดงบน",
-    "Cluster": "หน้าปัด",
-    "HUD (experimental)": "HUD (ทดลอง)",
     "HUD": "HUD",
     "HUD map: {0}": "แผนที่บน HUD: {0}",
     "Showing": "กำลังแสดง",
@@ -89,7 +86,6 @@
     "2.4 GHz": "2.4 GHz",
     "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "เสียงอาจขาดหาย ให้ปิดแล้วเปิด Wi-Fi บน iPhone",
     "Own settings for this driver": "การตั้งค่าเฉพาะสำหรับผู้ขับขี่คนนี้",
-    "Full view": "มุมมองเต็ม",
     "Original": "แบบเดิม",
     "Full panel": "แผงเต็ม",
     "Mode: {0}": "โหมด: {0}",
@@ -115,6 +111,12 @@
     "Attention camera": "กล้องตรวจจับความสนใจ",
     "Both": "ทั้งสอง",
     "At: {0}": "ตำแหน่ง: {0}",
-    "Reset card": "รีเซ็ตการ์ด"
+    "Reset card": "รีเซ็ตการ์ด",
+    "Map mode": "Map mode",
+    "HUD mode": "HUD mode",
+    "Projection": "Projection",
+    "Display & diagnostics": "Display & diagnostics",
+    "System status": "System status",
+    "BC widget": "BC widget"
   }
 }

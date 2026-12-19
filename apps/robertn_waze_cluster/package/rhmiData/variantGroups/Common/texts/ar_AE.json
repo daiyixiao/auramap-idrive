@@ -1,4 +1,6 @@
 {
   "SID_WOC_TITLE": "Waze على لوحة العدادات",
-  "SID_WOC_LOGS": "السجلات"
+  "SID_WOC_LOGS": "السجلات",
+  "SID_WOC_CARDS": "البطاقات",
+  "SID_WOC_HUD": "HUD"
 }

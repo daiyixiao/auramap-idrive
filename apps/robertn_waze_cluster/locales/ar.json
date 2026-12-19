@@ -6,7 +6,6 @@
     "ar_AE"
   ],
   "words": {
-    "General": "عام",
     "Logs": "السجلات",
     "Restart head unit": "إعادة تشغيل الوحدة الرئيسية",
     "Hide BMW's turn box": "إخفاء مربع الانعطاف من BMW",
@@ -64,8 +63,6 @@
     "Save failed": "فشل الحفظ",
     "Waze on cluster": "Waze على لوحة العدادات",
     "Show on": "عرض على",
-    "Cluster": "لوحة العدادات",
-    "HUD (experimental)": "HUD (تجريبي)",
     "HUD": "HUD",
     "HUD map: {0}": "خريطة HUD: {0}",
     "Showing": "معروضة",
@@ -89,7 +86,6 @@
     "2.4 GHz": "2.4 GHz",
     "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "قد ينقطع الصوت. على iPhone، أوقف Wi-Fi ثم شغّله.",
     "Own settings for this driver": "إعدادات خاصة لهذا السائق",
-    "Full view": "عرض كامل",
     "Original": "أصلي",
     "Full panel": "اللوحة الكاملة",
     "Mode: {0}": "الوضع: {0}",
@@ -115,6 +111,12 @@
     "Attention camera": "كاميرا الانتباه",
     "Both": "كلاهما",
     "At: {0}": "الموضع: {0}",
-    "Reset card": "إعادة ضبط البطاقة"
+    "Reset card": "إعادة ضبط البطاقة",
+    "Map mode": "Map mode",
+    "HUD mode": "HUD mode",
+    "Projection": "Projection",
+    "Display & diagnostics": "Display & diagnostics",
+    "System status": "System status",
+    "BC widget": "BC widget"
   }
 }

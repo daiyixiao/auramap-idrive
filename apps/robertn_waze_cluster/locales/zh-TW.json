@@ -8,7 +8,6 @@
     "zh_yue_Hant_CN"
   ],
   "words": {
-    "General": "一般",
     "Logs": "記錄檔",
     "Restart head unit": "重新啟動主機",
     "Hide BMW's turn box": "隱藏 BMW 轉向提示",
@@ -66,8 +65,6 @@
     "Save failed": "儲存失敗",
     "Waze on cluster": "Waze 儀表板顯示",
     "Show on": "顯示位置",
-    "Cluster": "儀表板",
-    "HUD (experimental)": "HUD（實驗性）",
     "HUD": "HUD",
     "HUD map: {0}": "HUD 地圖：{0}",
     "Showing": "正在顯示",
@@ -91,7 +88,6 @@
     "2.4 GHz": "2.4 GHz",
     "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "音訊可能中斷。請在 iPhone 上關閉再開啟 Wi-Fi。",
     "Own settings for this driver": "此駕駛的專屬設定",
-    "Full view": "全螢幕視圖",
     "Original": "原廠",
     "Full panel": "全螢幕面板",
     "Mode: {0}": "模式：{0}",
@@ -117,6 +113,12 @@
     "Attention camera": "注意力攝影機",
     "Both": "兩者都有",
     "At: {0}": "位置：{0}",
-    "Reset card": "重設卡片"
+    "Reset card": "重設卡片",
+    "System status": "系統狀態",
+    "BC widget": "右側小工具",
+    "Map mode": "地圖模式",
+    "HUD mode": "HUD 模式",
+    "Projection": "投影設定",
+    "Display & diagnostics": "顯示與診斷"
   }
 }

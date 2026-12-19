@@ -153,7 +153,8 @@ const MOVES = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
 const CARD_PRESETS = ['none', 'm', 'camera', 'both'];
 const CARD_PRESET_WORDS = { none: 'No badge', m: 'M badge', camera: 'Attention camera', both: 'Both' };
 const CARD_NAMES = ['speed', 'turn', 'trip'];
-const CARD_NAME_WORDS = { speed: 'Speed card', turn: 'Turn card', trip: 'Trip bar' };
+const CARD_TOGGLE_NAMES = ['speed', 'turn', 'trip', 'bc'];
+const CARD_NAME_WORDS = { speed: 'Speed card', turn: 'Turn card', trip: 'Trip bar', bc: 'BC widget' };
 const CARD_OFFSET_KEYS = {
     speed: ['speed_pod_dx', 'speed_pod_dy'],
     turn: ['turn_pod_dx', 'turn_pod_dy'],
@@ -668,7 +669,7 @@ class WazeClusterControl extends EventEmitter {
         this._sendLayout({ layout_preset: name });
     }
     setCardOn(name, on) {
-        if (!CARD_NAMES.includes(name) || !this.canChangeCards() || this.cardOn(name) === on) {
+        if (!CARD_TOGGLE_NAMES.includes(name) || !this.canChangeCards() || this.cardOn(name) === on) {
             return;
         }
         this._sendLayout({ [`card_${name}`]: on ? 1 : 0 });
@@ -1464,5 +1465,5 @@ module.exports = {
     RENDER_PATH, PATCH_PATH, PENDING_PATH, AA_PENDING_PATH, BOOT_ID_PATH,
     SIZE, SAFE, ZOOM_STEP, RESTART_FAILED, SHOWN_ON, HUD_SIZE_STEPS,
     FULLVIEW_MODES, FULLVIEW_MODE_WORDS, FULLVIEW_COMPAT_WORDS, FULLVIEW_SCALE_STEP, FULLVIEW_MOVE_PX,
-    CARD_PRESETS, CARD_PRESET_WORDS, CARD_NAMES, CARD_NAME_WORDS, CARD_MOVE_PX
+    CARD_PRESETS, CARD_PRESET_WORDS, CARD_NAMES, CARD_TOGGLE_NAMES, CARD_NAME_WORDS, CARD_MOVE_PX
 };

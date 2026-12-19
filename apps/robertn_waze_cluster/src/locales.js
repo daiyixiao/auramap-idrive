@@ -10,7 +10,6 @@ module.exports = [
    "ar_AE"
   ],
   "words": {
-   "General": "عام",
    "Logs": "السجلات",
    "Restart head unit": "إعادة تشغيل الوحدة الرئيسية",
    "Hide BMW's turn box": "إخفاء مربع الانعطاف من BMW",
@@ -68,8 +67,6 @@ module.exports = [
    "Save failed": "فشل الحفظ",
    "Waze on cluster": "Waze على لوحة العدادات",
    "Show on": "عرض على",
-   "Cluster": "لوحة العدادات",
-   "HUD (experimental)": "HUD (تجريبي)",
    "HUD": "HUD",
    "HUD map: {0}": "خريطة HUD: {0}",
    "Showing": "معروضة",
@@ -93,7 +90,6 @@ module.exports = [
    "2.4 GHz": "2.4 GHz",
    "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "قد ينقطع الصوت. على iPhone، أوقف Wi-Fi ثم شغّله.",
    "Own settings for this driver": "إعدادات خاصة لهذا السائق",
-   "Full view": "عرض كامل",
    "Original": "أصلي",
    "Full panel": "اللوحة الكاملة",
    "Mode: {0}": "الوضع: {0}",
@@ -119,7 +115,13 @@ module.exports = [
    "Attention camera": "كاميرا الانتباه",
    "Both": "كلاهما",
    "At: {0}": "الموضع: {0}",
-   "Reset card": "إعادة ضبط البطاقة"
+   "Reset card": "إعادة ضبط البطاقة",
+   "Map mode": "Map mode",
+   "HUD mode": "HUD mode",
+   "Projection": "Projection",
+   "Display & diagnostics": "Display & diagnostics",
+   "System status": "System status",
+   "BC widget": "BC widget"
   }
  },
  {
@@ -131,7 +133,6 @@ module.exports = [
    "cs_CZ"
   ],
   "words": {
-   "General": "Obecné",
    "Logs": "Protokoly",
    "Restart head unit": "Restartovat hlavní jednotku",
    "Hide BMW's turn box": "Skrýt okno odbočení BMW",
@@ -189,8 +190,6 @@ module.exports = [
    "Save failed": "Uložení selhalo",
    "Waze on cluster": "Waze na přístrojovém štítu",
    "Show on": "Zobrazit na",
-   "Cluster": "Štít",
-   "HUD (experimental)": "HUD (experimentální)",
    "HUD": "HUD",
    "HUD map: {0}": "Mapa na HUD: {0}",
    "Showing": "Zobrazuje se",
@@ -214,7 +213,6 @@ module.exports = [
    "2.4 GHz": "2,4 GHz",
    "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "Zvuk se může přerušovat. Na iPhonu vypněte a zapněte Wi-Fi.",
    "Own settings for this driver": "Vlastní nastavení pro tohoto řidiče",
-   "Full view": "Celé zobrazení",
    "Original": "Původní",
    "Full panel": "Celý panel",
    "Mode: {0}": "Režim: {0}",
@@ -240,7 +238,13 @@ module.exports = [
    "Attention camera": "Kamera pozornosti",
    "Both": "Obojí",
    "At: {0}": "Poloha: {0}",
-   "Reset card": "Obnovit kartu"
+   "Reset card": "Obnovit kartu",
+   "Map mode": "Map mode",
+   "HUD mode": "HUD mode",
+   "Projection": "Projection",
+   "Display & diagnostics": "Display & diagnostics",
+   "System status": "System status",
+   "BC widget": "BC widget"
   }
  },
  {
@@ -252,7 +256,6 @@ module.exports = [
    "da_DK"
   ],
   "words": {
-   "General": "Generelt",
    "Logs": "Logfiler",
    "Restart head unit": "Genstart hovedenhed",
    "Hide BMW's turn box": "Skjul BMW's svinganvisning",
@@ -310,8 +313,6 @@ module.exports = [
    "Save failed": "Kunne ikke gemme",
    "Waze on cluster": "Waze i instrumentpanelet",
    "Show on": "Vis i",
-   "Cluster": "Instrumentpanel",
-   "HUD (experimental)": "HUD (eksperimentel)",
    "HUD": "HUD",
    "HUD map: {0}": "Kort i HUD: {0}",
    "Showing": "Vises",
@@ -335,7 +336,6 @@ module.exports = [
    "2.4 GHz": "2,4 GHz",
    "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "Lyden kan falde ud. Slå Wi-Fi fra og til på din iPhone.",
    "Own settings for this driver": "Egne indstillinger for denne fører",
-   "Full view": "Fuld visning",
    "Original": "Original",
    "Full panel": "Fuld panel",
    "Mode: {0}": "Tilstand: {0}",
@@ -361,7 +361,13 @@ module.exports = [
    "Attention camera": "Opmærksomhedskamera",
    "Both": "Begge",
    "At: {0}": "Placering: {0}",
-   "Reset card": "Nulstil kort"
+   "Reset card": "Nulstil kort",
+   "Map mode": "Map mode",
+   "HUD mode": "HUD mode",
+   "Projection": "Projection",
+   "Display & diagnostics": "Display & diagnostics",
+   "System status": "System status",
+   "BC widget": "BC widget"
   }
  },
  {
@@ -373,7 +379,6 @@ module.exports = [
    "de_DE"
   ],
   "words": {
-   "General": "Allgemein",
    "Logs": "Protokolle",
    "Restart head unit": "Headunit neu starten",
    "Hide BMW's turn box": "BMW-Abbiegehinweis ausblenden",
@@ -431,8 +436,6 @@ module.exports = [
    "Save failed": "Speichern fehlgeschlagen",
    "Waze on cluster": "Waze im Kombiinstrument",
    "Show on": "Anzeigen auf",
-   "Cluster": "Kombi",
-   "HUD (experimental)": "HUD (experimentell)",
    "HUD": "HUD",
    "HUD map: {0}": "Karte im HUD: {0}",
    "Showing": "Wird angezeigt",
@@ -456,7 +459,6 @@ module.exports = [
    "2.4 GHz": "2,4 GHz",
    "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "Der Ton kann aussetzen. Am iPhone WLAN aus- und wieder einschalten.",
    "Own settings for this driver": "Eigene Einstellungen für diesen Fahrer",
-   "Full view": "Vollbild",
    "Original": "Original",
    "Full panel": "Ganzes Display",
    "Mode: {0}": "Modus: {0}",
@@ -482,7 +484,13 @@ module.exports = [
    "Attention camera": "Aufmerksamkeitskamera",
    "Both": "Beides",
    "At: {0}": "Position: {0}",
-   "Reset card": "Karte zurücksetzen"
+   "Reset card": "Karte zurücksetzen",
+   "Map mode": "Map mode",
+   "HUD mode": "HUD mode",
+   "Projection": "Projection",
+   "Display & diagnostics": "Display & diagnostics",
+   "System status": "System status",
+   "BC widget": "BC widget"
   }
  },
  {
@@ -494,7 +502,6 @@ module.exports = [
    "el_GR"
   ],
   "words": {
-   "General": "Γενικά",
    "Logs": "Αρχεία καταγραφής",
    "Restart head unit": "Επανεκκίνηση μονάδας",
    "Hide BMW's turn box": "Απόκρυψη οδηγιών στροφής BMW",
@@ -552,8 +559,6 @@ module.exports = [
    "Save failed": "Η αποθήκευση απέτυχε",
    "Waze on cluster": "Waze στα όργανα",
    "Show on": "Εμφάνιση σε",
-   "Cluster": "Όργανα",
-   "HUD (experimental)": "HUD (πειραματικό)",
    "HUD": "HUD",
    "HUD map: {0}": "Χάρτης στο HUD: {0}",
    "Showing": "Εμφανίζεται",
@@ -577,7 +582,6 @@ module.exports = [
    "2.4 GHz": "2,4 GHz",
    "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "Ο ήχος μπορεί να διακόπτεται. Στο iPhone, απενεργοποιήστε και ενεργοποιήστε ξανά το Wi-Fi.",
    "Own settings for this driver": "Δικές ρυθμίσεις για αυτόν τον οδηγό",
-   "Full view": "Πλήρης προβολή",
    "Original": "Αρχικό",
    "Full panel": "Πλήρης οθόνη",
    "Mode: {0}": "Λειτουργία: {0}",
@@ -603,7 +607,13 @@ module.exports = [
    "Attention camera": "Κάμερα προσοχής",
    "Both": "Και τα δύο",
    "At: {0}": "Θέση: {0}",
-   "Reset card": "Επαναφορά κάρτας"
+   "Reset card": "Επαναφορά κάρτας",
+   "Map mode": "Map mode",
+   "HUD mode": "HUD mode",
+   "Projection": "Projection",
+   "Display & diagnostics": "Display & diagnostics",
+   "System status": "System status",
+   "BC widget": "BC widget"
   }
  },
  {
@@ -615,7 +625,6 @@ module.exports = [
    "es_MX"
   ],
   "words": {
-   "General": "General",
    "Logs": "Registros",
    "Restart head unit": "Reiniciar unidad principal",
    "Hide BMW's turn box": "Ocultar indicación de giro de BMW",
@@ -673,8 +682,6 @@ module.exports = [
    "Save failed": "Error al guardar",
    "Waze on cluster": "Waze en el tablero",
    "Show on": "Mostrar en",
-   "Cluster": "Tablero",
-   "HUD (experimental)": "HUD (experimental)",
    "HUD": "HUD",
    "HUD map: {0}": "Mapa en el HUD: {0}",
    "Showing": "Mostrándose",
@@ -698,7 +705,6 @@ module.exports = [
    "2.4 GHz": "2.4 GHz",
    "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "El audio puede cortarse. En tu iPhone, desactiva y vuelve a activar el Wi-Fi.",
    "Own settings for this driver": "Configuración propia para este conductor",
-   "Full view": "Vista completa",
    "Original": "Original",
    "Full panel": "Panel completo",
    "Mode: {0}": "Modo: {0}",
@@ -724,7 +730,13 @@ module.exports = [
    "Attention camera": "Cámara de atención",
    "Both": "Ambos",
    "At: {0}": "Posición: {0}",
-   "Reset card": "Restablecer tarjeta"
+   "Reset card": "Restablecer tarjeta",
+   "Map mode": "Map mode",
+   "HUD mode": "HUD mode",
+   "Projection": "Projection",
+   "Display & diagnostics": "Display & diagnostics",
+   "System status": "System status",
+   "BC widget": "BC widget"
   }
  },
  {
@@ -736,7 +748,6 @@ module.exports = [
    "es_ES"
   ],
   "words": {
-   "General": "General",
    "Logs": "Registros",
    "Restart head unit": "Reiniciar unidad principal",
    "Hide BMW's turn box": "Ocultar indicación de giro de BMW",
@@ -794,8 +805,6 @@ module.exports = [
    "Save failed": "Error al guardar",
    "Waze on cluster": "Waze en el cuadro",
    "Show on": "Mostrar en",
-   "Cluster": "Cuadro",
-   "HUD (experimental)": "HUD (experimental)",
    "HUD": "HUD",
    "HUD map: {0}": "Mapa en el HUD: {0}",
    "Showing": "Mostrándose",
@@ -819,7 +828,6 @@ module.exports = [
    "2.4 GHz": "2,4 GHz",
    "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "El audio puede cortarse. En tu iPhone, desactiva y vuelve a activar la Wi-Fi.",
    "Own settings for this driver": "Ajustes propios para este conductor",
-   "Full view": "Vista completa",
    "Original": "Original",
    "Full panel": "Panel completo",
    "Mode: {0}": "Modo: {0}",
@@ -845,7 +853,13 @@ module.exports = [
    "Attention camera": "Cámara de atención",
    "Both": "Ambos",
    "At: {0}": "Posición: {0}",
-   "Reset card": "Restablecer tarjeta"
+   "Reset card": "Restablecer tarjeta",
+   "Map mode": "Map mode",
+   "HUD mode": "HUD mode",
+   "Projection": "Projection",
+   "Display & diagnostics": "Display & diagnostics",
+   "System status": "System status",
+   "BC widget": "BC widget"
   }
  },
  {
@@ -857,7 +871,6 @@ module.exports = [
    "fi_FI"
   ],
   "words": {
-   "General": "Yleiset",
    "Logs": "Lokit",
    "Restart head unit": "Käynnistä pääyksikkö uudelleen",
    "Hide BMW's turn box": "Piilota BMW:n kääntymisohje",
@@ -915,8 +928,6 @@ module.exports = [
    "Save failed": "Tallennus epäonnistui",
    "Waze on cluster": "Waze mittaristossa",
    "Show on": "Näytä",
-   "Cluster": "Mittaristo",
-   "HUD (experimental)": "HUD (kokeellinen)",
    "HUD": "HUD",
    "HUD map: {0}": "HUD-kartta: {0}",
    "Showing": "Näytetään",
@@ -940,7 +951,6 @@ module.exports = [
    "2.4 GHz": "2,4 GHz",
    "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "Ääni voi katkeilla. Laita iPhonen Wi-Fi pois ja takaisin päälle.",
    "Own settings for this driver": "Omat asetukset tälle kuljettajalle",
-   "Full view": "Koko näkymä",
    "Original": "Alkuperäinen",
    "Full panel": "Koko paneeli",
    "Mode: {0}": "Tila: {0}",
@@ -966,7 +976,13 @@ module.exports = [
    "Attention camera": "Tarkkaavaisuuskamera",
    "Both": "Molemmat",
    "At: {0}": "Sijainti: {0}",
-   "Reset card": "Palauta kortti"
+   "Reset card": "Palauta kortti",
+   "Map mode": "Map mode",
+   "HUD mode": "HUD mode",
+   "Projection": "Projection",
+   "Display & diagnostics": "Display & diagnostics",
+   "System status": "System status",
+   "BC widget": "BC widget"
   }
  },
  {
@@ -978,7 +994,6 @@ module.exports = [
    "fr_CA"
   ],
   "words": {
-   "General": "Général",
    "Logs": "Journaux",
    "Restart head unit": "Redémarrer le système",
    "Hide BMW's turn box": "Masquer le guidage BMW",
@@ -1036,8 +1051,6 @@ module.exports = [
    "Save failed": "Échec de l'enregistrement",
    "Waze on cluster": "Waze au combiné",
    "Show on": "Afficher sur",
-   "Cluster": "Combiné",
-   "HUD (experimental)": "HUD (expérimental)",
    "HUD": "HUD",
    "HUD map: {0}": "Carte sur le HUD : {0}",
    "Showing": "Affichée",
@@ -1061,7 +1074,6 @@ module.exports = [
    "2.4 GHz": "2,4 GHz",
    "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "Le son peut se couper. Sur votre iPhone, désactivez puis réactivez le Wi-Fi.",
    "Own settings for this driver": "Réglages propres à ce conducteur",
-   "Full view": "Vue plein écran",
    "Original": "D'origine",
    "Full panel": "Panneau complet",
    "Mode: {0}": "Mode : {0}",
@@ -1087,7 +1099,13 @@ module.exports = [
    "Attention camera": "Caméra d'attention",
    "Both": "Les deux",
    "At: {0}": "Position : {0}",
-   "Reset card": "Réinitialiser la carte"
+   "Reset card": "Réinitialiser la carte",
+   "Map mode": "Map mode",
+   "HUD mode": "HUD mode",
+   "Projection": "Projection",
+   "Display & diagnostics": "Display & diagnostics",
+   "System status": "System status",
+   "BC widget": "BC widget"
   }
  },
  {
@@ -1099,7 +1117,6 @@ module.exports = [
    "fr_FR"
   ],
   "words": {
-   "General": "Général",
    "Logs": "Journaux",
    "Restart head unit": "Redémarrer le système",
    "Hide BMW's turn box": "Masquer le guidage BMW",
@@ -1157,8 +1174,6 @@ module.exports = [
    "Save failed": "Échec de l'enregistrement",
    "Waze on cluster": "Waze au combiné",
    "Show on": "Afficher sur",
-   "Cluster": "Combiné",
-   "HUD (experimental)": "HUD (expérimental)",
    "HUD": "HUD",
    "HUD map: {0}": "Carte sur le HUD : {0}",
    "Showing": "Affichée",
@@ -1182,7 +1197,6 @@ module.exports = [
    "2.4 GHz": "2,4 GHz",
    "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "Le son peut se couper. Sur votre iPhone, désactivez puis réactivez le Wi-Fi.",
    "Own settings for this driver": "Réglages propres à ce conducteur",
-   "Full view": "Vue plein écran",
    "Original": "D'origine",
    "Full panel": "Panneau complet",
    "Mode: {0}": "Mode : {0}",
@@ -1208,7 +1222,13 @@ module.exports = [
    "Attention camera": "Caméra d'attention",
    "Both": "Les deux",
    "At: {0}": "Position : {0}",
-   "Reset card": "Réinitialiser la carte"
+   "Reset card": "Réinitialiser la carte",
+   "Map mode": "Map mode",
+   "HUD mode": "HUD mode",
+   "Projection": "Projection",
+   "Display & diagnostics": "Display & diagnostics",
+   "System status": "System status",
+   "BC widget": "BC widget"
   }
  },
  {
@@ -1220,7 +1240,6 @@ module.exports = [
    "he_IL"
   ],
   "words": {
-   "General": "כללי",
    "Logs": "יומנים",
    "Restart head unit": "הפעלה מחדש של המערכת",
    "Hide BMW's turn box": "הסתרת תיבת הפניות של BMW",
@@ -1278,8 +1297,6 @@ module.exports = [
    "Save failed": "השמירה נכשלה",
    "Waze on cluster": "Waze בלוח המחוונים",
    "Show on": "הצגה על",
-   "Cluster": "לוח המחוונים",
-   "HUD (experimental)": "HUD (ניסיוני)",
    "HUD": "HUD",
    "HUD map: {0}": "מפה ב-HUD: {0}",
    "Showing": "מוצגת",
@@ -1303,7 +1320,6 @@ module.exports = [
    "2.4 GHz": "2.4 GHz",
    "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "השמע עלול להיקטע. ב-iPhone, כבו את ה-Wi-Fi והפעילו אותו מחדש.",
    "Own settings for this driver": "הגדרות נפרדות לנהג זה",
-   "Full view": "תצוגה מלאה",
    "Original": "מקורי",
    "Full panel": "פאנל מלא",
    "Mode: {0}": "מצב: {0}",
@@ -1329,7 +1345,13 @@ module.exports = [
    "Attention camera": "מצלמת קשב",
    "Both": "שניהם",
    "At: {0}": "מיקום: {0}",
-   "Reset card": "איפוס כרטיס"
+   "Reset card": "איפוס כרטיס",
+   "Map mode": "Map mode",
+   "HUD mode": "HUD mode",
+   "Projection": "Projection",
+   "Display & diagnostics": "Display & diagnostics",
+   "System status": "System status",
+   "BC widget": "BC widget"
   }
  },
  {
@@ -1341,7 +1363,6 @@ module.exports = [
    "hu_HU"
   ],
   "words": {
-   "General": "Általános",
    "Logs": "Naplók",
    "Restart head unit": "Fejegység újraindítása",
    "Hide BMW's turn box": "BMW navigációs ablak elrejtése",
@@ -1399,8 +1420,6 @@ module.exports = [
    "Save failed": "Sikertelen mentés",
    "Waze on cluster": "Waze a műszerfalon",
    "Show on": "Megjelenítés",
-   "Cluster": "Műszerfal",
-   "HUD (experimental)": "HUD (kísérleti)",
    "HUD": "HUD",
    "HUD map: {0}": "Térkép a HUD-on: {0}",
    "Showing": "Megjelenítve",
@@ -1424,7 +1443,6 @@ module.exports = [
    "2.4 GHz": "2,4 GHz",
    "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "A hang akadozhat. Az iPhone-on kapcsolja ki, majd be a Wi-Fi-t.",
    "Own settings for this driver": "Saját beállítások ennek a vezetőnek",
-   "Full view": "Teljes nézet",
    "Original": "Eredeti",
    "Full panel": "Teljes panel",
    "Mode: {0}": "Mód: {0}",
@@ -1450,7 +1468,13 @@ module.exports = [
    "Attention camera": "Figyelemkamera",
    "Both": "Mindkettő",
    "At: {0}": "Pozíció: {0}",
-   "Reset card": "Kártya visszaállítása"
+   "Reset card": "Kártya visszaállítása",
+   "Map mode": "Map mode",
+   "HUD mode": "HUD mode",
+   "Projection": "Projection",
+   "Display & diagnostics": "Display & diagnostics",
+   "System status": "System status",
+   "BC widget": "BC widget"
   }
  },
  {
@@ -1462,7 +1486,6 @@ module.exports = [
    "id_ID"
   ],
   "words": {
-   "General": "Umum",
    "Logs": "Log",
    "Restart head unit": "Mulai ulang head unit",
    "Hide BMW's turn box": "Sembunyikan petunjuk belok BMW",
@@ -1520,8 +1543,6 @@ module.exports = [
    "Save failed": "Gagal menyimpan",
    "Waze on cluster": "Waze di panel instrumen",
    "Show on": "Tampilkan di",
-   "Cluster": "Panel",
-   "HUD (experimental)": "HUD (eksperimental)",
    "HUD": "HUD",
    "HUD map: {0}": "Peta di HUD: {0}",
    "Showing": "Ditampilkan",
@@ -1545,7 +1566,6 @@ module.exports = [
    "2.4 GHz": "2,4 GHz",
    "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "Audio mungkin terputus. Di iPhone Anda, matikan lalu nyalakan Wi-Fi.",
    "Own settings for this driver": "Pengaturan sendiri untuk pengemudi ini",
-   "Full view": "Tampilan penuh",
    "Original": "Asli",
    "Full panel": "Panel penuh",
    "Mode: {0}": "Mode: {0}",
@@ -1571,7 +1591,13 @@ module.exports = [
    "Attention camera": "Kamera perhatian",
    "Both": "Keduanya",
    "At: {0}": "Posisi: {0}",
-   "Reset card": "Atur ulang kartu"
+   "Reset card": "Atur ulang kartu",
+   "Map mode": "Map mode",
+   "HUD mode": "HUD mode",
+   "Projection": "Projection",
+   "Display & diagnostics": "Display & diagnostics",
+   "System status": "System status",
+   "BC widget": "BC widget"
   }
  },
  {
@@ -1583,7 +1609,6 @@ module.exports = [
    "it_IT"
   ],
   "words": {
-   "General": "Generale",
    "Logs": "Log",
    "Restart head unit": "Riavvia sistema",
    "Hide BMW's turn box": "Nascondi indicazioni BMW",
@@ -1641,8 +1666,6 @@ module.exports = [
    "Save failed": "Salvataggio non riuscito",
    "Waze on cluster": "Waze sul quadro",
    "Show on": "Mostra su",
-   "Cluster": "Quadro",
-   "HUD (experimental)": "HUD (sperimentale)",
    "HUD": "HUD",
    "HUD map: {0}": "Mappa sull'HUD: {0}",
    "Showing": "Visualizzata",
@@ -1666,7 +1689,6 @@ module.exports = [
    "2.4 GHz": "2,4 GHz",
    "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "L'audio potrebbe interrompersi. Sull'iPhone, disattiva e riattiva il Wi-Fi.",
    "Own settings for this driver": "Impostazioni proprie per questo conducente",
-   "Full view": "Vista completa",
    "Original": "Originale",
    "Full panel": "Pannello completo",
    "Mode: {0}": "Modalità: {0}",
@@ -1692,7 +1714,13 @@ module.exports = [
    "Attention camera": "Telecamera attenzione",
    "Both": "Entrambi",
    "At: {0}": "Posizione: {0}",
-   "Reset card": "Reimposta scheda"
+   "Reset card": "Reimposta scheda",
+   "Map mode": "Map mode",
+   "HUD mode": "HUD mode",
+   "Projection": "Projection",
+   "Display & diagnostics": "Display & diagnostics",
+   "System status": "System status",
+   "BC widget": "BC widget"
   }
  },
  {
@@ -1704,7 +1732,6 @@ module.exports = [
    "ja_JP"
   ],
   "words": {
-   "General": "一般",
    "Logs": "ログ",
    "Restart head unit": "ヘッドユニットを再起動",
    "Hide BMW's turn box": "BMWの進路案内を非表示",
@@ -1762,8 +1789,6 @@ module.exports = [
    "Save failed": "保存に失敗",
    "Waze on cluster": "Waze メーター表示",
    "Show on": "表示先",
-   "Cluster": "メーター",
-   "HUD (experimental)": "HUD（試験的）",
    "HUD": "HUD",
    "HUD map: {0}": "HUDの地図：{0}",
    "Showing": "表示中",
@@ -1787,7 +1812,6 @@ module.exports = [
    "2.4 GHz": "2.4 GHz",
    "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "音声が途切れることがあります。iPhoneでWi-Fiをオフにしてからオンにしてください。",
    "Own settings for this driver": "このドライバー専用の設定",
-   "Full view": "全画面表示",
    "Original": "標準",
    "Full panel": "全パネル",
    "Mode: {0}": "モード：{0}",
@@ -1813,7 +1837,13 @@ module.exports = [
    "Attention camera": "注意監視カメラ",
    "Both": "両方",
    "At: {0}": "位置: {0}",
-   "Reset card": "カードをリセット"
+   "Reset card": "カードをリセット",
+   "Map mode": "Map mode",
+   "HUD mode": "HUD mode",
+   "Projection": "Projection",
+   "Display & diagnostics": "Display & diagnostics",
+   "System status": "System status",
+   "BC widget": "BC widget"
   }
  },
  {
@@ -1825,7 +1855,6 @@ module.exports = [
    "ko_KR"
   ],
   "words": {
-   "General": "일반",
    "Logs": "로그",
    "Restart head unit": "헤드 유닛 재시작",
    "Hide BMW's turn box": "BMW 방향 안내 숨기기",
@@ -1883,8 +1912,6 @@ module.exports = [
    "Save failed": "저장 실패",
    "Waze on cluster": "Waze 계기판 표시",
    "Show on": "표시 위치",
-   "Cluster": "계기판",
-   "HUD (experimental)": "HUD (실험적)",
    "HUD": "HUD",
    "HUD map: {0}": "HUD 지도: {0}",
    "Showing": "표시 중",
@@ -1908,7 +1935,6 @@ module.exports = [
    "2.4 GHz": "2.4 GHz",
    "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "오디오가 끊길 수 있습니다. iPhone에서 Wi-Fi를 껐다가 다시 켜십시오.",
    "Own settings for this driver": "이 운전자 전용 설정",
-   "Full view": "전체 화면",
    "Original": "기본",
    "Full panel": "전체 패널",
    "Mode: {0}": "모드: {0}",
@@ -1934,7 +1960,13 @@ module.exports = [
    "Attention camera": "주의 카메라",
    "Both": "둘 다",
    "At: {0}": "위치: {0}",
-   "Reset card": "카드 초기화"
+   "Reset card": "카드 초기화",
+   "Map mode": "Map mode",
+   "HUD mode": "HUD mode",
+   "Projection": "Projection",
+   "Display & diagnostics": "Display & diagnostics",
+   "System status": "System status",
+   "BC widget": "BC widget"
   }
  },
  {
@@ -1946,7 +1978,6 @@ module.exports = [
    "no_NO"
   ],
   "words": {
-   "General": "Generelt",
    "Logs": "Logger",
    "Restart head unit": "Start hovedenheten på nytt",
    "Hide BMW's turn box": "Skjul BMWs svinganvisning",
@@ -2004,8 +2035,6 @@ module.exports = [
    "Save failed": "Lagring mislyktes",
    "Waze on cluster": "Waze i instrumentpanelet",
    "Show on": "Vis i",
-   "Cluster": "Instrumentpanel",
-   "HUD (experimental)": "HUD (eksperimentell)",
    "HUD": "HUD",
    "HUD map: {0}": "Kart i HUD: {0}",
    "Showing": "Vises",
@@ -2029,7 +2058,6 @@ module.exports = [
    "2.4 GHz": "2,4 GHz",
    "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "Lyden kan falle ut. Slå Wi-Fi av og på igjen på iPhone.",
    "Own settings for this driver": "Egne innstillinger for denne føreren",
-   "Full view": "Full visning",
    "Original": "Original",
    "Full panel": "Fullt panel",
    "Mode: {0}": "Modus: {0}",
@@ -2055,7 +2083,13 @@ module.exports = [
    "Attention camera": "Oppmerksomhetskamera",
    "Both": "Begge",
    "At: {0}": "Posisjon: {0}",
-   "Reset card": "Tilbakestill kort"
+   "Reset card": "Tilbakestill kort",
+   "Map mode": "Map mode",
+   "HUD mode": "HUD mode",
+   "Projection": "Projection",
+   "Display & diagnostics": "Display & diagnostics",
+   "System status": "System status",
+   "BC widget": "BC widget"
   }
  },
  {
@@ -2069,7 +2103,6 @@ module.exports = [
    "nl_BE"
   ],
   "words": {
-   "General": "Algemeen",
    "Logs": "Logs",
    "Restart head unit": "Headunit herstarten",
    "Hide BMW's turn box": "BMW-afslaginfo verbergen",
@@ -2127,8 +2160,6 @@ module.exports = [
    "Save failed": "Opslaan mislukt",
    "Waze on cluster": "Waze in instrumentpaneel",
    "Show on": "Tonen in",
-   "Cluster": "Paneel",
-   "HUD (experimental)": "HUD (experimenteel)",
    "HUD": "HUD",
    "HUD map: {0}": "Kaart in HUD: {0}",
    "Showing": "Wordt getoond",
@@ -2152,7 +2183,6 @@ module.exports = [
    "2.4 GHz": "2,4 GHz",
    "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "Het geluid kan wegvallen. Zet Wi-Fi op je iPhone uit en weer aan.",
    "Own settings for this driver": "Eigen instellingen voor deze bestuurder",
-   "Full view": "Volledig beeld",
    "Original": "Origineel",
    "Full panel": "Volledig paneel",
    "Mode: {0}": "Modus: {0}",
@@ -2178,7 +2208,13 @@ module.exports = [
    "Attention camera": "Aandachtscamera",
    "Both": "Beide",
    "At: {0}": "Positie: {0}",
-   "Reset card": "Kaart resetten"
+   "Reset card": "Kaart resetten",
+   "Map mode": "Map mode",
+   "HUD mode": "HUD mode",
+   "Projection": "Projection",
+   "Display & diagnostics": "Display & diagnostics",
+   "System status": "System status",
+   "BC widget": "BC widget"
   }
  },
  {
@@ -2190,7 +2226,6 @@ module.exports = [
    "pl_PL"
   ],
   "words": {
-   "General": "Ogólne",
    "Logs": "Logi",
    "Restart head unit": "Uruchom ponownie jednostkę główną",
    "Hide BMW's turn box": "Ukryj okno manewrów BMW",
@@ -2248,8 +2283,6 @@ module.exports = [
    "Save failed": "Zapis nieudany",
    "Waze on cluster": "Waze na zegarach",
    "Show on": "Pokaż na",
-   "Cluster": "Zegary",
-   "HUD (experimental)": "HUD (eksperymentalnie)",
    "HUD": "HUD",
    "HUD map: {0}": "Mapa na HUD: {0}",
    "Showing": "Wyświetlana",
@@ -2273,7 +2306,6 @@ module.exports = [
    "2.4 GHz": "2,4 GHz",
    "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "Dźwięk może się przerywać. Na iPhonie wyłącz i włącz Wi-Fi.",
    "Own settings for this driver": "Własne ustawienia dla tego kierowcy",
-   "Full view": "Widok pełny",
    "Original": "Oryginalny",
    "Full panel": "Pełny panel",
    "Mode: {0}": "Tryb: {0}",
@@ -2299,7 +2331,13 @@ module.exports = [
    "Attention camera": "Kamera uwagi",
    "Both": "Oba",
    "At: {0}": "Położenie: {0}",
-   "Reset card": "Resetuj kartę"
+   "Reset card": "Resetuj kartę",
+   "Map mode": "Map mode",
+   "HUD mode": "HUD mode",
+   "Projection": "Projection",
+   "Display & diagnostics": "Display & diagnostics",
+   "System status": "System status",
+   "BC widget": "BC widget"
   }
  },
  {
@@ -2311,7 +2349,6 @@ module.exports = [
    "pt_BR"
   ],
   "words": {
-   "General": "Geral",
    "Logs": "Registros",
    "Restart head unit": "Reiniciar unidade principal",
    "Hide BMW's turn box": "Ocultar indicação de conversão da BMW",
@@ -2369,8 +2406,6 @@ module.exports = [
    "Save failed": "Falha ao salvar",
    "Waze on cluster": "Waze no painel",
    "Show on": "Mostrar em",
-   "Cluster": "Painel",
-   "HUD (experimental)": "HUD (experimental)",
    "HUD": "HUD",
    "HUD map: {0}": "Mapa no HUD: {0}",
    "Showing": "Mostrando",
@@ -2394,7 +2429,6 @@ module.exports = [
    "2.4 GHz": "2,4 GHz",
    "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "O áudio pode falhar. No iPhone, desative e ative o Wi-Fi.",
    "Own settings for this driver": "Configurações próprias para este motorista",
-   "Full view": "Vista completa",
    "Original": "Original",
    "Full panel": "Painel completo",
    "Mode: {0}": "Modo: {0}",
@@ -2420,7 +2454,13 @@ module.exports = [
    "Attention camera": "Câmera de atenção",
    "Both": "Ambos",
    "At: {0}": "Posição: {0}",
-   "Reset card": "Redefinir cartão"
+   "Reset card": "Redefinir cartão",
+   "Map mode": "Map mode",
+   "HUD mode": "HUD mode",
+   "Projection": "Projection",
+   "Display & diagnostics": "Display & diagnostics",
+   "System status": "System status",
+   "BC widget": "BC widget"
   }
  },
  {
@@ -2432,7 +2472,6 @@ module.exports = [
    "pt_PT"
   ],
   "words": {
-   "General": "Geral",
    "Logs": "Registos",
    "Restart head unit": "Reiniciar unidade principal",
    "Hide BMW's turn box": "Ocultar indicação de viragem BMW",
@@ -2490,8 +2529,6 @@ module.exports = [
    "Save failed": "Falha ao guardar",
    "Waze on cluster": "Waze no quadrante",
    "Show on": "Mostrar em",
-   "Cluster": "Quadrante",
-   "HUD (experimental)": "HUD (experimental)",
    "HUD": "HUD",
    "HUD map: {0}": "Mapa no HUD: {0}",
    "Showing": "A mostrar",
@@ -2515,7 +2552,6 @@ module.exports = [
    "2.4 GHz": "2,4 GHz",
    "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "O áudio pode falhar. No iPhone, desative e volte a ativar o Wi-Fi.",
    "Own settings for this driver": "Definições próprias para este condutor",
-   "Full view": "Vista completa",
    "Original": "Original",
    "Full panel": "Painel completo",
    "Mode: {0}": "Modo: {0}",
@@ -2541,7 +2577,13 @@ module.exports = [
    "Attention camera": "Câmara de atenção",
    "Both": "Ambos",
    "At: {0}": "Posição: {0}",
-   "Reset card": "Repor cartão"
+   "Reset card": "Repor cartão",
+   "Map mode": "Map mode",
+   "HUD mode": "HUD mode",
+   "Projection": "Projection",
+   "Display & diagnostics": "Display & diagnostics",
+   "System status": "System status",
+   "BC widget": "BC widget"
   }
  },
  {
@@ -2553,7 +2595,6 @@ module.exports = [
    "ro_RO"
   ],
   "words": {
-   "General": "General",
    "Logs": "Jurnale",
    "Restart head unit": "Repornire unitate",
    "Hide BMW's turn box": "Ascundere indicații BMW",
@@ -2611,8 +2652,6 @@ module.exports = [
    "Save failed": "Salvare eșuată",
    "Waze on cluster": "Waze pe bord",
    "Show on": "Afișare pe",
-   "Cluster": "Bord",
-   "HUD (experimental)": "HUD (experimental)",
    "HUD": "HUD",
    "HUD map: {0}": "Hartă pe HUD: {0}",
    "Showing": "Afișată",
@@ -2636,7 +2675,6 @@ module.exports = [
    "2.4 GHz": "2,4 GHz",
    "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "Sunetul se poate întrerupe. Pe iPhone, dezactivați și reactivați Wi-Fi.",
    "Own settings for this driver": "Setări proprii pentru acest șofer",
-   "Full view": "Vizualizare completă",
    "Original": "Original",
    "Full panel": "Panou complet",
    "Mode: {0}": "Mod: {0}",
@@ -2662,7 +2700,13 @@ module.exports = [
    "Attention camera": "Cameră de atenție",
    "Both": "Ambele",
    "At: {0}": "Poziție: {0}",
-   "Reset card": "Resetează cardul"
+   "Reset card": "Resetează cardul",
+   "Map mode": "Map mode",
+   "HUD mode": "HUD mode",
+   "Projection": "Projection",
+   "Display & diagnostics": "Display & diagnostics",
+   "System status": "System status",
+   "BC widget": "BC widget"
   }
  },
  {
@@ -2674,7 +2718,6 @@ module.exports = [
    "ru_RU"
   ],
   "words": {
-   "General": "Общее",
    "Logs": "Журналы",
    "Restart head unit": "Перезапустить устройство",
    "Hide BMW's turn box": "Скрыть подсказки поворотов BMW",
@@ -2732,8 +2775,6 @@ module.exports = [
    "Save failed": "Ошибка сохранения",
    "Waze on cluster": "Waze на приборах",
    "Show on": "Показывать на",
-   "Cluster": "Приборы",
-   "HUD (experimental)": "HUD (экспериментально)",
    "HUD": "HUD",
    "HUD map: {0}": "Карта на HUD: {0}",
    "Showing": "Показывается",
@@ -2757,7 +2798,6 @@ module.exports = [
    "2.4 GHz": "2,4 ГГц",
    "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "Звук может прерываться. На iPhone выключите и снова включите Wi-Fi.",
    "Own settings for this driver": "Свои настройки для этого водителя",
-   "Full view": "Полный вид",
    "Original": "Исходный",
    "Full panel": "Полная панель",
    "Mode: {0}": "Режим: {0}",
@@ -2783,7 +2823,13 @@ module.exports = [
    "Attention camera": "Камера внимания",
    "Both": "Оба",
    "At: {0}": "Положение: {0}",
-   "Reset card": "Сбросить карточку"
+   "Reset card": "Сбросить карточку",
+   "Map mode": "Map mode",
+   "HUD mode": "HUD mode",
+   "Projection": "Projection",
+   "Display & diagnostics": "Display & diagnostics",
+   "System status": "System status",
+   "BC widget": "BC widget"
   }
  },
  {
@@ -2795,7 +2841,6 @@ module.exports = [
    "sk_SK"
   ],
   "words": {
-   "General": "Všeobecné",
    "Logs": "Záznamy",
    "Restart head unit": "Reštartovať jednotku",
    "Hide BMW's turn box": "Skryť navigačné pokyny BMW",
@@ -2853,8 +2898,6 @@ module.exports = [
    "Save failed": "Uloženie zlyhalo",
    "Waze on cluster": "Waze na prístrojovke",
    "Show on": "Zobraziť na",
-   "Cluster": "Prístrojovka",
-   "HUD (experimental)": "HUD (experimentálne)",
    "HUD": "HUD",
    "HUD map: {0}": "Mapa na HUD: {0}",
    "Showing": "Zobrazuje sa",
@@ -2878,7 +2921,6 @@ module.exports = [
    "2.4 GHz": "2,4 GHz",
    "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "Zvuk sa môže prerušovať. Na iPhone vypnite a zapnite Wi-Fi.",
    "Own settings for this driver": "Vlastné nastavenia pre tohto vodiča",
-   "Full view": "Celé zobrazenie",
    "Original": "Pôvodné",
    "Full panel": "Celý panel",
    "Mode: {0}": "Režim: {0}",
@@ -2904,7 +2946,13 @@ module.exports = [
    "Attention camera": "Kamera pozornosti",
    "Both": "Oboje",
    "At: {0}": "Poloha: {0}",
-   "Reset card": "Obnoviť kartu"
+   "Reset card": "Obnoviť kartu",
+   "Map mode": "Map mode",
+   "HUD mode": "HUD mode",
+   "Projection": "Projection",
+   "Display & diagnostics": "Display & diagnostics",
+   "System status": "System status",
+   "BC widget": "BC widget"
   }
  },
  {
@@ -2916,7 +2964,6 @@ module.exports = [
    "sl_SI"
   ],
   "words": {
-   "General": "Splošno",
    "Logs": "Dnevniki",
    "Restart head unit": "Znova zaženi enoto",
    "Hide BMW's turn box": "Skrij navodila BMW",
@@ -2974,8 +3021,6 @@ module.exports = [
    "Save failed": "Shranjevanje ni uspelo",
    "Waze on cluster": "Waze na armaturi",
    "Show on": "Prikaži na",
-   "Cluster": "Armatura",
-   "HUD (experimental)": "HUD (eksperimentalno)",
    "HUD": "HUD",
    "HUD map: {0}": "Zemljevid na HUD: {0}",
    "Showing": "Prikazano",
@@ -2999,7 +3044,6 @@ module.exports = [
    "2.4 GHz": "2,4 GHz",
    "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "Zvok se lahko prekinja. Na iPhonu izklopite in vklopite Wi-Fi.",
    "Own settings for this driver": "Lastne nastavitve za tega voznika",
-   "Full view": "Celoten pogled",
    "Original": "Izvirno",
    "Full panel": "Celotna plošča",
    "Mode: {0}": "Način: {0}",
@@ -3025,7 +3069,13 @@ module.exports = [
    "Attention camera": "Kamera pozornosti",
    "Both": "Oboje",
    "At: {0}": "Položaj: {0}",
-   "Reset card": "Ponastavi kartico"
+   "Reset card": "Ponastavi kartico",
+   "Map mode": "Map mode",
+   "HUD mode": "HUD mode",
+   "Projection": "Projection",
+   "Display & diagnostics": "Display & diagnostics",
+   "System status": "System status",
+   "BC widget": "BC widget"
   }
  },
  {
@@ -3037,7 +3087,6 @@ module.exports = [
    "sv_SE"
   ],
   "words": {
-   "General": "Allmänt",
    "Logs": "Loggar",
    "Restart head unit": "Starta om huvudenheten",
    "Hide BMW's turn box": "Dölj BMW:s svängruta",
@@ -3095,8 +3144,6 @@ module.exports = [
    "Save failed": "Sparandet misslyckades",
    "Waze on cluster": "Waze i kombiinstrumentet",
    "Show on": "Visa i",
-   "Cluster": "Kombiinstrument",
-   "HUD (experimental)": "HUD (experimentell)",
    "HUD": "HUD",
    "HUD map: {0}": "Karta i HUD: {0}",
    "Showing": "Visas",
@@ -3120,7 +3167,6 @@ module.exports = [
    "2.4 GHz": "2,4 GHz",
    "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "Ljudet kan försvinna. Stäng av och slå på Wi-Fi på din iPhone.",
    "Own settings for this driver": "Egna inställningar för den här föraren",
-   "Full view": "Helvy",
    "Original": "Original",
    "Full panel": "Hel panel",
    "Mode: {0}": "Läge: {0}",
@@ -3146,7 +3192,13 @@ module.exports = [
    "Attention camera": "Uppmärksamhetskamera",
    "Both": "Båda",
    "At: {0}": "Position: {0}",
-   "Reset card": "Återställ kort"
+   "Reset card": "Återställ kort",
+   "Map mode": "Map mode",
+   "HUD mode": "HUD mode",
+   "Projection": "Projection",
+   "Display & diagnostics": "Display & diagnostics",
+   "System status": "System status",
+   "BC widget": "BC widget"
   }
  },
  {
@@ -3158,7 +3210,6 @@ module.exports = [
    "th_TH"
   ],
   "words": {
-   "General": "ทั่วไป",
    "Logs": "ล็อก",
    "Restart head unit": "รีสตาร์ทเฮดยูนิต",
    "Hide BMW's turn box": "ซ่อนกล่องบอกทางเลี้ยวของ BMW",
@@ -3216,8 +3267,6 @@ module.exports = [
    "Save failed": "บันทึกไม่สำเร็จ",
    "Waze on cluster": "Waze บนหน้าปัด",
    "Show on": "แสดงบน",
-   "Cluster": "หน้าปัด",
-   "HUD (experimental)": "HUD (ทดลอง)",
    "HUD": "HUD",
    "HUD map: {0}": "แผนที่บน HUD: {0}",
    "Showing": "กำลังแสดง",
@@ -3241,7 +3290,6 @@ module.exports = [
    "2.4 GHz": "2.4 GHz",
    "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "เสียงอาจขาดหาย ให้ปิดแล้วเปิด Wi-Fi บน iPhone",
    "Own settings for this driver": "การตั้งค่าเฉพาะสำหรับผู้ขับขี่คนนี้",
-   "Full view": "มุมมองเต็ม",
    "Original": "แบบเดิม",
    "Full panel": "แผงเต็ม",
    "Mode: {0}": "โหมด: {0}",
@@ -3267,7 +3315,13 @@ module.exports = [
    "Attention camera": "กล้องตรวจจับความสนใจ",
    "Both": "ทั้งสอง",
    "At: {0}": "ตำแหน่ง: {0}",
-   "Reset card": "รีเซ็ตการ์ด"
+   "Reset card": "รีเซ็ตการ์ด",
+   "Map mode": "Map mode",
+   "HUD mode": "HUD mode",
+   "Projection": "Projection",
+   "Display & diagnostics": "Display & diagnostics",
+   "System status": "System status",
+   "BC widget": "BC widget"
   }
  },
  {
@@ -3279,7 +3333,6 @@ module.exports = [
    "tr_TR"
   ],
   "words": {
-   "General": "Genel",
    "Logs": "Günlükler",
    "Restart head unit": "Ana üniteyi yeniden başlat",
    "Hide BMW's turn box": "BMW'nin dönüş talimatlarını gizle",
@@ -3337,8 +3390,6 @@ module.exports = [
    "Save failed": "Kaydedilemedi",
    "Waze on cluster": "Waze göstergede",
    "Show on": "Gösterim yeri",
-   "Cluster": "Gösterge",
-   "HUD (experimental)": "HUD (deneysel)",
    "HUD": "HUD",
    "HUD map: {0}": "HUD haritası: {0}",
    "Showing": "Gösteriliyor",
@@ -3362,7 +3413,6 @@ module.exports = [
    "2.4 GHz": "2,4 GHz",
    "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "Ses kesilebilir. iPhone'unuzda Wi-Fi'yi kapatıp açın.",
    "Own settings for this driver": "Bu sürücüye özel ayarlar",
-   "Full view": "Tam görünüm",
    "Original": "Özgün",
    "Full panel": "Tam panel",
    "Mode: {0}": "Mod: {0}",
@@ -3388,7 +3438,13 @@ module.exports = [
    "Attention camera": "Dikkat kamerası",
    "Both": "İkisi de",
    "At: {0}": "Konum: {0}",
-   "Reset card": "Kartı sıfırla"
+   "Reset card": "Kartı sıfırla",
+   "Map mode": "Map mode",
+   "HUD mode": "HUD mode",
+   "Projection": "Projection",
+   "Display & diagnostics": "Display & diagnostics",
+   "System status": "System status",
+   "BC widget": "BC widget"
   }
  },
  {
@@ -3400,7 +3456,6 @@ module.exports = [
    "uk_UA"
   ],
   "words": {
-   "General": "Загальне",
    "Logs": "Журнали",
    "Restart head unit": "Перезапустити пристрій",
    "Hide BMW's turn box": "Приховати підказки поворотів BMW",
@@ -3458,8 +3513,6 @@ module.exports = [
    "Save failed": "Помилка збереження",
    "Waze on cluster": "Waze на приладах",
    "Show on": "Показувати на",
-   "Cluster": "Прилади",
-   "HUD (experimental)": "HUD (експериментально)",
    "HUD": "HUD",
    "HUD map: {0}": "Карта на HUD: {0}",
    "Showing": "Показується",
@@ -3483,7 +3536,6 @@ module.exports = [
    "2.4 GHz": "2,4 ГГц",
    "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "Звук може перериватися. На iPhone вимкніть і знову ввімкніть Wi-Fi.",
    "Own settings for this driver": "Власні налаштування для цього водія",
-   "Full view": "Повний вигляд",
    "Original": "Оригінальний",
    "Full panel": "Повна панель",
    "Mode: {0}": "Режим: {0}",
@@ -3509,7 +3561,13 @@ module.exports = [
    "Attention camera": "Камера уваги",
    "Both": "Обидва",
    "At: {0}": "Положення: {0}",
-   "Reset card": "Скинути картку"
+   "Reset card": "Скинути картку",
+   "Map mode": "Map mode",
+   "HUD mode": "HUD mode",
+   "Projection": "Projection",
+   "Display & diagnostics": "Display & diagnostics",
+   "System status": "System status",
+   "BC widget": "BC widget"
   }
  },
  {
@@ -3521,7 +3579,6 @@ module.exports = [
    "vi_VN"
   ],
   "words": {
-   "General": "Chung",
    "Logs": "Nhật ký",
    "Restart head unit": "Khởi động lại hệ thống",
    "Hide BMW's turn box": "Ẩn ô chỉ hướng của BMW",
@@ -3579,8 +3636,6 @@ module.exports = [
    "Save failed": "Lưu thất bại",
    "Waze on cluster": "Waze trên bảng đồng hồ",
    "Show on": "Hiển thị trên",
-   "Cluster": "Bảng đồng hồ",
-   "HUD (experimental)": "HUD (thử nghiệm)",
    "HUD": "HUD",
    "HUD map: {0}": "Bản đồ trên HUD: {0}",
    "Showing": "Đang hiển thị",
@@ -3604,7 +3659,6 @@ module.exports = [
    "2.4 GHz": "2,4 GHz",
    "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "Âm thanh có thể bị ngắt. Trên iPhone, hãy tắt rồi bật lại Wi-Fi.",
    "Own settings for this driver": "Cài đặt riêng cho người lái này",
-   "Full view": "Chế độ toàn màn hình",
    "Original": "Nguyên bản",
    "Full panel": "Toàn bảng",
    "Mode: {0}": "Chế độ: {0}",
@@ -3630,7 +3684,13 @@ module.exports = [
    "Attention camera": "Camera chú ý",
    "Both": "Cả hai",
    "At: {0}": "Vị trí: {0}",
-   "Reset card": "Đặt lại thẻ"
+   "Reset card": "Đặt lại thẻ",
+   "Map mode": "Map mode",
+   "HUD mode": "HUD mode",
+   "Projection": "Projection",
+   "Display & diagnostics": "Display & diagnostics",
+   "System status": "System status",
+   "BC widget": "BC widget"
   }
  },
  {
@@ -3644,7 +3704,6 @@ module.exports = [
    "zh_yue_Hans_CN"
   ],
   "words": {
-   "General": "常规",
    "Logs": "运行日志与导出",
    "Restart head unit": "重启主机",
    "Hide BMW's turn box": "隐藏原厂转向提示",
@@ -3704,8 +3763,6 @@ module.exports = [
    "Show on": "投屏模式",
    "Map mode": "地图模式",
    "HUD mode": "HUD 模式",
-   "Cluster": "仪表盘",
-   "HUD (experimental)": "HUD（实验性）",
    "HUD": "HUD 显示设置",
    "HUD map: {0}": "HUD 地图：{0}",
    "Showing": "正在显示",
@@ -3731,7 +3788,6 @@ module.exports = [
    "Own settings for this driver": "当前驾驶员独立配置",
    "Projection": "投屏设置",
    "Display & diagnostics": "显示与诊断",
-   "Full view": "全屏视图",
    "Original": "原厂",
    "Full panel": "全屏面板",
    "Mode: {0}": "模式：{0}",
@@ -3757,7 +3813,9 @@ module.exports = [
    "Attention camera": "注意力摄像头",
    "Both": "两者都有",
    "At: {0}": "位置：{0}",
-   "Reset card": "复位卡片"
+   "Reset card": "复位卡片",
+   "System status": "系统状态",
+   "BC widget": "右侧小组件"
   }
  },
  {
@@ -3771,7 +3829,6 @@ module.exports = [
    "zh_yue_Hant_CN"
   ],
   "words": {
-   "General": "一般",
    "Logs": "記錄檔",
    "Restart head unit": "重新啟動主機",
    "Hide BMW's turn box": "隱藏 BMW 轉向提示",
@@ -3829,8 +3886,6 @@ module.exports = [
    "Save failed": "儲存失敗",
    "Waze on cluster": "Waze 儀表板顯示",
    "Show on": "顯示位置",
-   "Cluster": "儀表板",
-   "HUD (experimental)": "HUD（實驗性）",
    "HUD": "HUD",
    "HUD map: {0}": "HUD 地圖：{0}",
    "Showing": "正在顯示",
@@ -3854,7 +3909,6 @@ module.exports = [
    "2.4 GHz": "2.4 GHz",
    "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "音訊可能中斷。請在 iPhone 上關閉再開啟 Wi-Fi。",
    "Own settings for this driver": "此駕駛的專屬設定",
-   "Full view": "全螢幕視圖",
    "Original": "原廠",
    "Full panel": "全螢幕面板",
    "Mode: {0}": "模式：{0}",
@@ -3880,7 +3934,13 @@ module.exports = [
    "Attention camera": "注意力攝影機",
    "Both": "兩者都有",
    "At: {0}": "位置：{0}",
-   "Reset card": "重設卡片"
+   "Reset card": "重設卡片",
+   "System status": "系統狀態",
+   "BC widget": "右側小工具",
+   "Map mode": "地圖模式",
+   "HUD mode": "HUD 模式",
+   "Projection": "投影設定",
+   "Display & diagnostics": "顯示與診斷"
   }
  }
 ];

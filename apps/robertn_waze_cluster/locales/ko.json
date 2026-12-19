@@ -6,7 +6,6 @@
     "ko_KR"
   ],
   "words": {
-    "General": "일반",
     "Logs": "로그",
     "Restart head unit": "헤드 유닛 재시작",
     "Hide BMW's turn box": "BMW 방향 안내 숨기기",
@@ -64,8 +63,6 @@
     "Save failed": "저장 실패",
     "Waze on cluster": "Waze 계기판 표시",
     "Show on": "표시 위치",
-    "Cluster": "계기판",
-    "HUD (experimental)": "HUD (실험적)",
     "HUD": "HUD",
     "HUD map: {0}": "HUD 지도: {0}",
     "Showing": "표시 중",
@@ -89,7 +86,6 @@
     "2.4 GHz": "2.4 GHz",
     "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "오디오가 끊길 수 있습니다. iPhone에서 Wi-Fi를 껐다가 다시 켜십시오.",
     "Own settings for this driver": "이 운전자 전용 설정",
-    "Full view": "전체 화면",
     "Original": "기본",
     "Full panel": "전체 패널",
     "Mode: {0}": "모드: {0}",
@@ -115,6 +111,12 @@
     "Attention camera": "주의 카메라",
     "Both": "둘 다",
     "At: {0}": "위치: {0}",
-    "Reset card": "카드 초기화"
+    "Reset card": "카드 초기화",
+    "Map mode": "Map mode",
+    "HUD mode": "HUD mode",
+    "Projection": "Projection",
+    "Display & diagnostics": "Display & diagnostics",
+    "System status": "System status",
+    "BC widget": "BC widget"
   }
 }

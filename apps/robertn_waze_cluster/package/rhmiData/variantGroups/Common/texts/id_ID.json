@@ -1,4 +1,6 @@
 {
   "SID_WOC_TITLE": "Waze di panel instrumen",
-  "SID_WOC_LOGS": "Log"
+  "SID_WOC_LOGS": "Log",
+  "SID_WOC_CARDS": "Kartu",
+  "SID_WOC_HUD": "HUD"
 }

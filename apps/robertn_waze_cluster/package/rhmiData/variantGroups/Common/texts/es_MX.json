@@ -1,4 +1,6 @@
 {
   "SID_WOC_TITLE": "Waze en el tablero",
-  "SID_WOC_LOGS": "Registros"
+  "SID_WOC_LOGS": "Registros",
+  "SID_WOC_CARDS": "Tarjetas",
+  "SID_WOC_HUD": "HUD"
 }

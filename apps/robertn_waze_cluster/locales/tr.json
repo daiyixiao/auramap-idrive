@@ -6,7 +6,6 @@
     "tr_TR"
   ],
   "words": {
-    "General": "Genel",
     "Logs": "Günlükler",
     "Restart head unit": "Ana üniteyi yeniden başlat",
     "Hide BMW's turn box": "BMW'nin dönüş talimatlarını gizle",
@@ -64,8 +63,6 @@
     "Save failed": "Kaydedilemedi",
     "Waze on cluster": "Waze göstergede",
     "Show on": "Gösterim yeri",
-    "Cluster": "Gösterge",
-    "HUD (experimental)": "HUD (deneysel)",
     "HUD": "HUD",
     "HUD map: {0}": "HUD haritası: {0}",
     "Showing": "Gösteriliyor",
@@ -89,7 +86,6 @@
     "2.4 GHz": "2,4 GHz",
     "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "Ses kesilebilir. iPhone'unuzda Wi-Fi'yi kapatıp açın.",
     "Own settings for this driver": "Bu sürücüye özel ayarlar",
-    "Full view": "Tam görünüm",
     "Original": "Özgün",
     "Full panel": "Tam panel",
     "Mode: {0}": "Mod: {0}",
@@ -115,6 +111,12 @@
     "Attention camera": "Dikkat kamerası",
     "Both": "İkisi de",
     "At: {0}": "Konum: {0}",
-    "Reset card": "Kartı sıfırla"
+    "Reset card": "Kartı sıfırla",
+    "Map mode": "Map mode",
+    "HUD mode": "HUD mode",
+    "Projection": "Projection",
+    "Display & diagnostics": "Display & diagnostics",
+    "System status": "System status",
+    "BC widget": "BC widget"
   }
 }

@@ -6,7 +6,6 @@
     "fr_FR"
   ],
   "words": {
-    "General": "Général",
     "Logs": "Journaux",
     "Restart head unit": "Redémarrer le système",
     "Hide BMW's turn box": "Masquer le guidage BMW",
@@ -64,8 +63,6 @@
     "Save failed": "Échec de l'enregistrement",
     "Waze on cluster": "Waze au combiné",
     "Show on": "Afficher sur",
-    "Cluster": "Combiné",
-    "HUD (experimental)": "HUD (expérimental)",
     "HUD": "HUD",
     "HUD map: {0}": "Carte sur le HUD : {0}",
     "Showing": "Affichée",
@@ -89,7 +86,6 @@
     "2.4 GHz": "2,4 GHz",
     "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "Le son peut se couper. Sur votre iPhone, désactivez puis réactivez le Wi-Fi.",
     "Own settings for this driver": "Réglages propres à ce conducteur",
-    "Full view": "Vue plein écran",
     "Original": "D'origine",
     "Full panel": "Panneau complet",
     "Mode: {0}": "Mode : {0}",
@@ -115,6 +111,12 @@
     "Attention camera": "Caméra d'attention",
     "Both": "Les deux",
     "At: {0}": "Position : {0}",
-    "Reset card": "Réinitialiser la carte"
+    "Reset card": "Réinitialiser la carte",
+    "Map mode": "Map mode",
+    "HUD mode": "HUD mode",
+    "Projection": "Projection",
+    "Display & diagnostics": "Display & diagnostics",
+    "System status": "System status",
+    "BC widget": "BC widget"
   }
 }

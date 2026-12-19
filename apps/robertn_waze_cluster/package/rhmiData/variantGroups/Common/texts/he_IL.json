@@ -1,4 +1,6 @@
 {
   "SID_WOC_TITLE": "Waze בלוח המחוונים",
-  "SID_WOC_LOGS": "יומנים"
+  "SID_WOC_LOGS": "יומנים",
+  "SID_WOC_CARDS": "כרטיסים",
+  "SID_WOC_HUD": "HUD"
 }

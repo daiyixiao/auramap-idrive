@@ -462,7 +462,7 @@
           "name": "wocCapture",
           "properties": {
             "Visible": {
-              "value": 1,
+              "value": 0,
               "type": "UInt"
             },
             "Focusable": {
@@ -484,7 +484,7 @@
           "name": "wocCaptureStatus",
           "properties": {
             "Visible": {
-              "value": 1,
+              "value": 0,
               "type": "UInt"
             },
             "Focusable": {
@@ -550,7 +550,7 @@
           "name": "wocLogsQr",
           "properties": {
             "Visible": {
-              "value": 1,
+              "value": 0,
               "type": "UInt"
             },
             "Focusable": {
@@ -589,11 +589,11 @@
           "name": "wocLogsRow1",
           "properties": {
             "Visible": {
-              "value": 1,
+              "value": 0,
               "type": "UInt"
             },
             "Focusable": {
-              "value": 3,
+              "value": 0,
               "type": "UInt"
             }
           },
@@ -611,11 +611,11 @@
           "name": "wocLogsRow2",
           "properties": {
             "Visible": {
-              "value": 1,
+              "value": 0,
               "type": "UInt"
             },
             "Focusable": {
-              "value": 3,
+              "value": 0,
               "type": "UInt"
             }
           },
@@ -633,11 +633,11 @@
           "name": "wocLogsRow3",
           "properties": {
             "Visible": {
-              "value": 1,
+              "value": 0,
               "type": "UInt"
             },
             "Focusable": {
-              "value": 3,
+              "value": 0,
               "type": "UInt"
             }
           },
@@ -655,11 +655,11 @@
           "name": "wocLogsRow4",
           "properties": {
             "Visible": {
-              "value": 1,
+              "value": 0,
               "type": "UInt"
             },
             "Focusable": {
-              "value": 3,
+              "value": 0,
               "type": "UInt"
             }
           },
@@ -677,11 +677,11 @@
           "name": "wocLogsRow5",
           "properties": {
             "Visible": {
-              "value": 1,
+              "value": 0,
               "type": "UInt"
             },
             "Focusable": {
-              "value": 3,
+              "value": 0,
               "type": "UInt"
             }
           },
@@ -718,7 +718,7 @@
           "rows": [
             {
               "Text": {
-                "value": "SID_WOC_TITLE",
+                "value": "SID_WOC_CARDS",
                 "type": "StringId"
               }
             }
@@ -865,6 +865,32 @@
             {
               "Text": {
                 "value": "Trip bar",
+                "type": "Text"
+              },
+              "eParam_RowSelected": {
+                "value": true,
+                "type": "Bool"
+              }
+            }
+          ]
+        },
+        "401": {
+          "type": "checkBox",
+          "name": "wocCardBc",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "BC widget",
                 "type": "Text"
               },
               "eParam_RowSelected": {
@@ -1074,7 +1100,7 @@
           "rows": [
             {
               "Text": {
-                "value": "SID_WOC_TITLE",
+                "value": "SID_WOC_HUD",
                 "type": "StringId"
               }
             }

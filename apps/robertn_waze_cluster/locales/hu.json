@@ -6,7 +6,6 @@
     "hu_HU"
   ],
   "words": {
-    "General": "Általános",
     "Logs": "Naplók",
     "Restart head unit": "Fejegység újraindítása",
     "Hide BMW's turn box": "BMW navigációs ablak elrejtése",
@@ -64,8 +63,6 @@
     "Save failed": "Sikertelen mentés",
     "Waze on cluster": "Waze a műszerfalon",
     "Show on": "Megjelenítés",
-    "Cluster": "Műszerfal",
-    "HUD (experimental)": "HUD (kísérleti)",
     "HUD": "HUD",
     "HUD map: {0}": "Térkép a HUD-on: {0}",
     "Showing": "Megjelenítve",
@@ -89,7 +86,6 @@
     "2.4 GHz": "2,4 GHz",
     "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "A hang akadozhat. Az iPhone-on kapcsolja ki, majd be a Wi-Fi-t.",
     "Own settings for this driver": "Saját beállítások ennek a vezetőnek",
-    "Full view": "Teljes nézet",
     "Original": "Eredeti",
     "Full panel": "Teljes panel",
     "Mode: {0}": "Mód: {0}",
@@ -115,6 +111,12 @@
     "Attention camera": "Figyelemkamera",
     "Both": "Mindkettő",
     "At: {0}": "Pozíció: {0}",
-    "Reset card": "Kártya visszaállítása"
+    "Reset card": "Kártya visszaállítása",
+    "Map mode": "Map mode",
+    "HUD mode": "HUD mode",
+    "Projection": "Projection",
+    "Display & diagnostics": "Display & diagnostics",
+    "System status": "System status",
+    "BC widget": "BC widget"
   }
 }

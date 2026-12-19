@@ -6,7 +6,6 @@
     "ro_RO"
   ],
   "words": {
-    "General": "General",
     "Logs": "Jurnale",
     "Restart head unit": "Repornire unitate",
     "Hide BMW's turn box": "Ascundere indicații BMW",
@@ -64,8 +63,6 @@
     "Save failed": "Salvare eșuată",
     "Waze on cluster": "Waze pe bord",
     "Show on": "Afișare pe",
-    "Cluster": "Bord",
-    "HUD (experimental)": "HUD (experimental)",
     "HUD": "HUD",
     "HUD map: {0}": "Hartă pe HUD: {0}",
     "Showing": "Afișată",
@@ -89,7 +86,6 @@
     "2.4 GHz": "2,4 GHz",
     "Audio may cut out. On your iPhone, turn Wi-Fi off and on.": "Sunetul se poate întrerupe. Pe iPhone, dezactivați și reactivați Wi-Fi.",
     "Own settings for this driver": "Setări proprii pentru acest șofer",
-    "Full view": "Vizualizare completă",
     "Original": "Original",
     "Full panel": "Panou complet",
     "Mode: {0}": "Mod: {0}",
@@ -115,6 +111,12 @@
     "Attention camera": "Cameră de atenție",
     "Both": "Ambele",
     "At: {0}": "Poziție: {0}",
-    "Reset card": "Resetează cardul"
+    "Reset card": "Resetează cardul",
+    "Map mode": "Map mode",
+    "HUD mode": "HUD mode",
+    "Projection": "Projection",
+    "Display & diagnostics": "Display & diagnostics",
+    "System status": "System status",
+    "BC widget": "BC widget"
   }
 }

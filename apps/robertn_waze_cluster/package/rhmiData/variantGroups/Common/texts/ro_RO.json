@@ -1,4 +1,6 @@
 {
   "SID_WOC_TITLE": "Waze pe bord",
-  "SID_WOC_LOGS": "Jurnale"
+  "SID_WOC_LOGS": "Jurnale",
+  "SID_WOC_CARDS": "Carduri",
+  "SID_WOC_HUD": "HUD"
 }

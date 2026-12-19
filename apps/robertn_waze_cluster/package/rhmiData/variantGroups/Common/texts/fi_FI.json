@@ -1,4 +1,6 @@
 {
   "SID_WOC_TITLE": "Waze mittaristossa",
-  "SID_WOC_LOGS": "Lokit"
+  "SID_WOC_LOGS": "Lokit",
+  "SID_WOC_CARDS": "Kortit",
+  "SID_WOC_HUD": "HUD"
 }
