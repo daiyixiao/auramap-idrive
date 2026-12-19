@@ -369,7 +369,7 @@ bool FullViewEngine::load_profile(const std::string &path, std::string *err)
     cfg.define("bc_pod_blur", "20");
     cfg.define("bc_pod_feather", "14");
     cfg.define("bc_pod_alpha", "214");
-    cfg.define("bc_pod_fps", "1");
+    cfg.define("bc_pod_fps", "5");
     cfg.define("bc_pod_liquid", "1");
     cfg.define("bc_pod_plate", "1");
     /* The square of map between the two HUD cards: the map layer's own frame,

@@ -191,7 +191,7 @@ int main()
                   p.speed_pod.blur == 20 && p.guidance_pod.blur == 20 &&
                   p.trip_pod.blur == 20 && p.bc_pod.blur == 20 &&
                   p.guidance_pod.alpha == 238 && p.trip_pod.alpha == 238 && p.bc_pod.alpha == 238 &&
-                  p.guidance_pod.fps == 2 && p.trip_pod.fps == 2 && p.bc_pod.fps == 1 &&
+                  p.guidance_pod.fps == 2 && p.trip_pod.fps == 2 && p.bc_pod.fps == 5 &&
                   p.guidance_pod.liquid && p.trip_pod.liquid && p.bc_pod.liquid &&
                   p.guidance_pod.plate && p.trip_pod.plate &&
                   !p.bc_pod.plate && !p.speed_pod.plate,

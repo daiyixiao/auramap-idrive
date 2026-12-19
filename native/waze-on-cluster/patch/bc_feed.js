@@ -36,7 +36,7 @@ var VEH2_SVC = 'de.bmw.infotainment.vehicle.Vehicle2';
 
 var BC_BIT = 0x40;
 var SHORT_PRESS_MAX_MS = 1200;
-var THROTTLE_MS = 1000;
+var THROTTLE_MS = 200;
 var CALL_MS = 1500;
 var POLL_MS = 6000;
 var MEDIA_HOLD_MS = 5000;

@@ -689,6 +689,8 @@ int serve(Config cfg)
     int64_t layout_read_ms = 0;
     time_t layout_mtime = 0;
     time_t bc_mtime = 0;
+    long bc_mtime_ns = -1;
+    ino_t bc_ino = 0;
     for (;;) {
         std::vector<pollfd> p = {{sig_fd, POLLIN, 0}, {control.listen_fd(), POLLIN, 0}, {control.owner_fd(), POLLIN, 0},
                                  {producer.ready_fd(), POLLIN, 0}};
@@ -719,8 +721,11 @@ int serve(Config cfg)
             if (speed_read_shared(&kmh))
                 SpeedStore::instance().set(kmh, now);
             struct stat bc_st;
-            if (stat(kBcSharedPath, &bc_st) == 0 && bc_st.st_mtime != bc_mtime) {
+            if (stat(kBcSharedPath, &bc_st) == 0 &&
+                (bc_st.st_mtime != bc_mtime || bc_st.st_mtim.tv_nsec != bc_mtime_ns || bc_st.st_ino != bc_ino)) {
                 bc_mtime = bc_st.st_mtime;
+                bc_mtime_ns = bc_st.st_mtim.tv_nsec;
+                bc_ino = bc_st.st_ino;
                 BcData bc;
                 if (bc_read_shared(&bc))
                     BcStore::instance().set(bc);
