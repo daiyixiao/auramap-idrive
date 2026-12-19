@@ -69,6 +69,11 @@
       "mode": "0644"
     },
     {
+      "path": "arm_keyframe.js",
+      "from": "patch/arm_keyframe.js",
+      "mode": "0644"
+    },
+    {
       "path": "inmem.js",
       "from": "patch/inmem.js",
       "mode": "0644"

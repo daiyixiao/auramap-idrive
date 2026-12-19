@@ -179,6 +179,7 @@ var bootIds = require('./boot_id.js');
 var headUnit = require('./head_unit.js');
 var record = require('./patch_record.js');
 var wifiBand = require('./wifi_band.js');
+var armKeyframe = require('./arm_keyframe.js');
 
 var HERE = __dirname;
 var PATCHER = path.join(HERE, 'carplay_patch.js');
@@ -2265,8 +2266,8 @@ function oneShot(which) {
             process.exit(code);
         });
     }
-    if (which === 'deactivate') markBy = 'removal';
-    else moveMapSettings();
+    if (which === 'deactivate') { markBy = 'removal'; armKeyframe.disarm(); }
+    else { moveMapSettings(); armKeyframe.arm(log); }
     highfInstall = which === 'activate' && headUnit.variant() === 'HIGHF';
     try { ensureDir(path.dirname(SOCK)); } catch (e) { result.status = e.message; finish(1); return; }
     lock.acquire(20000, function (got) {
@@ -2306,6 +2307,7 @@ function main() {
     var dir = path.dirname(SOCK);
     ensureDir(dir);
     moveMapSettings();
+    armKeyframe.arm(log);
     loadProfiles();
     try { if (fs.lstatSync(SOCK)) fs.unlinkSync(SOCK); } catch (e) {}
 
