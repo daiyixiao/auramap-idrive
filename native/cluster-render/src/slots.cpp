@@ -913,6 +913,20 @@ bool SlotManager::lock_holds(int i, int64_t now_ms)
         why += " not reported enabled";
     }
     const TargetStatus &st = t_[i].status;
+    if (specs_[i].share && lock && st.state != TargetState::Waiting) {
+        std::string seen;
+        char b[24];
+        for (const auto &kv : slots_) {
+            if (kv.first >= 0x300 && kv.first <= 0x3ff) {
+                std::snprintf(b, sizeof b, "%s0x%llx", seen.empty() ? "" : ",",
+                              (unsigned long long)kv.first);
+                seen += b;
+            }
+        }
+        log_info("target %s: 0x%llx locked; reported 0x3xx=[%s]",
+                 specs_[i].name.c_str(), (unsigned long long)specs_[i].slot,
+                 seen.c_str());
+    }
     set(i, TargetState::Waiting, st.holder, why, now_ms, st.state == TargetState::Waiting ? st.retry_ms : now_ms);
     return true;
 }

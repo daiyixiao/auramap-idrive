@@ -54,6 +54,13 @@ public:
      * labels without the map's grey-blue field (Waze's night map). Only while the background is
      * dark (a night map): a light one is left as it is. Applied by scale(). */
     void set_black_background(bool on) { black_bg_ = on; bg_ = -1; }
+    /* Tune night-mode background keying thresholds (defaults: 8, 28, 150). */
+    void set_key_params(int lo, int ramp, int max_bg)
+    {
+        key_lo_ = lo < 0 ? 0 : lo > 64 ? 64 : lo;
+        key_ramp_ = ramp < 1 ? 1 : ramp > 128 ? 128 : ramp;
+        key_max_bg_ = max_bg < 0 ? 0 : max_bg > 255 ? 255 : max_bg;
+    }
     /* the background Y followed, -1 before the first frame */
     int background() const { return bg_; }
 
@@ -89,6 +96,9 @@ private:
     std::vector<uint32_t> acc_;    /* one output row's vertical sums (scalar fallback) */
     uint32_t radius_ = 0;
     bool black_bg_ = false;
+    int key_lo_ = 8;
+    int key_ramp_ = 28;
+    int key_max_bg_ = 150;
     int bg_ = -1;   /* the background's Y, x 16 (smoothed) */
     bool key_background(uint8_t *d, const uint8_t *rlut);
     std::vector<uint16_t> ycov_, ccov_;   /* corner coverage: Y at radius_, U and V at radius_ / 2 */

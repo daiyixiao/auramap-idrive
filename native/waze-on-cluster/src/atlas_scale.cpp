@@ -328,7 +328,7 @@ static inline bool is_green(int u, int v)
 }
 bool AtlasScaler::key_background(uint8_t *d, const uint8_t *rlut)
 {
-    static const int kKeyLo = 8, kKeyRamp = 28, kKeyMaxBg = 150;   /* Waze's night field is grey-blue, a day map's near white */
+    const int kKeyLo = key_lo_, kKeyRamp = key_ramp_, kKeyMaxBg = key_max_bg_;   /* Waze's night field is grey-blue, a day map's near white */
     const size_t n = (size_t)dw_ * dh_;
     const uint32_t half_w = dw_ >> 1;
     const uint8_t *cu = d + n;
