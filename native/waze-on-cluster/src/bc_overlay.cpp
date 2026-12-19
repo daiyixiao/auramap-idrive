@@ -981,29 +981,29 @@ void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, co
     }
 
     /* Vertical right-convex arc parameterized by t in [0, 1]:
-     * t=0 at BOTTOM (y=342, "0"), t=1 at TOP (y=158, "60"/"30"). */
-    const double y_bot = 342.0;
-    const double y_top = 158.0;
+     * t=0 at BOTTOM (y=352, "0"), t=1 at TOP (y=148, "60"/"30"). */
+    const double y_bot = 352.0;
+    const double y_top = 148.0;
     auto arc_y = [&](double t) -> double {
         return y_bot - (y_bot - y_top) * t;
     };
     auto arc_cx = [&](double t) -> double {
         if (t <= 0.42) {
             double u = t / 0.42;
-            return 244.0 + 52.0 * std::sin(u * 1.5707963);
+            return 246.0 + 58.0 * std::sin(u * 1.5707963);
         }
         double u = (t - 0.42) / 0.58;
-        return 296.0 - 78.0 * (1.0 - std::cos(u * 1.5707963));
+        return 304.0 - 86.0 * (1.0 - std::cos(u * 1.5707963));
     };
-    const double bar_half_w = 12.0;
+    const double bar_half_w = 13.5;
 
     const double fill_t = (live_val >= 0.0) ? std::max(0.0, std::min(1.0, live_val / scale_max)) : 0.0;
     const double avg_t = (avg_val >= 0.0) ? std::max(0.0, std::min(1.0, avg_val / scale_max)) : -1.0;
 
-    const int x_lo = std::max(0, f.X(198));
-    const int x_hi = std::min((int)w - 1, f.X(322));
-    const int y_lo = std::max(0, f.Y(152));
-    const int y_hi = std::min((int)h - 1, f.Y(348));
+    const int x_lo = std::max(0, f.X(196));
+    const int x_hi = std::min((int)w - 1, f.X(332));
+    const int y_lo = std::max(0, f.Y(142));
+    const int y_hi = std::min((int)h - 1, f.Y(358));
 
     for (int py = y_lo; py <= y_hi; py++) {
         const double ly = ((double)py - f.oy) / f.s;
@@ -1070,8 +1070,8 @@ void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, co
                     blend_px(rgba, w, h, px, py, 240, 246, 255, 245);
             }
         }
-        rgba_text_bold(rgba, w, h, avg_buf, ox + f.L(9), oy + f.L(6),
-                       f.cap(19), f.han(19), kColWhite, kAlignLeft);
+        rgba_text_bold(rgba, w, h, avg_buf, ox + f.L(10), oy + f.L(7),
+                       f.cap(21), f.han(21), kColWhite, kAlignLeft);
     }
 
     /* Scale numbers `0, 20, 40, 60` (`0, 10, 20, 30` ICE) on the LEFT (inner) side of the arc */
@@ -1080,10 +1080,10 @@ void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, co
     };
     for (int i = 0; i < 4; i++) {
         const double tt = (double)i / 3.0;
-        const double extra = (i == 0 || i == 3) ? 12.0 : 10.0;
+        const double extra = (i == 0 || i == 3) ? 13.0 : 11.0;
         const int tx = f.X(arc_cx(tt) - bar_half_w - extra);
-        const int ty = f.Y(arc_y(tt) + 5.0);
-        rgba_text_bold(rgba, w, h, ticks[i], tx, ty, f.cap(15), f.han(15),
+        const int ty = f.Y(arc_y(tt) + 6.0);
+        rgba_text_bold(rgba, w, h, ticks[i], tx, ty, f.cap(17), f.han(17),
                        RgbaCol{220, 228, 240, 240}, kAlignRight);
     }
 
@@ -1091,12 +1091,12 @@ void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, co
     char hero_val[16] = "--";
     if (live_val >= 0.0)
         std::snprintf(hero_val, sizeof hero_val, "%.1f", live_val);
-    rgba_text_bold(rgba, w, h, hero_val, f.X(160), f.Y(246), f.cap(32), f.han(32),
+    rgba_text_bold(rgba, w, h, hero_val, f.X(158), f.Y(246), f.cap(35), f.han(35),
                    ev_regen ? RgbaCol{52, 232, 98, 255} : kColWhite, kAlignCenter);
-    rgba_text_bold(rgba, w, h, has_ev ? "kWh/" : "L/", f.X(160), f.Y(268),
-                   f.cap(15), f.han(15), RgbaCol{225, 234, 246, 245}, kAlignCenter);
-    rgba_text_bold(rgba, w, h, "100km", f.X(160), f.Y(286),
-                   f.cap(15), f.han(15), RgbaCol{225, 234, 246, 245}, kAlignCenter);
+    rgba_text_bold(rgba, w, h, has_ev ? "kWh/" : "L/", f.X(158), f.Y(270),
+                   f.cap(17), f.han(17), RgbaCol{225, 234, 246, 245}, kAlignCenter);
+    rgba_text_bold(rgba, w, h, "100km", f.X(158), f.Y(290),
+                   f.cap(17), f.han(17), RgbaCol{225, 234, 246, 245}, kAlignCenter);
 
     /* Compact footer (HV SOC + Range, or Fuel Range) */
     if (has_ev) {
@@ -1106,7 +1106,7 @@ void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, co
         else if (d.ev_range_km >= 0)
             std::snprintf(bot_buf, sizeof bot_buf, "续航 %d km", d.ev_range_km);
         if (bot_buf[0])
-            rgba_text_bold(rgba, w, h, bot_buf, f.X(226), f.Y(386), f.cap(16), f.han(16),
+            rgba_text_bold(rgba, w, h, bot_buf, f.X(226), f.Y(394), f.cap(18), f.han(18),
                            kColCyan, kAlignCenter);
     } else if (d.range_km >= 0) {
         char bot_buf[32];

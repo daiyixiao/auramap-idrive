@@ -827,9 +827,10 @@ Stage VideoLayer::stage_exact(int64_t now_ms, bool fresh)
  * spend. */
 Stage VideoLayer::stage_blocks(int64_t now_ms, bool fresh)
 {
+    uint64_t helpers_ns = 0;
     const StageTimes::Mark pm = step_start();
-    crk::pack_blocks(front_.data(), p_.w, p_.h, packed_.data(), kPackThreads);
-    step_end(Step::Pack, pm);
+    crk::pack_blocks(front_.data(), p_.w, p_.h, packed_.data(), kPackThreads, times_ ? &helpers_ns : nullptr);
+    step_end(Step::Pack, pm, helpers_ns);
     staged_ = Staged();
     staged_.kind = Kind::Blocks;
     staged_.fresh = fresh;

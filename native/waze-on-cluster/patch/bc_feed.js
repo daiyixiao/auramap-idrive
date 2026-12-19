@@ -816,10 +816,25 @@ function main() {
             function (f, v) { sm.onStalk(v, Date.now()); }),
         subscribeSvc('KombiIF', KOMBI_SVC, '1',
             ['statusBordcomputerTravelData', 'statusBordcomputerAverage',
-             'statusConsumptionAverageElectricVehicle', 'statusRangeTankStatus', 'displayRangeElectricVehicle', 'statusECORange'],
+             'statusConsumptionAverageElectricVehicle', 'statusRangeTankStatus', 'displayRangeElectricVehicle', 'statusECORange',
+             'statusDisplayElectricalPowerDistribution'],
             ['statusBordcomputerTravelData', 'statusBordcomputerAverage',
-             'statusConsumptionAverageElectricVehicle', 'statusRangeTankStatus', 'displayRangeElectricVehicle', 'statusECORange'],
+             'statusConsumptionAverageElectricVehicle', 'statusRangeTankStatus', 'displayRangeElectricVehicle', 'statusECORange',
+             'statusDisplayElectricalPowerDistribution'],
             function (f, v) {
+                if (f === 'statusDisplayElectricalPowerDistribution' && v && finiteNum(v.displayRepartitionDriveElectricPower)) {
+                    var rep = v.displayRepartitionDriveElectricPower;
+                    if (rep >= 0 && rep < 254) {
+                        var cur = sm.state();
+                        if (cur.drive_pct === cur.recup_pct || cur.drive_pct < 0) {
+                            var kwh100 = (liveSpeedKmh > 2)
+                                ? Math.min(60.0, Math.max(0.0, ((rep * 2.5) / liveSpeedKmh) * 100.0))
+                                : Math.min(60.0, rep * 1.5);
+                            sm.updateData({ inst_elec_x10: Math.round(kwh100 * 10) }, Date.now());
+                        }
+                    }
+                    return;
+                }
                 var patch = parseKombi(f, v);
                 if (patch) sm.updateData(patch, Date.now());
             }),
