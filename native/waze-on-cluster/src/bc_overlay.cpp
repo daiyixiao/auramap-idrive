@@ -981,60 +981,60 @@ void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, co
     }
 
     /* Vertical right-convex arc parameterized by t in [0, 1]:
-     * t=0 at BOTTOM (y=398, "0"), t=1 at TOP (y=74, "60"/"30"). */
-    const double y_bot = 398.0;
-    const double y_top = 74.0;
+     * t=0 at BOTTOM (y=342, "0"), t=1 at TOP (y=158, "60"/"30"). */
+    const double y_bot = 342.0;
+    const double y_top = 158.0;
     auto arc_y = [&](double t) -> double {
         return y_bot - (y_bot - y_top) * t;
     };
     auto arc_cx = [&](double t) -> double {
         if (t <= 0.42) {
             double u = t / 0.42;
-            return 252.0 + 88.0 * std::sin(u * 1.5707963);
+            return 244.0 + 52.0 * std::sin(u * 1.5707963);
         }
         double u = (t - 0.42) / 0.58;
-        return 340.0 - 130.0 * (1.0 - std::cos(u * 1.5707963));
+        return 296.0 - 78.0 * (1.0 - std::cos(u * 1.5707963));
     };
-    const double bar_half_w = 21.0;
+    const double bar_half_w = 12.0;
 
     const double fill_t = (live_val >= 0.0) ? std::max(0.0, std::min(1.0, live_val / scale_max)) : 0.0;
     const double avg_t = (avg_val >= 0.0) ? std::max(0.0, std::min(1.0, avg_val / scale_max)) : -1.0;
 
-    const int x_lo = std::max(0, f.X(174));
-    const int x_hi = std::min((int)w - 1, f.X(380));
-    const int y_lo = std::max(0, f.Y(66));
-    const int y_hi = std::min((int)h - 1, f.Y(406));
+    const int x_lo = std::max(0, f.X(198));
+    const int x_hi = std::min((int)w - 1, f.X(322));
+    const int y_lo = std::max(0, f.Y(152));
+    const int y_hi = std::min((int)h - 1, f.Y(348));
 
     for (int py = y_lo; py <= y_hi; py++) {
         const double ly = ((double)py - f.oy) / f.s;
         const double t = (y_bot - ly) / (y_bot - y_top);
-        if (t < -0.014 || t > 1.014)
+        if (t < -0.015 || t > 1.015)
             continue;
         const double tc = std::max(0.0, std::min(1.0, t));
         const double cx = arc_cx(tc);
-        const bool is_cap = (t >= -0.012 && t <= 0.012) || (t >= 0.988 && t <= 1.012);
-        const bool is_avg_line = (avg_t >= 0.0 && std::fabs(t - avg_t) <= 0.013);
-        const bool is_tick_line = (std::fabs(t - 1.0 / 3.0) <= 0.006 || std::fabs(t - 2.0 / 3.0) <= 0.006);
+        const bool is_cap = (t >= -0.013 && t <= 0.013) || (t >= 0.987 && t <= 1.013);
+        const bool is_avg_line = (avg_t >= 0.0 && std::fabs(t - avg_t) <= 0.015);
+        const bool is_tick_line = (std::fabs(t - 1.0 / 3.0) <= 0.007 || std::fabs(t - 2.0 / 3.0) <= 0.007);
 
         for (int px = x_lo; px <= x_hi; px++) {
             const double lx = ((double)px - f.ox) / f.s;
             const double dx = lx - cx;
             if (is_cap) {
                 /* Top/bottom horizontal white bracket caps */
-                if (lx >= cx - bar_half_w - 8.0 && lx <= cx + bar_half_w + 3.0)
+                if (lx >= cx - bar_half_w - 5.0 && lx <= cx + bar_half_w + 2.0)
                     blend_px(rgba, w, h, px, py, 225, 234, 245, 235);
                 continue;
             }
             if (t < 0.0 || t > 1.0)
                 continue;
 
-            if (is_avg_line && lx >= cx - bar_half_w && lx <= cx + bar_half_w + 9.0) {
+            if (is_avg_line && lx >= cx - bar_half_w && lx <= cx + bar_half_w + 6.0) {
                 blend_px(rgba, w, h, px, py, 255, 255, 255, 255);
-            } else if (dx >= bar_half_w && dx <= bar_half_w + 2.8) {
+            } else if (dx >= bar_half_w && dx <= bar_half_w + 2.0) {
                 /* Outer (RIGHT) bright white contour rail */
                 blend_px(rgba, w, h, px, py, 225, 234, 245, 235);
             } else if (dx >= -bar_half_w && dx < bar_half_w) {
-                if (is_tick_line && dx >= bar_half_w - 11.0) {
+                if (is_tick_line && dx >= bar_half_w - 7.0) {
                     blend_px(rgba, w, h, px, py, 195, 210, 228, 210);
                 } else if (ev_regen && t <= std::max(0.08, std::min(0.38, (double)rp * 0.004))) {
                     blend_px(rgba, w, h, px, py, 52, 232, 98, 240);
@@ -1052,10 +1052,10 @@ void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, co
     if (avg_t >= 0.0) {
         char avg_buf[24];
         std::snprintf(avg_buf, sizeof avg_buf, "%.1f", avg_val);
-        const int ox = f.X(arc_cx(avg_t) + bar_half_w + 22.0);
+        const int ox = f.X(arc_cx(avg_t) + bar_half_w + 15.0);
         const int oy = f.Y(arc_y(avg_t));
-        const double r_out = std::max(6.0, 8.5 * f.s);
-        const double r_in = std::max(3.8, 5.6 * f.s);
+        const double r_out = std::max(4.5, 5.5 * f.s);
+        const double r_in = std::max(2.8, 3.6 * f.s);
         const int gx0 = std::max(0, (int)std::floor(ox - r_out - 2));
         const int gx1 = std::min((int)w - 1, (int)std::ceil(ox + r_out + 2));
         const int gy0 = std::max(0, (int)std::floor(oy - r_out - 2));
@@ -1066,12 +1066,12 @@ void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, co
                 const double dy = (double)py + 0.5 - (double)oy;
                 const double dist = std::sqrt(dx * dx + dy * dy);
                 if ((dist >= r_in && dist <= r_out) ||
-                    (std::fabs(dx + dy) <= 1.5 * f.s && dist <= r_out + 2.0))
+                    (std::fabs(dx + dy) <= 1.1 * f.s && dist <= r_out + 1.5))
                     blend_px(rgba, w, h, px, py, 240, 246, 255, 245);
             }
         }
-        rgba_text_bold(rgba, w, h, avg_buf, ox + f.L(14), oy + f.L(9),
-                       f.cap(28), f.han(28), kColWhite, kAlignLeft);
+        rgba_text_bold(rgba, w, h, avg_buf, ox + f.L(9), oy + f.L(6),
+                       f.cap(19), f.han(19), kColWhite, kAlignLeft);
     }
 
     /* Scale numbers `0, 20, 40, 60` (`0, 10, 20, 30` ICE) on the LEFT (inner) side of the arc */
@@ -1080,10 +1080,10 @@ void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, co
     };
     for (int i = 0; i < 4; i++) {
         const double tt = (double)i / 3.0;
-        const double extra = (i == 0 || i == 3) ? 18.0 : 15.0;
+        const double extra = (i == 0 || i == 3) ? 12.0 : 10.0;
         const int tx = f.X(arc_cx(tt) - bar_half_w - extra);
-        const int ty = f.Y(arc_y(tt) + 8.0);
-        rgba_text_bold(rgba, w, h, ticks[i], tx, ty, f.cap(22), f.han(22),
+        const int ty = f.Y(arc_y(tt) + 5.0);
+        rgba_text_bold(rgba, w, h, ticks[i], tx, ty, f.cap(15), f.han(15),
                        RgbaCol{220, 228, 240, 240}, kAlignRight);
     }
 
@@ -1091,12 +1091,12 @@ void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, co
     char hero_val[16] = "--";
     if (live_val >= 0.0)
         std::snprintf(hero_val, sizeof hero_val, "%.1f", live_val);
-    rgba_text_bold(rgba, w, h, hero_val, f.X(142), f.Y(228), f.cap(54), f.han(54),
+    rgba_text_bold(rgba, w, h, hero_val, f.X(160), f.Y(246), f.cap(32), f.han(32),
                    ev_regen ? RgbaCol{52, 232, 98, 255} : kColWhite, kAlignCenter);
-    rgba_text_bold(rgba, w, h, has_ev ? "kWh/" : "L/", f.X(142), f.Y(264),
-                   f.cap(24), f.han(24), RgbaCol{225, 234, 246, 245}, kAlignCenter);
-    rgba_text_bold(rgba, w, h, "100km", f.X(142), f.Y(292),
-                   f.cap(24), f.han(24), RgbaCol{225, 234, 246, 245}, kAlignCenter);
+    rgba_text_bold(rgba, w, h, has_ev ? "kWh/" : "L/", f.X(160), f.Y(268),
+                   f.cap(15), f.han(15), RgbaCol{225, 234, 246, 245}, kAlignCenter);
+    rgba_text_bold(rgba, w, h, "100km", f.X(160), f.Y(286),
+                   f.cap(15), f.han(15), RgbaCol{225, 234, 246, 245}, kAlignCenter);
 
     /* Compact footer (HV SOC + Range, or Fuel Range) */
     if (has_ev) {
@@ -1106,7 +1106,7 @@ void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, co
         else if (d.ev_range_km >= 0)
             std::snprintf(bot_buf, sizeof bot_buf, "续航 %d km", d.ev_range_km);
         if (bot_buf[0])
-            rgba_text_bold(rgba, w, h, bot_buf, f.X(230), f.Y(442), f.cap(21), f.han(21),
+            rgba_text_bold(rgba, w, h, bot_buf, f.X(226), f.Y(386), f.cap(16), f.han(16),
                            kColCyan, kAlignCenter);
     } else if (d.range_km >= 0) {
         char bot_buf[32];

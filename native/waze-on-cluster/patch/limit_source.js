@@ -215,7 +215,9 @@ function publishAdas() {
     var xcc = Number(ldm.displayXCC || 0);
     var sld = Number(ldm.displaySLD || 0);
     var gap = Number(ldm.displayGapChoice || 0);
-    if (!isFinite(gap) || gap < 0 || gap > 4) gap = 0;
+    if (!isFinite(gap) || gap < 0) gap = 0;
+    else if (gap > 4 && gap <= 8) gap = gap - 4;
+    else if (gap > 8) gap = 4;
     var reqDisp = Number(ldm.displayRequestSpeed || 0);
     var setKmh = reqDisp >= 6 ? decodeRequestSpeed(ldm.valueRequestSpeed) : 0;
     var fasMode = parseFasMode(mod);
@@ -228,9 +230,10 @@ function publishAdas() {
     } else if (fn === 'HDC_AKTIV') {
         mode = 4;           /* HDC */
     } else if (fn === 'XCC_AKTIV' || xcc > 0 || fasMode > 0 || latOn) {
-        /* 3: Lane Keeping / Assisted Driving; 2: ACC / Cruise */
-        mode = (latOn || fasMode === 1 || fasMode === 2) ? (latOn || fasMode === 1 ? 3 : 2) : 2;
-        if (latOn) mode = 3;
+        /* MODUS_3 = Lane Keeping / Assisted Driving (mode 3), MODUS_2 = ACC (mode 2) */
+        if (latOn || fasMode === 3) mode = 3;
+        else if (fasMode === 2) mode = 2;
+        else mode = (fasMode === 1 && Number(mod.dispFasMod3 || 0) === 0) ? 3 : 2;
     }
 
     var body = 'mode=' + mode + '\nactive=' + active + '\nset_kmh=' + setKmh +

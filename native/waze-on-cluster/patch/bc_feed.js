@@ -861,10 +861,11 @@ function main() {
                         if (dp >= 0 && rp >= 0) {
                             if (rp > dp && rp > 0) {
                                 patch.inst_elec_x10 = 0;
-                            } else if (dp > rp && dp > 0) {
+                            } else if (dp > rp) {
+                                var netPct = dp - rp;
                                 var kwh100 = (liveSpeedKmh > 2)
-                                    ? Math.min(60.0, Math.max(0.0, ((dp * 1.4) / liveSpeedKmh) * 100.0))
-                                    : Math.min(60.0, dp * 0.6);
+                                    ? Math.min(60.0, Math.max(0.0, ((netPct * 1.4) / liveSpeedKmh) * 100.0))
+                                    : Math.min(60.0, netPct * 0.7);
                                 patch.inst_elec_x10 = Math.round(kwh100 * 10);
                             } else {
                                 patch.inst_elec_x10 = 0;
@@ -888,8 +889,8 @@ function main() {
                 if (f === 'statusCarSpeed2' && v && finiteNum(v.speedVehicleCentreOfGravity)) {
                     liveSpeedKmh = Math.max(0, v.speedVehicleCentreOfGravity * 0.01);
                     var cur = sm.state();
-                    if (cur.drive_pct > 0 && cur.drive_pct > cur.recup_pct && liveSpeedKmh > 2) {
-                        var kwh100 = Math.min(60.0, Math.max(0.0, ((cur.drive_pct * 1.4) / liveSpeedKmh) * 100.0));
+                    if (cur.drive_pct > cur.recup_pct && liveSpeedKmh > 2) {
+                        var kwh100 = Math.min(60.0, Math.max(0.0, (((cur.drive_pct - cur.recup_pct) * 1.4) / liveSpeedKmh) * 100.0));
                         sm.updateData({ inst_elec_x10: Math.round(kwh100 * 10) }, Date.now());
                     }
                     return;
