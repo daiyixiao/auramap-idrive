@@ -147,6 +147,21 @@ void Service::check_link_slow(int64_t now_ms)
             if (std::strncmp(rem, "0100007F:", 9) == 0 ||
                 std::strncmp(rem, "00000000000000000000000001000000:", 33) == 0)
                 continue;
+            /* Ignore external HTTPS/Tailscale traffic (port 443 = 0x01BB).
+             * Only local cluster/display links count as display-link congestion. */
+            const char *colon = std::strrchr(rem, ':');
+            if (!colon || std::strcmp(colon + 1, "01BB") == 0)
+                continue;
+            /* Skip non-private IPv4 remotes (e.g. Tailscale DERP / cloud). */
+            if (std::strlen(rem) == 13 && colon == rem + 8) {
+                unsigned b0 = 0, b1 = 0, b2 = 0, b3 = 0;
+                if (std::sscanf(rem, "%2x%2x%2x%2x:", &b3, &b2, &b1, &b0) == 4) {
+                    const bool priv = (b0 == 10) || (b0 == 169 && b1 == 254) ||
+                                      (b0 == 192 && b1 == 168) || (b0 == 172 && b1 >= 16 && b1 <= 31);
+                    if (!priv)
+                        continue;
+                }
+            }
             if (retr > 0 || ((tr == 1 || tr == 4) && tx_q >= 65536ULL)) {
                 char detail[96];
                 std::snprintf(detail, sizeof detail, "tcp %s q=%lluKB tr=%u rto=%u",
