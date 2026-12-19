@@ -2267,7 +2267,7 @@ function oneShot(which) {
         });
     }
     if (which === 'deactivate') { markBy = 'removal'; armKeyframe.disarm(); }
-    else { moveMapSettings(); armKeyframe.arm(log); }
+    else { moveMapSettings(); armKeyframe.disarm(); }
     highfInstall = which === 'activate' && headUnit.variant() === 'HIGHF';
     try { ensureDir(path.dirname(SOCK)); } catch (e) { result.status = e.message; finish(1); return; }
     lock.acquire(20000, function (got) {
@@ -2307,7 +2307,7 @@ function main() {
     var dir = path.dirname(SOCK);
     ensureDir(dir);
     moveMapSettings();
-    armKeyframe.arm(log);
+    armKeyframe.disarm();
     loadProfiles();
     try { if (fs.lstatSync(SOCK)) fs.unlinkSync(SOCK); } catch (e) {}
 
