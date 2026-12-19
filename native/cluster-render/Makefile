@@ -56,7 +56,7 @@ H = $(BUILD)/host
 
 KIT_SRC  = kit/dirty_tiles.cpp kit/yuv_atlas.cpp kit/block_pack.cpp
 CORE_SRC = src/slots.cpp src/governor.cpp src/stack.cpp src/recv_buffer.cpp src/layer.cpp src/video_layer.cpp \
-           src/map_upload.cpp \
+           src/map_upload.cpp src/stage_times.cpp \
            src/video_composite.cpp src/mesh_layer.cpp src/occlusion.cpp src/asset.cpp src/compositor.cpp src/scene_file.cpp \
            src/scene_edit.cpp \
            src/server.cpp src/service.cpp src/dcsm2_port.cpp src/dcsm27_port.cpp src/ramses_console.cpp \
@@ -71,7 +71,7 @@ CLIENT_SRC = client/client.cpp client/protocol.cpp
 	test-ramses test-ramses27 clean
 
 KIT_TESTS = $(H)/map_upload_test $(H)/yuv_atlas_test $(H)/frame_clock_test $(H)/block_pack_test
-CPP_TESTS = $(H)/log_test $(H)/slots_test $(H)/governor_test $(H)/compositor_test $(H)/video_composite_test \
+CPP_TESTS = $(H)/log_test $(H)/stage_times_test $(H)/slots_test $(H)/governor_test $(H)/compositor_test $(H)/video_composite_test \
 	$(H)/occlusion_test \
 	$(H)/service_test \
 	$(H)/dcsm2_port_test $(H)/ramses_console_test $(H)/dcsm27_port_test $(H)/generation_test $(H)/holds_test \
@@ -86,6 +86,7 @@ test:
 
 test-cpp: $(CPP_TESTS)
 	$(H)/log_test
+	$(H)/stage_times_test
 	$(H)/slots_test
 	$(H)/ramses_console_test
 	$(H)/governor_test
@@ -147,6 +148,9 @@ $(KO)/%.o: %.cpp
 	$(CXX) $(CXXFLAGS) -Ikit -MMD -MP -c -o $@ $<
 
 -include $(wildcard $(O)/*/*.d $(KO)/*/*.d)
+
+$(H)/stage_times_test: $(O)/test/stage_times_test.o $(O)/src/stage_times.o
+	$(CXX) $(CXXFLAGS) -o $@ $^
 
 $(H)/log_test: $(O)/test/log_test.o $(O)/src/log.o
 	$(CXX) $(CXXFLAGS) -o $@ $^ -lpthread

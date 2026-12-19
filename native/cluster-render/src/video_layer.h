@@ -70,6 +70,7 @@
 #include <memory>
 
 #include "layer.h"
+#include "stage_times.h"
 #include "map_upload.h"
 #include "occlusion.h"
 
@@ -173,6 +174,8 @@ public:
 
     const VideoParams &video() const { return p_; }
     bool dictionary() const { return dictionary_; }
+    /* Time upload steps into t (stage_times.h); null disables timing. */
+    void time_steps(StageTimes *t) { times_ = t; }
 
     /* The atlas tiles (row by row, planner's) the next flush shows wholly
      * under opaque layers, given each tick before stage(); null: none. */
@@ -333,6 +336,13 @@ private:
     uint64_t hidden_tiles_ = 0, uncovers_ = 0, forced_ = 0;
     int64_t refine_due_ms_ = -1;
     Staged staged_;
+    StageTimes *times_ = nullptr;
+    StageTimes::Mark step_start() const { return times_ ? StageTimes::now() : StageTimes::Mark(); }
+    void step_end(Step s, const StageTimes::Mark &m, uint64_t helpers_ns = 0)
+    {
+        if (times_)
+            times_->end(s, m, helpers_ns);
+    }
 
     uint64_t age_ms_ = 0;   /* the sent frames' ages at their flush, summed */
     uint64_t sent_ = 0, same_ = 0, quiet_ = 0, superseded_ = 0, settled_ = 0, failed_ = 0, refused_ = 0,

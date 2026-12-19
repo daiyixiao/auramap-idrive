@@ -78,6 +78,7 @@ private:
     int64_t probe_ms_ = 0;
     uint64_t probe_bytes_ = 0;
     void check_link_slow(int64_t now_ms);
+    bool write_beside(const char *name, const std::string &text);
     static const int64_t kMinuteMs = 60000;
     int64_t minute_ms_ = 0;
     /* Per target: its layers' writes and the time at its last minute line. */

@@ -304,8 +304,10 @@ uint32_t Compositor::add_video(uint64_t owner, int target, const LayerParams &lp
     }
     const bool indexed = map && map_fx_ != 0;
     Entry &e = layers_[id];
-    e.layer.reset(new VideoLayer(id, target, ++seq_, pacer_for(target), atlas_fx_, indexed ? map_fx_ : block_fx_, vp,
-                                 now_ms, indexed));
+    VideoLayer *v = new VideoLayer(id, target, ++seq_, pacer_for(target), atlas_fx_, indexed ? map_fx_ : block_fx_, vp,
+                                   now_ms, indexed);
+    v->time_steps(&stage_times_);
+    e.layer.reset(v);
     e.layer->params = lp;
     e.owner = owner;
     e.pixel_bytes = bytes;
@@ -1191,7 +1193,9 @@ bool Compositor::flush(int ti, Target &t, int64_t now_ms)
     const TargetSpec &spec = slots_->targets()[ti];
     const int64_t t0 = clock_us_();
     /* A graph over a file flushes the file's scene, edits and all. */
+    const StageTimes::Mark m = StageTimes::now();
     const bool ok = t.graph ? t.graph->flush(++t.tag) : t.file->flush(++t.tag);
+    stage_times_.end(Step::Flush, m);
     const int64_t took = clock_us_() - t0;
     if (!ok)
         evidence(spec, Evidence::FlushFailure, now_ms, spec.name);
@@ -2428,6 +2432,7 @@ void Compositor::reconcile_make(int ti, const VideoPlan &pl)
             log_error("composite on %s: %s", slots_->targets()[ti].name.c_str(), err.c_str());
         t.composite.reset(new CompositeVideo(ti, pacer_for(ti), atlas_view_fx_, block_view_fx_, pl.vp, pl.x, pl.y,
                                              pl.clip, now_ms_));
+        t.composite->time_steps(&stage_times_);
         t.composite_bytes = pl.bytes;
         t.composite_made_ms = now_ms_;
         t.composite->set_fade(t.applied);

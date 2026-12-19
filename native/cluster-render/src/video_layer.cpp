@@ -557,10 +557,19 @@ Stage VideoLayer::stage(int64_t now_ms)
             return Stage::Idle;
         }
         hiding_ = false;
-        if (p_.pan_blocks && !first_ && !p_.always_packed)
-            return stage_blocks(now_ms, front_pending_);
+        if (p_.pan_blocks && !first_ && !p_.always_packed) {
+            const StageTimes::Mark sm = step_start();
+            const Stage st = stage_blocks(now_ms, front_pending_);
+            if (st != Stage::Idle)
+                step_end(Step::Stage, sm);
+            return st;
+        }
     }
-    return stage_exact(now_ms, front_pending_);
+    const StageTimes::Mark sm = step_start();
+    const Stage st = stage_exact(now_ms, front_pending_);
+    if (st != Stage::Idle)
+        step_end(Step::Stage, sm);
+    return st;
 }
 
 /* always_packed: the blocks of the picture the plan's atlas rects touch (one
@@ -818,7 +827,9 @@ Stage VideoLayer::stage_exact(int64_t now_ms, bool fresh)
  * spend. */
 Stage VideoLayer::stage_blocks(int64_t now_ms, bool fresh)
 {
+    const StageTimes::Mark pm = step_start();
     crk::pack_blocks(front_.data(), p_.w, p_.h, packed_.data(), kPackThreads);
+    step_end(Step::Pack, pm);
     staged_ = Staged();
     staged_.kind = Kind::Blocks;
     staged_.fresh = fresh;
@@ -902,6 +913,8 @@ void VideoLayer::committed(bool ok, int64_t now_ms)
     const bool forced = forced_write_;
     forced_write_ = false;
     if (s.kind != Kind::None && ok) {
+        if (times_)
+            times_->wrote(s.raw, s.fresh);
         /* After a forced write nothing is hidden until a write the budget
          * allowed has gone: it started from a positive allowance, so the
          * forced write's debt was repaid. */

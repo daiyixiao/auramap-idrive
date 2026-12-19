@@ -3,6 +3,7 @@
 #include "service.h"
 
 #include <fcntl.h>
+#include <time.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -86,7 +87,26 @@ void Service::after_poll(const std::vector<pollfd> &fds, size_t first, int64_t n
             else
                 unlink(tmp.c_str());
         }
+        if (comp_->stage_times().tick(now_ms, StageTimes::thread_cpu_ns(), (int64_t)time(nullptr)))
+            write_beside("stages.txt", comp_->stage_times().text());
     }
+}
+
+bool Service::write_beside(const char *name, const std::string &text)
+{
+    const size_t slash = cfg_.status_path.rfind('/');
+    if (slash == std::string::npos)
+        return false;
+    const std::string path = cfg_.status_path.substr(0, slash + 1) + name, tmp = path + ".tmp";
+    int fd = open(tmp.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+    if (fd < 0)
+        return false;
+    const bool whole = write(fd, text.data(), text.size()) == (ssize_t)text.size();
+    close(fd);
+    if (whole && rename(tmp.c_str(), path.c_str()) == 0)
+        return true;
+    unlink(tmp.c_str());
+    return false;
 }
 
 void Service::check_link_slow(int64_t now_ms)
