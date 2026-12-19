@@ -1089,14 +1089,42 @@ bool rgba_write_changed(cr::Client &client, uint32_t layer, const std::vector<ui
     std::vector<uint8_t> px;
     px.reserve(bytes);
     for (const auto &b : bands) {
+        /* Compute tight column bounds [x0, x1) across changed rows in this band
+         * so small right-dial updates (e.g. 5 fps energy bar/digits) do not
+         * upload the full 536 px row width. */
+        uint32_t ry0 = b.second, ry1 = b.first, x0 = w, x1 = 0;
+        for (uint32_t y = b.first; y < b.second; y++) {
+            const uint32_t *a = reinterpret_cast<const uint32_t *>(cur.data() + (size_t)y * w * 4);
+            const uint32_t *s = reinterpret_cast<const uint32_t *>(sent->data() + (size_t)y * w * 4);
+            uint32_t lx = 0;
+            while (lx < w && a[lx] == s[lx])
+                lx++;
+            if (lx == w)
+                continue;
+            uint32_t rx = w;
+            while (rx > lx && a[rx - 1] == s[rx - 1])
+                rx--;
+            if (y < ry0) ry0 = y;
+            if (y + 1 > ry1) ry1 = y + 1;
+            if (lx < x0) x0 = lx;
+            if (rx > x1) x1 = rx;
+        }
+        if (x1 <= x0 || ry1 <= ry0)
+            continue;
         cr::FrameRect r;
-        r.x = 0;
-        r.y = (uint16_t)b.first;
-        r.w = (uint16_t)w;
-        r.h = (uint16_t)(b.second - b.first);
+        r.x = (uint16_t)x0;
+        r.y = (uint16_t)ry0;
+        r.w = (uint16_t)(x1 - x0);
+        r.h = (uint16_t)(ry1 - ry0);
         rects.push_back(r);
-        const uint8_t *p = cur.data() + (size_t)b.first * w * 4;
-        px.insert(px.end(), p, p + (size_t)w * (b.second - b.first) * 4);
+        for (uint32_t y = ry0; y < ry1; y++) {
+            const uint8_t *p = cur.data() + ((size_t)y * w + x0) * 4;
+            px.insert(px.end(), p, p + (size_t)r.w * 4);
+        }
+    }
+    if (rects.empty()) {
+        *sent = cur;
+        return true;
     }
     if (!client.pixels(layer, rects, px.data(), px.size()))
         return false;
