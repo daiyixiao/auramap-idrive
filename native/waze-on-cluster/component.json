@@ -69,6 +69,16 @@
       "mode": "0644"
     },
     {
+      "path": "inmem.js",
+      "from": "patch/inmem.js",
+      "mode": "0644"
+    },
+    {
+      "path": "libwocpatch.so",
+      "from": "build/target/libwocpatch.so",
+      "mode": "0644"
+    },
+    {
       "path": "patchd.js",
       "from": "patch/patchd.js",
       "mode": "0644"

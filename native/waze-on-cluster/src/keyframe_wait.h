@@ -28,23 +28,28 @@ public:
         arrived_ = arrived;
         decoded_ = decoded;
         if (progressed) {
-            since_ms_ = -1;
+            since_ms_ = stall_ms_ = -1;
             fault_ = false;
             keyframes_ = keyframes;
             return;
         }
         if (keyframes != keyframes_)
             fault_ = true;
-        if (!arriving)
+        if (!arriving) {
             since_ms_ = -1;
-        else if (since_ms_ < 0)
+            return;
+        }
+        if (since_ms_ < 0)
             since_ms_ = now_ms;
+        if (stall_ms_ < 0)
+            stall_ms_ = now_ms;
     }
     int64_t wait_ms(int64_t now_ms) const { return since_ms_ < 0 || fault_ ? 0 : now_ms - since_ms_; }
+    int64_t stall_ms(int64_t now_ms) const { return stall_ms_ < 0 || fault_ ? 0 : now_ms - stall_ms_; }
 
 private:
     uint64_t arrived_ = 0, decoded_ = 0, keyframes_ = 0;   /* keyframes_: as of the last decoded frame */
-    int64_t since_ms_ = -1;
+    int64_t since_ms_ = -1, stall_ms_ = -1;
     bool fault_ = false;
 };
 

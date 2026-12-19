@@ -45,6 +45,7 @@
 #include "fullview.h"
 #include "guide_setting.h"
 #include "head_unit.h"
+#include "keyframe_ask.h"
 #include "log.h"
 #include "block_pack.h"
 #include "map_feed.h"
@@ -674,6 +675,11 @@ int serve(Config cfg)
     int64_t errs_logged_ms = -60000;
     const AltScreen alt((uint16_t)cfg.num("alt_screen_port"), (uint32_t)cfg.num("alt_screen_uid"));
     StreamLiveness liveness(vc.stall_ms);
+    KeyframeAsk keyframe_ask;
+    uint64_t keyframe_seq = 0;
+    bool keyframe_said = false;
+    if (!make_request_folder(kKeyframeRequest, &err))
+        log_warn("waze: keyframe requests: %s", err.c_str());
     std::string last_detail;
     AltScreen::State alt_state = AltScreen::Unknown;
     int64_t alt_read_ms = 0;
@@ -834,6 +840,19 @@ int serve(Config cfg)
                 log_info("waze: %s", FrameTiming::describe(tm).c_str());
             }
             producer.track_keyframe_wait(now);
+            std::string ask_line;
+            const KeyframeAsk::Ask ask = keyframe_ask.sample(
+                now, producer.stream_lost() || producer.keyframe_stall_ms(now) >= StreamHealth::kLostMs,
+                alt_state == AltScreen::Connected, producer.last_frame_ms(), &ask_line);
+            if (!ask_line.empty())
+                log_info("%s", ask_line.c_str());
+            if (!keyframe_ask.asks())
+                keyframe_said = false;
+            if (ask != KeyframeAsk::None &&
+                !write_request(kKeyframeRequest, KeyframeAsk::request_text(ask, ++keyframe_seq), &err) && !keyframe_said) {
+                log_warn("waze: the keyframe request could not be written: %s", err.c_str());
+                keyframe_said = true;
+            }
             const std::string detail = producer.stream_detail();
             if (producer.stream_lost() && detail != last_detail)
                 log_warn("waze: stream lost: %s", detail.c_str());
@@ -850,8 +869,9 @@ int serve(Config cfg)
             /* The framing probe and the renderer's own status (targets, the
              * map layer's writes, the upload cap), for the diagnostics. */
             write_sibling_file(cfg.str("fifo_path"), "probe.txt",
-                               producer.probe_report() + "stream: " + (detail.empty() ? "whole" : detail) + "\n" +
-                                   feed.report());
+                               producer.probe_report() + "stream: " + (detail.empty() ? "whole" : detail) +
+                                   (keyframe_ask.asks() ? "; " + std::to_string(keyframe_ask.asks()) + " keyframe requests" : std::string()) +
+                                   "\n" + feed.report());
             feed.request_report();
             last_status_write = now;
         }

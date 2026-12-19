@@ -203,6 +203,8 @@ public:
      * about once a second from the main loop, which also tells the stream's
      * health. */
     int64_t keyframe_wait_ms(int64_t now_ms) const { return keyframe_wait_.wait_ms(now_ms); }
+    /* The keyframe wait's stall (keyframe_wait.h), as last sampled (main thread). */
+    int64_t keyframe_stall_ms(int64_t now_ms) const { return keyframe_wait_.stall_ms(now_ms); }
     void track_keyframe_wait(int64_t now_ms);
 
 private:
