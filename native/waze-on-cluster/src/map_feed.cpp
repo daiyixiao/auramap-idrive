@@ -2468,8 +2468,14 @@ void MapFeed::update_bc_pod(const uint8_t *src, uint32_t src_w, uint32_t src_h,
         return;
     }
     const bool page_changed = !bc_.has_frame || cur.page != bc_.last_data.page;
-    const bool dirty = page_changed || !cur.same(bc_.last_data);
-    if (dirty && (page_changed || band_due(now_ms, bc_.last_ms, bc_.pod.fps))) {
+    static double s_energy_anim_active_until_ms = 0.0;
+    const bool energy_animating = (cur.page == kBcEnergy) && ((double)now_ms < s_energy_anim_active_until_ms);
+    const bool data_dirty = page_changed || !cur.same(bc_.last_data);
+    if (data_dirty && cur.page == kBcEnergy)
+        s_energy_anim_active_until_ms = (double)now_ms + 700.0;
+    const bool dirty = data_dirty || energy_animating;
+    const uint32_t eff_fps = (cur.page == kBcEnergy) ? std::max<uint32_t>(bc_.pod.fps, 12u) : bc_.pod.fps;
+    if (dirty && (page_changed || band_due(now_ms, bc_.last_ms, eff_fps))) {
         BcOverlaySpec spec;
         spec.w = bc_.pod.rect.w;
         spec.h = bc_.pod.rect.h;

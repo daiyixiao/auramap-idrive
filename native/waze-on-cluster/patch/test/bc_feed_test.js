@@ -108,16 +108,16 @@ function ok(name, cond) {
         rm2.pos_s === 8 && rm2.dur_s === 248 && rm3.playing === 1);
 })();
 
-/* 3. Throttling <= 5 Hz (THROTTLE_MS=200) for real-time energy widget */
+/* 3. Throttling <= 12.5 Hz (THROTTLE_MS=80) for silky-smooth real-time energy widget */
 (function () {
     var emits = 0;
     var sm = bc.createStateMachine('trip', function () { emits++; });
     sm.updateData({ range_km: 400 }, 10000);
-    sm.updateData({ range_km: 399 }, 10050);
-    sm.updateData({ range_km: 398 }, 10120);
-    ok('rapid data updates throttled to 1 immediate emit within 200ms window', emits === 1);
-    sm.updateData({ range_km: 397 }, 10250);
-    ok('next update >= 200ms emits immediately', emits === 2);
+    sm.updateData({ range_km: 399 }, 10020);
+    sm.updateData({ range_km: 398 }, 10050);
+    ok('rapid data updates throttled to 1 immediate emit within 80ms window', emits === 1);
+    sm.updateData({ range_km: 397 }, 10100);
+    ok('next update >= 80ms emits immediately', emits === 2);
 
     var shared = bc.formatSharedFile(sm.state());
     ok('formatSharedFile emits key=value lines',

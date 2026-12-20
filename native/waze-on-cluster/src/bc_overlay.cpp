@@ -5,6 +5,7 @@
 #include <sys/stat.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -997,7 +998,22 @@ void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, co
     };
     const double bar_half_w = 13.5;
 
-    const double fill_t = (live_val >= 0.0) ? std::max(0.0, std::min(1.0, live_val / scale_max)) : 0.0;
+    const double target_fill_t = (live_val >= 0.0) ? std::max(0.0, std::min(1.0, live_val / scale_max)) : 0.0;
+    static double s_smooth_fill_t = -1.0;
+    static int64_t s_smooth_ms = 0;
+    const int64_t now_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                               std::chrono::steady_clock::now().time_since_epoch()).count();
+    if (s_smooth_fill_t < 0.0 || s_smooth_ms <= 0 || now_ms < s_smooth_ms || (now_ms - s_smooth_ms) > 1500) {
+        s_smooth_fill_t = target_fill_t;
+    } else {
+        const double dt_s = std::min(0.25, std::max(0.005, (double)(now_ms - s_smooth_ms) * 0.001));
+        const double alpha = 1.0 - std::exp(-dt_s / 0.14);
+        s_smooth_fill_t += (target_fill_t - s_smooth_fill_t) * alpha;
+        if (std::fabs(target_fill_t - s_smooth_fill_t) < 0.002)
+            s_smooth_fill_t = target_fill_t;
+    }
+    s_smooth_ms = now_ms;
+    const double fill_t = s_smooth_fill_t;
     const double avg_t = (avg_val >= 0.0) ? std::max(0.0, std::min(1.0, avg_val / scale_max)) : -1.0;
 
     const int x_lo = std::max(0, f.X(196));
