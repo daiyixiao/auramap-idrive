@@ -132,14 +132,14 @@ function ok(name, cond) {
     ok('stopped returns 0 kWh/100km and 0 bars', stopped.inst_elec_x10 === 0 && stopped.drive_pct === 0 && stopped.recup_pct === 0);
 
     var drive = bc.computeFesEnergy({ speedKmh: 50, rpm: 3000, trqNm: 30, pwrKw: 10, crankNm: 30, effMode: 264, acCompRaw: 0 });
-    /* driveKw = 10/0.85 = 11.76, aux = 0.4 -> 12.16 kW @ 50 km/h = 24.3 kWh/100km */
+    /* driveKw = 10*0.74 = 7.4, aux = 0.4 -> 7.8 kW @ 50 km/h = 15.6 kWh/100km */
     ok('drive overrides stale effMode=264 and computes kWh/100km',
-        drive.recup_pct === 0 && drive.drive_pct > 0 && drive.inst_elec_x10 === 243);
+        drive.recup_pct === 0 && drive.drive_pct > 0 && drive.inst_elec_x10 === 156);
 
     var withAc = bc.computeFesEnergy({ speedKmh: 50, rpm: 3000, trqNm: 30, pwrKw: 10, crankNm: 30, effMode: 288, acCompRaw: 254 });
-    /* adds 3.5 kW AC -> 15.66 kW @ 50 km/h = 31.3 kWh/100km */
+    /* adds 3.5 kW AC -> 11.3 kW @ 50 km/h = 22.6 kWh/100km */
     ok('Climate2 AC compressor load adds to total consumption',
-        withAc.inst_elec_x10 === 313 && withAc.inst_elec_x10 > drive.inst_elec_x10);
+        withAc.inst_elec_x10 === 226 && withAc.inst_elec_x10 > drive.inst_elec_x10);
 
     var regen = bc.computeFesEnergy({ speedKmh: 30, rpm: 1500, trqNm: 0, pwrKw: 0, crankNm: -19, effMode: 264, acCompRaw: 0 });
     ok('regen sets inst_elec_x10=0 and recup_pct from 0.5 Nm/bit crank torque',

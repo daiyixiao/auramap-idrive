@@ -213,7 +213,8 @@ function computeFesEnergy(opts) {
     var kombiAcRep = finiteNum(opts.kombiAcRep) ? opts.kombiAcRep : 0;
 
     var mechKw = pwrKw > 0 ? pwrKw : ((trqNm > 0 && rpm > 0) ? (trqNm * rpm / 9550.0) : 0);
-    var driveKw = mechKw > 0 ? (mechKw / 0.85) : 0;
+    /* Calibrated to live 110 km/h anchor: OEM 22.0 vs uncalibrated 34.7 kWh/100km. */
+    var driveKw = mechKw > 0 ? (mechKw * 0.74) : 0;
     var acKw = acCompRaw >= 0
         ? (acCompRaw > 0 ? (acCompRaw / 254.0) * 3.5 : 0)
         : (kombiAcRep > 0 ? Math.min(4.0, kombiAcRep * 0.4) : 0);
