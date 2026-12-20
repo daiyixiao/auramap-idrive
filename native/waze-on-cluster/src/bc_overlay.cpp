@@ -845,6 +845,22 @@ void fill_wing_backdrop(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h,
 }
 
 
+static void draw_bc_glass_card(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h,
+                               const RwFrame &f, double lx, double ly, double lw, double lh)
+{
+    const int cx = f.X(lx);
+    const int cy = f.Y(ly);
+    const int cw = f.L(lw);
+    const int ch = f.L(lh);
+    rgba_fill_round_rect(rgba, w, h, cx, cy, (double)cw, (double)ch,
+                         18.0 * f.s, {10, 18, 32, 212});
+    rgba_fill_round_rect(rgba, w, h, cx + f.L(10), cy + f.L(3),
+                         (double)(cw - f.L(20)), (double)std::max(3, f.L(10)),
+                         6.0 * f.s, {165, 215, 255, 24});
+    rgba_stroke_round_rect(rgba, w, h, cx, cy, (double)cw, (double)ch,
+                           18.0 * f.s, std::max(1, f.L(2)), {92, 148, 210, 170});
+}
+
 void draw_oem_trip_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, const BcData &d)
 {
     const RwFrame f = rw_frame(w, h);
@@ -854,17 +870,7 @@ void draw_oem_trip_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, cons
     const int full_w = right_x - left_x;
 
     /* Single trip-card-style frosted liquid-glass panel, centered vertically in the right dial. */
-    const int card_x = f.X(32);
-    const int card_y = f.Y(136);
-    const int card_w = f.L(324);
-    const int card_h = f.L(294);
-    rgba_fill_round_rect(rgba, w, h, card_x, card_y, (double)card_w, (double)card_h,
-                         18.0 * f.s, {10, 18, 32, 208});
-    rgba_fill_round_rect(rgba, w, h, card_x + f.L(8), card_y + f.L(3),
-                         (double)(card_w - f.L(16)), (double)std::max(3, f.L(10)),
-                         6.0 * f.s, {165, 215, 255, 22});
-    rgba_stroke_round_rect(rgba, w, h, card_x, card_y, (double)card_w, (double)card_h,
-                           18.0 * f.s, std::max(1, f.L(2)), {92, 148, 210, 165});
+    draw_bc_glass_card(rgba, w, h, f, 32, 136, 324, 294);
 
     rgba_text_bold(rgba, w, h, "行车电脑", mid_x, f.Y(164), f.cap(21), f.han(21),
                    kColTagGray, kAlignCenter);
@@ -954,6 +960,10 @@ void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, co
     const RwFrame f = rw_frame(w, h);
     const bool has_ev = (d.ev_range_km >= 0 || d.elec_x10 >= 0 || d.hv_soc >= 0 ||
                          d.drive_pct >= 0 || d.recup_pct >= 0);
+
+    /* Unified dark frosted glass card + subtle cyan glow so daytime bright maps never wash out text. */
+    draw_bc_glass_card(rgba, w, h, f, 62, 122, 304, 298);
+    rgba_radial_glow(rgba, w, h, (double)f.X(214), (double)f.Y(258), (double)f.L(140), 56, 178, 246, 22);
 
     const double scale_max = has_ev ? 60.0 : 30.0;
     double avg_val = -1.0;
@@ -1187,15 +1197,60 @@ void draw_oem_tpms_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, cons
     const int car_x = mid_x - car_w / 2;
 
     auto wheel_block = [&](int top_y, int front_row, int rear_row) {
-        /* Chassis silhouette, glasshouse, axles, then the four wheels and their
-         * readings -- every offset the reference's. */
-        rgba_fill_round_rect(rgba, w, h, car_x, top_y, car_w, car_h, 18.0 * f.s, {16, 28, 46, 225});
-        rgba_stroke_round_rect(rgba, w, h, car_x, top_y, car_w, car_h, 18.0 * f.s, std::max(1, f.L(2)),
-                               {92, 142, 198, 205});
-        rgba_fill_round_rect(rgba, w, h, car_x + f.L(9), top_y + f.L(36), car_w - f.L(18), f.L(72),
-                             9.0 * f.s, {9, 16, 28, 225});
-        rgba_stroke_round_rect(rgba, w, h, car_x + f.L(9), top_y + f.L(36), car_w - f.L(18), f.L(72),
-                               9.0 * f.s, std::max(1, f.L(1)), {76, 122, 174, 160});
+        /* Sculpted top-down BMW sedan silhouette: tapered body, side mirrors,
+         * windshield/roof/rear glasshouse, axles, and glowing rim. */
+        const double cx_mid = (double)car_x + (double)car_w * 0.5;
+        const int px0 = std::max(0, car_x - f.L(10));
+        const int px1 = std::min((int)w - 1, car_x + car_w + f.L(10));
+        const int py0 = std::max(0, top_y - f.L(4));
+        const int py1 = std::min((int)h - 1, top_y + car_h + f.L(4));
+        auto half_body = [&](double t) -> double {
+            /* t in [0..1] front nose -> rear tail */
+            double base = (double)car_w * 0.5;
+            if (t < 0.14) return base * (0.58 + 0.42 * std::sin((t / 0.14) * 1.5707963));
+            if (t > 0.88) return base * (0.64 + 0.36 * std::sin(((1.0 - t) / 0.12) * 1.5707963));
+            if (t >= 0.30 && t <= 0.68) return base * 0.96; /* subtle waist */
+            return base;
+        };
+        for (int py = py0; py <= py1; py++) {
+            const double t = ((double)py - (double)top_y) / (double)std::max(1, car_h);
+            if (t < 0.0 || t > 1.0) continue;
+            const double hw = half_body(t);
+            for (int px = px0; px <= px1; px++) {
+                const double dx = std::fabs((double)px + 0.5 - cx_mid);
+                if (dx <= hw) {
+                    const bool rim = (dx >= hw - std::max(1.2, 2.0 * f.s)) || (t <= 0.025) || (t >= 0.975);
+                    if (rim) {
+                        blend_px(rgba, w, h, px, py, 108, 174, 238, 225);
+                    } else {
+                        const uint8_t shade = (uint8_t)(20 + (int)(18.0 * (1.0 - dx / std::max(1.0, hw))));
+                        blend_px(rgba, w, h, px, py, shade, (uint8_t)(shade + 16), (uint8_t)(shade + 36), 232);
+                    }
+                }
+            }
+        }
+        /* Side mirrors */
+        const int mirror_y = top_y + f.L(44);
+        rgba_fill_round_rect(rgba, w, h, car_x - f.L(8), mirror_y, (double)f.L(9), (double)f.L(6), 3.0 * f.s, {96, 158, 222, 215});
+        rgba_fill_round_rect(rgba, w, h, car_x + car_w - f.L(1), mirror_y, (double)f.L(9), (double)f.L(6), 3.0 * f.s, {96, 158, 222, 215});
+        /* Hood contour lines */
+        const int hood_y = top_y + f.L(10);
+        const int hood_h = f.L(26);
+        rgba_fill_rect(rgba, w, h, (int)(cx_mid - 11.0 * f.s), hood_y, std::max(1, f.L(1)), hood_h, {108, 174, 238, 85});
+        rgba_fill_rect(rgba, w, h, (int)(cx_mid + 11.0 * f.s), hood_y, std::max(1, f.L(1)), hood_h, {108, 174, 238, 85});
+        /* Windshield, panoramic roof & rear glass */
+        rgba_fill_round_rect(rgba, w, h, car_x + f.L(8), top_y + f.L(38), car_w - f.L(16), f.L(74),
+                             10.0 * f.s, {8, 14, 26, 238});
+        rgba_stroke_round_rect(rgba, w, h, car_x + f.L(8), top_y + f.L(38), car_w - f.L(16), f.L(74),
+                               10.0 * f.s, std::max(1, f.L(1)), {82, 138, 198, 175});
+        rgba_fill_round_rect(rgba, w, h, car_x + f.L(12), top_y + f.L(56), car_w - f.L(24), f.L(34),
+                             6.0 * f.s, {18, 32, 52, 220});
+        /* Headlights & taillights accent */
+        rgba_fill_rect(rgba, w, h, car_x + f.L(10), top_y + f.L(2), f.L(10), std::max(2, f.L(3)), {200, 232, 255, 220});
+        rgba_fill_rect(rgba, w, h, car_x + car_w - f.L(20), top_y + f.L(2), f.L(10), std::max(2, f.L(3)), {200, 232, 255, 220});
+        rgba_fill_rect(rgba, w, h, car_x + f.L(10), top_y + car_h - f.L(5), f.L(10), std::max(2, f.L(3)), {220, 62, 68, 210});
+        rgba_fill_rect(rgba, w, h, car_x + car_w - f.L(20), top_y + car_h - f.L(5), f.L(10), std::max(2, f.L(3)), {220, 62, 68, 210});
+        /* Axles */
         rgba_fill_rect(rgba, w, h, car_x - f.L(8), top_y + f.L(27), std::max(2, f.L(8)), std::max(2, f.L(3)),
                        {92, 142, 198, 180});
         rgba_fill_rect(rgba, w, h, car_x + car_w, top_y + f.L(27), std::max(2, f.L(8)), std::max(2, f.L(3)),
@@ -1245,7 +1300,8 @@ void draw_oem_tpms_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, cons
     };
 
     if (!alert) {
-        rgba_radial_glow(rgba, w, h, (double)mid_x, (double)f.Y(280), (double)f.L(156), 56, 178, 246, 24);
+        draw_bc_glass_card(rgba, w, h, f, 26, 122, 344, 326);
+        rgba_radial_glow(rgba, w, h, (double)mid_x, (double)f.Y(280), (double)f.L(156), 56, 178, 246, 26);
         rgba_text_bold(rgba, w, h, "胎压与胎温", mid_x, f.Y(150), f.cap(18), f.han(18),
                        kColTagGray, kAlignCenter);
         rgba_fill_rect(rgba, w, h, banner_x + f.L(8), f.Y(166), banner_w - f.L(16), 2, {0, 2, 6, 195});
