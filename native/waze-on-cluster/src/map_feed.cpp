@@ -236,8 +236,8 @@ void mask_speed_window(std::vector<uint8_t> *px, uint32_t w, uint32_t h, const M
 }
 
 MapFeed::MapFeed(const FeedConfig &cfg)
-    : cfg_(cfg), target_(cfg.target), client_("waze-on-cluster", cfg.socket), placed_x_(cfg.hud_offset_x),
-      placed_y_(cfg.hud_offset_y)
+    : cfg_(cfg), tex_w_(cfg.video.w), tex_h_(cfg.video.h), target_(cfg.target), client_("waze-on-cluster", cfg.socket),
+      placed_x_(cfg.hud_offset_x), placed_y_(cfg.hud_offset_y)
 {
     client_.on_ready = [this] {
         connected_ = true;
@@ -1674,8 +1674,19 @@ void MapFeed::show_guidance_slot(unsigned c, bool want)
 
 void MapFeed::show_guidance_pod(bool want)
 {
+    if (phone_cards_off_)
+        want = false;
     for (unsigned c = 0; c < kGuidanceCards; c++)
         show_guidance_slot(c, want);
+}
+
+void MapFeed::set_phone_cards(bool off)
+{
+    if (phone_cards_off_ == off)
+        return;
+    phone_cards_off_ = off;
+    if (off)
+        show_guidance_pod(false);
 }
 
 void MapFeed::make_bc_pod(const FullViewPlan &fv, const crk::QuadRect &q, uint32_t tw, uint32_t th)
@@ -1948,6 +1959,24 @@ void MapFeed::ask_bands(int64_t now_ms)
         bs.tries++;
         make_band(i);
     }
+}
+
+void MapFeed::set_frame_size(uint32_t w, uint32_t h)
+{
+    if (w == cfg_.video.w && h == cfg_.video.h)
+        return;
+    log_info("render: the map's frames %ux%u (%s): its layer made again for them", w, h,
+             w == tex_w_ && h == tex_h_ ? "the map's own" : "a layout's");
+    cfg_.video.w = w;
+    cfg_.video.h = h;
+    held_.clear();
+    held_new_ = elsewhere_ = in_worker_ = false;
+    if (layer_) {
+        client_.drop(layer_);
+        layer_ = 0;
+    }
+    if (client_.connected())
+        make_layer();
 }
 
 void MapFeed::set_host(const cr::Host &h)

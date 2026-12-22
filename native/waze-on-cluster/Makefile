@@ -53,7 +53,7 @@ VERSION := $(shell sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' component.json)
 WOC_SRC = src/main.cpp src/refused.cpp src/video_producer.cpp src/freeze_watch.cpp src/alt_screen.cpp src/map_feed.cpp src/map_feeds.cpp src/atlas_scale.cpp src/control.cpp src/h264_source.cpp \
           src/fullview.cpp src/pod_layout.cpp src/guide_setting.cpp src/map_state.cpp src/speed_overlay.cpp src/bc_overlay.cpp \
           src/udp_source.cpp src/avb_source.cpp src/framing_probe.cpp src/rtp_h264.cpp src/sps_info.cpp \
-          src/decoder_msdk.cpp src/nal_reader.cpp src/stream_health.cpp src/keyframe_ask.cpp $(KIT)/map_geometry.cpp $(KIT)/yuv_atlas.cpp \
+          src/decoder_msdk.cpp src/nal_reader.cpp src/stream_health.cpp src/keyframe_ask.cpp src/layout_state.cpp $(KIT)/map_geometry.cpp $(KIT)/yuv_atlas.cpp \
           $(KIT)/block_pack.cpp
 CR_SRC  = $(CR)/client/client.cpp $(CR)/client/protocol.cpp
 SRC     = $(WOC_SRC) $(CR_SRC) $(CR)/src/config.cpp $(CR)/src/log.cpp $(CR)/src/head_unit.cpp
@@ -69,7 +69,7 @@ CPP_TESTS = $(BUILD)/host/nal_reader_test $(BUILD)/host/rtp_h264_test $(BUILD)/h
 		$(BUILD)/host/speed_overlay_test \
 		$(BUILD)/host/bc_overlay_test \
 		$(BUILD)/host/resolution_compat_test $(BUILD)/host/picture_pace_test \
-		$(BUILD)/host/pod_layout_test
+		$(BUILD)/host/pod_layout_test $(BUILD)/host/layout_state_test
 # The control socket (accept4) and the producer (pipe2) are Linux's: built and run on
 # Linux only (make test-x86).
 LINUX_TESTS = $(if $(filter Linux,$(shell uname -s)),$(BUILD)/host/refused_test $(BUILD)/host/video_producer_test)
@@ -117,6 +117,8 @@ test-node:
 	umask 077 && $(NODE) patch/test/aapd_test.js
 	umask 077 && $(NODE) patch/test/head_unit_test.js
 	umask 077 && $(NODE) patch/test/bc_feed_test.js
+	umask 077 && $(NODE) patch/test/cinemo_layouts_locate_test.js
+	umask 077 && $(NODE) patch/test/layouts_test.js
 
 test-cpp: $(CPP_TESTS)
 	$(BUILD)/host/nal_reader_test
@@ -133,6 +135,7 @@ test-cpp: $(CPP_TESTS)
 	$(BUILD)/host/keyframe_ask_test
 	$(BUILD)/host/source_crop_test
 	$(BUILD)/host/map_rect_test
+	$(BUILD)/host/layout_state_test
 	$(BUILD)/host/guide_setting_test
 	$(BUILD)/host/decoder_test
 	$(BUILD)/host/map_state_test
@@ -184,6 +187,10 @@ $(BUILD)/host/map_rect_test: test/map_rect_test.cpp src/map_rect.h
 $(BUILD)/host/pod_layout_test: test/pod_layout_test.cpp src/pod_layout.cpp src/pod_layout.h
 	mkdir -p $(@D)
 	$(CXX) $(CXXFLAGS) -Isrc -o $@ test/pod_layout_test.cpp src/pod_layout.cpp
+
+$(BUILD)/host/layout_state_test: test/layout_state_test.cpp src/layout_state.cpp src/layout_state.h src/source_crop.h
+	mkdir -p $(@D)
+	$(CXX) $(CXXFLAGS) -Isrc -o $@ test/layout_state_test.cpp src/layout_state.cpp
 
 $(BUILD)/host/speed_overlay_test: test/speed_overlay_test.cpp src/speed_overlay.cpp src/speed_overlay.h
 	mkdir -p $(@D)
@@ -303,7 +310,7 @@ target-in-docker: $(T)/waze-on-cluster $(T)/libwocpatch.so
 # C, no C++ runtime, libc and libdl only.
 PRELOAD_FLAGS = -std=gnu99 -Os -msse4.2 -mpopcnt -mtune=intel -Wall -Wextra -Werror -fPIC -fvisibility=hidden -D_FORTIFY_SOURCE=2 -ffunction-sections -fdata-sections -fno-asynchronous-unwind-tables
 PRELOAD_LINK = -shared -Wl,-z,now -Wl,-z,relro -Wl,--no-undefined -Wl,--gc-sections
-PRELOAD_LIBS = -ldl
+PRELOAD_LIBS = -ldl -lpthread
 
 $(T)/libwocpatch.so: preload/wocpatch.c
 	@mkdir -p $(@D)

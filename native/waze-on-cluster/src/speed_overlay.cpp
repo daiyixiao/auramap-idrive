@@ -2691,12 +2691,18 @@ static void trip_card_content(const GuidanceOverlaySpec &spec, std::vector<uint8
         unit = "km";
     }
 
-    char num[16] = "", clock[8] = "";
+    char num[16] = "", clock[16] = "", ampm[4] = "";
     if (spec.data.remain_m >= 0)
         std::snprintf(num, sizeof num, "%d", remain);
-    if (spec.data.arrival_hh >= 0 && spec.data.arrival_mm >= 0)
-        std::snprintf(clock, sizeof clock, "%02d:%02d",
-                      spec.data.arrival_hh % 24, spec.data.arrival_mm % 60);
+    if (spec.data.arrival_hh >= 0 && spec.data.arrival_mm >= 0) {
+        const int hh = spec.data.arrival_hh % 24, mm = spec.data.arrival_mm % 60;
+        if (spec.data.clock_12h) {
+            std::snprintf(clock, sizeof clock, "%d:%02d", (hh + 11) % 12 + 1, mm);
+            std::snprintf(ampm, sizeof ampm, "%s", hh < 12 ? "AM" : "PM");
+        } else {
+            std::snprintf(clock, sizeof clock, "%02d:%02d", hh, mm);
+        }
+    }
 
     /* cap: the readings. ucap: the unit, one step down so it reads as a unit
      * rather than as a fourth digit. A dash stands in for a missing reading
@@ -2704,7 +2710,7 @@ static void trip_card_content(const GuidanceOverlaySpec &spec, std::vector<uint8
     uint32_t cap = spec.cap ? spec.cap : std::max<uint32_t>(18u, h * 39 / 100);
     if (cap > h)
         cap = h;
-    uint32_t ucap = 0, num_w = 0, unit_w = 0, clock_w = 0, dash_w = 0;
+    uint32_t ucap = 0, num_w = 0, unit_w = 0, clock_w = 0, ampm_w = 0, dash_w = 0;
     uint32_t left_w = 0, content_w = 0;
     auto layout = [&]() {
         /* The unit is a step below the reading, not a footnote: at 17/30 of
@@ -2714,7 +2720,8 @@ static void trip_card_content(const GuidanceOverlaySpec &spec, std::vector<uint8
         dash_w = cap * 3 / 2;
         num_w = num[0] ? text_width(num, cap) : dash_w;
         unit_w = text_width(unit, ucap);
-        clock_w = clock[0] ? text_width(clock, cap) : dash_w;
+        ampm_w = ampm[0] ? text_width(ampm, ucap) + 4u : 0u;
+        clock_w = clock[0] ? text_width(clock, cap) + ampm_w : dash_w;
         left_w = lab_w + lab_gap + num_w + ugap + unit_w;
         content_w = left_w + gutter + 3 + gutter + clock_w + clock_gap + lab_w;
     };
@@ -2774,6 +2781,8 @@ static void trip_card_content(const GuidanceOverlaySpec &spec, std::vector<uint8
     x = x2;
     if (clock[0]) {
         put_text(mask, w, h, clock, x, y_num, cap);
+        if (ampm[0])
+            put_text(mask, w, h, ampm, x + text_width(clock, cap) + 4u, y_unit, ucap);
     } else {
         hseg(mask, w, h, (double)x, (double)(baseline - (int)(cap / 2 + t / 2)), (double)dash_w, (double)t);
     }
@@ -2815,7 +2824,7 @@ static const std::vector<uint8_t> &guidance_content_cached(const GuidanceOverlay
         bool have = false;
         uint32_t w = 0, h = 0, cap = 0, feather = 0;
         bool oem_box = false, plate = true;
-        int turn = 0, dist = 0, next_turn = 0, next_dist = 0, remain = 0, hh = 0, mm = 0, eta = 0, nav = 0;
+        int turn = 0, dist = 0, next_turn = 0, next_dist = 0, remain = 0, hh = 0, mm = 0, eta = 0, clock_12h = 0, nav = 0;
         std::string road, lanes;
         std::vector<uint8_t> mask;
     };
@@ -2829,7 +2838,7 @@ static const std::vector<uint8_t> &guidance_content_cached(const GuidanceOverlay
         s.plate != spec.plate || s.feather != spec.feather ||
         s.turn != d.turn || s.dist != d.distance_m || s.next_turn != d.next_turn ||
         s.next_dist != d.next_dist_m || s.remain != d.remain_m || s.hh != d.arrival_hh ||
-        s.mm != d.arrival_mm || s.eta != d.eta_min || s.nav != d.nav_active ||
+        s.mm != d.arrival_mm || s.eta != d.eta_min || s.clock_12h != d.clock_12h || s.nav != d.nav_active ||
         s.road != d.road || s.lanes != d.lanes) {
         guidance_overlay_content(spec, &s.mask);
         s.have = true;
@@ -2847,6 +2856,7 @@ static const std::vector<uint8_t> &guidance_content_cached(const GuidanceOverlay
         s.hh = d.arrival_hh;
         s.mm = d.arrival_mm;
         s.eta = d.eta_min;
+        s.clock_12h = d.clock_12h;
         s.nav = d.nav_active;
         s.road = d.road;
         s.lanes = d.lanes;
@@ -2987,6 +2997,7 @@ bool guidance_read_shared(GuidanceData *out)
         else if (!strcmp(key, "arrival_hh")) d.arrival_hh = atoi(val);
         else if (!strcmp(key, "arrival_mm")) d.arrival_mm = atoi(val);
         else if (!strcmp(key, "eta_min")) d.eta_min = atoi(val);
+        else if (!strcmp(key, "clock_12h")) d.clock_12h = atoi(val) ? 1 : 0;
         else if (!strcmp(key, "limit_kmh")) d.limit_kmh = atoi(val);
         else if (!strcmp(key, "lanes")) {
             char *p = line + strlen(key) + 1;

@@ -271,6 +271,7 @@ struct GuidanceData {
     int remain_m = -1;            /* whole route left; -1: unknown */
     int arrival_hh = -1, arrival_mm = -1;  /* clock of arrival, -1: unknown */
     int eta_min = -1;             /* minutes left, -1: unknown */
+    int clock_12h = 0;            /* 0: 24-hour ("14:01"), 1: 12-hour ("2:01 PM") */
     std::string road;             /* the street to turn onto, "" when unknown */
     std::string lanes;            /* compact lane strip: e.g. "L:0,S:1,SR:1,R:0" */
     /* Set by the feed from GuidanceEventList itself: an empty / INVALID view

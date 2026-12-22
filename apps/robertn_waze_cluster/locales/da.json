@@ -117,6 +117,10 @@
     "Projection": "Projection",
     "Display & diagnostics": "Display & diagnostics",
     "System status": "System status",
-    "BC widget": "BC widget"
+    "BC widget": "BC widget",
+    "Cluster map colours": "Cluster map colours",
+    "Auto": "Auto",
+    "Light": "Light",
+    "Dark": "Dark"
   }
 }

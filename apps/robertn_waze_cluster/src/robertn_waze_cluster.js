@@ -59,7 +59,7 @@ const OnlineApp = require('oap-sdk/src/core/OnlineApp.js');
 const logging = require('oap-sdk/src/logging/logging');
 const someipBuilders = require('oap-sdk/src/someip/someipBuilders');
 const i18n = require('./i18n.js');
-const { WazeClusterControl, ZOOM_STEP, SHOWN_ON, CARD_PRESETS, CARD_PRESET_WORDS, CARD_NAMES, CARD_TOGGLE_NAMES, CARD_NAME_WORDS } =
+const { WazeClusterControl, ZOOM_STEP, SHOWN_ON, CARD_PRESETS, CARD_PRESET_WORDS, CARD_NAMES, CARD_TOGGLE_NAMES, CARD_NAME_WORDS, MAP_COLOURS } =
     require('./waze_cluster_control.js');
 const { LogsControl, ROWS: LOGS_ROWS } = require('./logs_control.js');
 const { qrPng } = require('./qr.js');
@@ -90,6 +90,7 @@ const FULLVIEW_CAR_NAME = 'wocFullviewCar';
 const HEAD_CARDS_NAME = 'wocHeadCards';
 const HEAD_CARPLAY_NAME = 'wocHeadCarPlay';
 const CARD_ON_NAMES = { speed: 'wocCardSpeed', turn: 'wocCardTurn', trip: 'wocCardTrip', bc: 'wocCardBc' };
+const MAP_COLOURS_NAME = 'wocMapColours';
 const CARD_PRESET_NAME = 'wocCardPreset';
 const CARD_WHICH_NAME = 'wocCardWhich';
 const CARD_AT_NAME = 'wocCardAt';
@@ -279,6 +280,13 @@ class WazeClusterApp extends OnlineApp {
         /* The HMI moves the drop-down's choice and the slider itself; the
          * control's state, as asked and then as the render says, decides
          * what they show. */
+        if (this._components[MAP_COLOURS_NAME]) {
+            this._components[MAP_COLOURS_NAME].on('action', (ev) => this._press(MAP_COLOURS_NAME, () => {
+                delete this._written[`cell:${MAP_COLOURS_NAME}:SelectedItem`];
+                this._control.setMapColours(MAP_COLOURS[ev && ev.row]);
+                this._render();
+            }));
+        }
         this._components[SHOW_ON_NAME].on('action', (ev) => this._press(SHOW_ON_NAME, () => {
             delete this._written[`cell:${SHOW_ON_NAME}:SelectedItem`];
             this._control.showOn(SHOWN_ON[ev && ev.row]);
@@ -420,6 +428,10 @@ class WazeClusterApp extends OnlineApp {
 
     _bind(name, handler) {
         const comp = this._components[name];
+        if (!comp) {
+            logger.warn(`BIND SKIPPED (missing component): ${name}`);
+            return;
+        }
         let id = null;
         try {
             id = comp.getId();
@@ -648,6 +660,11 @@ class WazeClusterApp extends OnlineApp {
         this._writeDropDown(SHOW_ON_NAME, t('Show on'), [t('Map mode'), t('HUD mode'), t('Off')],
             SHOWN_ON.indexOf(c.shownOn()));
         this._setEnabled(SHOW_ON_NAME, c.canChooseShownOn());
+        if (this._components[MAP_COLOURS_NAME]) {
+            this._writeDropDown(MAP_COLOURS_NAME, t('Cluster map colours'), [t('Auto'), t('Light'), t('Dark')],
+                MAP_COLOURS.indexOf(c.mapColours()));
+            this._setEnabled(MAP_COLOURS_NAME, c.canSetMapColours());
+        }
         const profiles = this._profiles;
         this._write(PROFILE_NAME, t('Own settings for this driver'));
         this._setSelected(PROFILE_NAME, profiles.ownShown());

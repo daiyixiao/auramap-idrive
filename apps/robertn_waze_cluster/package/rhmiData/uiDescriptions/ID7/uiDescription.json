@@ -159,6 +159,46 @@
             }
           ]
         },
+        "402": {
+          "type": "dropDownMenu",
+          "name": "wocMapColours",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Cluster map colours",
+                "type": "Text"
+              }
+            },
+            {
+              "Text": {
+                "value": "Auto",
+                "type": "Text"
+              }
+            },
+            {
+              "Text": {
+                "value": "Light",
+                "type": "Text"
+              }
+            },
+            {
+              "Text": {
+                "value": "Dark",
+                "type": "Text"
+              }
+            }
+          ]
+        },
         "40": {
           "type": "label",
           "name": "wocHeadFullview",

@@ -180,6 +180,10 @@ var headUnit = require('./head_unit.js');
 var record = require('./patch_record.js');
 var wifiBand = require('./wifi_band.js');
 var armKeyframe = require('./arm_keyframe.js');
+var layoutsMod = require('./layouts.js');
+var claimsMod = require('./layout_claims.js');
+var codingMod = require('./coding.js');
+var inmem = require('./inmem.js');
 
 var HERE = __dirname;
 var PATCHER = path.join(HERE, 'carplay_patch.js');
@@ -660,6 +664,7 @@ function profileCmd(msg, sock) {
 }
 var statusInFlight = false;  /* coalesce the carplay_patch status spawns */
 var MAX_LINE = 64 * 1024;    /* drop a client that floods without a newline */
+var LAYOUT_SET_MAX = 1024 * 1024;
 
 /* A ring of recent carplay log lines (carplay.service's journal and, by marker,
  * DLT), so the remote diagnostic endpoint can say why "no map" happened without
@@ -844,7 +849,9 @@ function readState(cb) {
         var proven = !/proven:\s+no/.test(text);
         var restorable = /^restorable:\s+yes$/m.test(text);
         var backup = /backup:\s+(\S+)/.exec(text);
-        var coding = /^coding:\s+KI_KOMBI_VARIANT (\d+)$/m.exec(text);
+        var codingRaw = /^coding:\s+(?:KI_KOMBI_VARIANT (\d+)|kombi (\S+))$/m.exec(text);
+        var codingNum = codingRaw ? (codingRaw[1] ? codingRaw[1] : String(codingMod.NUMBER[codingRaw[2]] !== undefined ? codingMod.NUMBER[codingRaw[2]] : '')) : '';
+        var coding = codingNum ? [codingRaw[0], codingNum] : null;
         var hasBackup = !!backup && backup[1] !== 'none';
         /* "patched" requires every edit: the variant gate, a known sink
          * (redirected to this tool, or stock in avb mode), self-start, and —
@@ -886,6 +893,17 @@ function readState(cb) {
          * patched (no backup of ours), a cluster coding other than the
          * proven one or one that cannot be read (Android Auto's words), or
          * another program started as carplay. */
+        var inmemPanel = null;
+        if (state === 'original') {
+            var imRec = inmem.readRecord('carplay');
+            if (imRec && imRec.enabled && inmem.armed('carplay', imRec)) {
+                state = 'patched';
+                inmemPanel = 'high';
+                mode = 'avb';
+                res = advertisedRes();
+                restorable = true;
+            }
+        }
         var hu = headUnit.refused();
         var conflict = hu ? notSupported(hu)
             : err && !text ? 'carplay status unreadable: ' + err.message
@@ -898,7 +916,7 @@ function readState(cb) {
         var carplay = null, binary = state;
         var pending = readPending(CP);
         if (pending) { state = 'unknown'; mode = null; reason = pending.reason; carplay = 'deferred'; }
-        cachedState = { state: state, panel: variant ? variant[1].toLowerCase() : null, mode: mode, res: res, safe: safe, reason: reason, carplay: carplay,
+        cachedState = { state: state, panel: variant ? variant[1].toLowerCase() : inmemPanel, mode: mode, res: res, safe: safe, reason: reason, carplay: carplay,
                         pending: pending ? pending.action || 'apply' : null, pendingBy: pending ? pending.by : null,
                         conflict: conflict, coding: coding ? Number(coding[1]) : null, binary: binary, known: known, backup: hasBackup, restorable: restorable, proven: proven, recovered: recovered(TARGET),
                         ours: !!(variant || selfstart || resMatch || sinkRedirected), unreadable: !!(err && !text),
@@ -1044,6 +1062,14 @@ function status(extra, aaExtra) {
             msg.aa = aaMsg(aa);
             if (aaExtra) Object.keys(aaExtra).forEach(function (k) { msg.aa[k] = aaExtra[k]; });
             msg.wifi = wifi ? wifi.current() : null;
+            if (layouts) {
+                msg.layouts_pending = layoutsList().pending;
+                layoutsPendingNow = msg.layouts_pending;
+            }
+            ensureViewFiles();
+            var vs = readViewState();
+            viewDrop(vs);
+            msg.carplay_view = viewMsg(vs);
             send(msg);
         });
     });
@@ -1630,20 +1656,17 @@ function patchWith(t, args, action, blocked, done, run) {
  * install-time activation never does. */
 function apply(panel, mode, noRestart, unproven, done) {
     if (panel !== 'high' && panel !== 'mid') { done(new Error('panel must be high or mid')); return; }
-    var args = ['apply', '--panel', panel, '--target', TARGET, '--coding', CODING, '--yes'].concat(unproven ? ['--unproven'] : []);
+    var args = ['--panel', panel].concat(unproven ? ['--unproven'] : []);
     if (mode === 'avb') {
-        log('apply IC_' + panel.toUpperCase() + ', stock AVB sink (the render joins the media bus)');
+        log('apply IC_' + panel.toUpperCase() + ', stock AVB sink (in-memory)');
     } else if (mode === 'udp') {
         var url = 'udp://127.0.0.1:' + UDP_PORT + '?mime_type=video/H264';
         log('apply IC_' + panel.toUpperCase() + ' + capture to ' + url);
-        args.splice(3, 0, '--sink', url);
+        args.push('--sink', url);
     } else {
         log('apply IC_' + panel.toUpperCase() + ' + capture to ' + FIFO);
-        args.splice(3, 0, '--capture', FIFO);
+        args.push('--capture', FIFO);
     }
-    /* --res belongs to --panel high only. patchd is the path the app, the
-     * install hook and CarPlay's Patch button all use, so every apply
-     * advertises tex_size; woc-patch.sh takes --res explicitly. */
     if (panel === 'high') {
         var advertised = advertisedRes();
         if (advertised) {
@@ -1651,12 +1674,26 @@ function apply(panel, mode, noRestart, unproven, done) {
             log('apply IC_HIGH advertises ' + advertised + ' (tex_size)');
         }
     }
-    runPatch(CP, args, 'apply', noRestart, done);
+    inmem.makePlan('carplay', args, tmo(60000), function (pErr) {
+        if (pErr) { done(pErr); return; }
+        var a = inmem.arm('carplay');
+        if (!a.armed) { done(new Error(a.why || 'arm failed')); return; }
+        log('in-memory CarPlay patch armed (layouts + keyframe)');
+        if (noRestart) { done(null); return; }
+        cp.execFile('systemctl', ['restart', 'carplay.service'], { timeout: tmo(30000) }, function (rErr) {
+            done(rErr || null);
+        });
+    });
 }
 
 function revert(noRestart, dropBackup, done) {
-    log('revert');
-    runPatch(CP, ['revert', '--target', TARGET, '--yes'].concat(dropBackup ? ['--drop-backup'] : []), 'revert', noRestart, done);
+    log('revert (in-memory)');
+    inmem.disarm('carplay');
+    try { inmem.remove('carplay'); } catch (e) {}
+    if (noRestart) { done(null); return; }
+    cp.execFile('systemctl', ['restart', 'carplay.service'], { timeout: tmo(30000) }, function (rErr) {
+        done(rErr || null);
+    });
 }
 
 var AA_FILES = ['--target', AAPD, '--conf', AAPD_CONF];
@@ -1830,10 +1867,87 @@ function operate(target, label, fn) {
     });
 }
 
+var layouts = null, claims = null, layoutsPendingNow = false;
+function monoMs() {
+    var t = process.hrtime();
+    return Math.floor(t[0] * 1000 + t[1] / 1e6);
+}
+function layoutsList() { return layouts.list(false); }
+function layoutsFollow() {
+    if (layouts && clients.length && layoutsList().pending !== layoutsPendingNow) status();
+}
+function startLayouts() {
+    var dir = path.dirname(SOCK);
+    layouts = new layoutsMod.Layouts({
+        paths: {
+            varopt: process.env.WOC_VAROPT, public: process.env.WOC_PUBLIC, deploy: process.env.WOC_DEPLOY,
+            root: process.env.WOC_LAYOUT_ROOT, run: process.env.WOC_LAYOUT_RUN, mounts: process.env.WOC_MOUNTS,
+            bootId: process.env.WOC_BOOT_ID
+        },
+        log: log, now: monoMs, onChange: layoutsFollow
+    });
+    claims = new claimsMod.Claims({
+        dir: process.env.WOC_CLAIMS_DIR || path.join(dir, 'claims'), now: monoMs,
+        owner: function (o) { return layouts.installed(o); },
+        prepare: function (d) {
+            try { fs.mkdirSync(d); } catch (e) { if (e.code !== 'EEXIST') { log('layouts: ' + d + ': ' + e.message); return; } }
+            try {
+                if (!fs.lstatSync(d).isDirectory()) { log('layouts: ' + d + ' is not a folder'); return; }
+                if (process.getuid && process.getuid() === 0) {
+                    var gid = groupId(SOCK_GROUP);
+                    if (gid >= 0) fs.chownSync(d, 0, gid);
+                }
+                fs.chmodSync(d, 0o1770);
+            } catch (e) { log('layouts: ' + d + ': ' + e.message); }
+        }
+    });
+    layouts.start();
+}
+var layoutPeers = 0;
+function peerOf(sock) {
+    if (!sock.layoutPeer) {
+        sock.layoutPeer = ++layoutPeers;
+        sock.on('close', function () { if (claims) claims.forgetPeer(sock.layoutPeer); });
+    }
+    return sock.layoutPeer;
+}
+function layoutCmd(msg, sock) {
+    if (!layouts) { reply(sock, { ev: 'refused', cmd: msg.cmd, reason: 'layouts are kept by the daemon' }); return; }
+    if (msg.cmd === 'layouts') { reply(sock, Object.assign({ ev: 'layouts-reply' }, layoutsList())); return; }
+    if (msg.cmd === 'layout-set' || msg.cmd === 'layout-clear') {
+        var what = { cmd: msg.cmd, layouts: msg.cmd === 'layout-set' ? msg.layouts : [] };
+        if (typeof msg.owner !== 'string' || !layouts.installed(msg.owner)) {
+            reply(sock, { ev: msg.cmd + '-reply', ok: false, reason: 'owner must be an installed app or tool' });
+            return;
+        }
+        if (!Array.isArray(what.layouts)) { reply(sock, { ev: msg.cmd + '-reply', ok: false, reason: 'layouts must be a list' }); return; }
+        var c = claims.ask(msg.owner, what, peerOf(sock));
+        if (c.reason) { reply(sock, { ev: msg.cmd + '-reply', ok: false, reason: c.reason }); return; }
+        reply(sock, { ev: 'layout-claim', cmd: msg.cmd, owner: msg.owner, code: c.code, path: c.path });
+        return;
+    }
+    var r = claims.redeem(msg.code);
+    if (r.reason) {
+        log('layouts: a runtime registration refused: ' + r.reason);
+        reply(sock, { ev: 'layout-claimed-reply', ok: false, reason: r.reason });
+        return;
+    }
+    var why = layouts.setRuntime(r.owner, r.kind, r.what.layouts);
+    if (why) claims.last = { owner: r.owner, ok: false, reason: why };
+    reply(sock, { ev: r.what.cmd + '-reply', owner: r.owner, ok: !why, reason: why || null });
+}
+
 function handle(line, sock) {
-    var msg;
-    try { msg = JSON.parse(line); } catch (e) { return; }
+    var msg = null;
+    try { msg = JSON.parse(line); } catch (e) {}
+    if (line.length > MAX_LINE && !(msg && msg.cmd === 'layout-set')) {
+        reply(sock, { ev: 'refused', cmd: msg && typeof msg.cmd === 'string' ? msg.cmd.slice(0, 40) : null,
+            reason: 'a command longer than ' + MAX_LINE + ' characters' });
+        return;
+    }
     if (!msg || !msg.cmd) return;
+    if (msg.cmd === 'carplay-view') { carplayViewCmd(msg, sock); return; }
+    if (/^layout(s|-set|-clear|-claimed)$/.test(msg.cmd)) { layoutCmd(msg, sock); return; }
     if (msg.cmd === 'status') { status(); return; }
     if (msg.cmd === 'logs') {
         /* The captured carplay and AVB lines (markers flagged), dlt-receive's
@@ -2013,7 +2127,7 @@ function accept(sock) {
     var buf = '';
     sock.on('data', function (d) {
         buf += d;
-        if (buf.length > MAX_LINE) { try { sock.destroy(); } catch (e) {} return; }
+        if (buf.length > LAYOUT_SET_MAX) { try { sock.destroy(); } catch (e) {} return; }
         var i;
         while ((i = buf.indexOf('\n')) >= 0) {
             var line = buf.slice(0, i);
@@ -2303,12 +2417,150 @@ function oneShot(which) {
 
 var wifi = null;   /* the Wi-Fi band sampler (wifi_band.js), in the daemon only */
 
+var CARPLAY_VIEW_FILE = path.join(STATE_DIR, 'carplay-view.json');
+var VIEW_SETTINGS = path.join(inmem.RUN_DIR, 'carplay-view');
+var VIEW_STATE = path.join(inmem.RUN_DIR, 'carplay-view.state');
+var VIEW_COLOURS = ['auto', 'day', 'night'];
+var carplayView = { colours: 'night', same_view: 0, dropped: false };
+var viewWatch = null;
+var viewWriteError = null;
+var viewTickedOver = null;
+
+function readCarplayView() {
+    var v = { colours: 'night', same_view: 0, dropped: false }, j;
+    try { j = JSON.parse(fs.readFileSync(CARPLAY_VIEW_FILE, 'utf8')); } catch (e) { return v; }
+    if (j && VIEW_COLOURS.indexOf(j.colours) >= 0) v.colours = j.colours;
+    if (j && (j.same_view === 0 || j.same_view === 1)) v.same_view = j.same_view;
+    if (j && j.dropped === true) v.dropped = true;
+    return v;
+}
+function carplayViewText(v) { return JSON.stringify({ colours: v.colours, same_view: v.same_view, dropped: v.dropped }) + '\n'; }
+function viewSettingsText(v) { return 'wocview 1\ncolours ' + v.colours + '\npanels ' + v.same_view + '\nend\n'; }
+function parseViewState(text) {
+    if (typeof text !== 'string') return null;
+    var lines = text.split('\n');
+    if (lines[lines.length - 1] === '') lines.pop();
+    if (lines.length < 2 || lines[0] !== 'wocviewstate 1' || lines[lines.length - 1] !== 'end') return null;
+    var s = {}, m;
+    for (var i = 1; i < lines.length - 1; i++) {
+        var l = lines[i];
+        if ((m = /^pid ([1-9]\d{0,9})$/.exec(l))) {
+            if ('pid' in s) return null;
+            s.pid = Number(m[1]);
+        } else if ((m = /^hooks (on|off)(?: (\S.*))?$/.exec(l)) && (m[1] === 'on') === (m[2] === undefined)) {
+            if ('hooks' in s) return null;
+            s.hooks = m[1] === 'on';
+            s.why = m[2] === undefined ? null : m[2];
+        } else if ((m = /^panels-info ([01-])$/.exec(l))) {
+            if ('panelsInfo' in s) return null;
+            s.panelsInfo = m[1] === '-' ? null : Number(m[1]);
+        } else if ((m = /^panels-dropped ([01])$/.exec(l))) {
+            if ('dropped' in s) return null;
+            s.dropped = Number(m[1]);
+        } else return null;
+    }
+    return 'pid' in s && 'hooks' in s && 'panelsInfo' in s && 'dropped' in s ? s : null;
+}
+function readViewState() {
+    var s = parseViewState(readText(VIEW_STATE));
+    return s && fs.existsSync(path.join('/proc', String(s.pid))) ? s : null;
+}
+function viewStateKey() {
+    try { return fs.statSync(VIEW_STATE).mtime.getTime() + ':' + fs.readFileSync(VIEW_STATE, 'utf8'); } catch (e) { return null; }
+}
+function viewDir() {
+    var d = inmem.RUN_DIR;
+    try { fs.mkdirSync(d, 0o755); } catch (e) { if (e.code !== 'EEXIST') throw e; }
+    var st = fs.lstatSync(d);
+    if (!st.isDirectory() || st.uid !== (process.getuid ? process.getuid() : st.uid)) throw new Error(d + ' is not our folder');
+    fs.chmodSync(d, 0o755);
+    return d;
+}
+function createViewState() {
+    var props = inmem.unitProps('carplay.service'), ids = props && props.user ? inmem.uidOf(props.user) : null;
+    var fd = fs.openSync(VIEW_STATE, 'wx', 0o644);
+    try {
+        fs.fchmodSync(fd, 0o644);
+        if (ids) fs.fchownSync(fd, ids.uid, ids.gid);
+    } finally { fs.closeSync(fd); }
+}
+function writeViewFiles() {
+    try {
+        viewDir();
+        var tmp = VIEW_SETTINGS + '.tmp';
+        var fd = fs.openSync(tmp, 'w', 0o644);
+        try { fs.fchmodSync(fd, 0o644); fs.writeSync(fd, viewSettingsText(carplayView)); } finally { fs.closeSync(fd); }
+        fs.renameSync(tmp, VIEW_SETTINGS);
+        if (!fs.existsSync(VIEW_STATE)) createViewState();
+        viewWriteError = null;
+    } catch (e) {
+        if (viewWriteError !== e.message) log('CarPlay map view: writing ' + VIEW_SETTINGS + ' failed: ' + e.message);
+        viewWriteError = e.message;
+    }
+    if (viewWatch) { try { viewWatch.close(); } catch (e) {} viewWatch = null; }
+    watchViewState();
+}
+function ensureViewFiles() {
+    if (!fs.existsSync(VIEW_SETTINGS) || !fs.existsSync(VIEW_STATE)) writeViewFiles();
+    else watchViewState();
+}
+var lastViewState;
+function viewStateChanged() {
+    var key = viewStateKey();
+    if (key === lastViewState) return;
+    lastViewState = key;
+    viewDrop(readViewState());
+    if (clients.length) status();
+}
+function watchViewState() {
+    if (viewWatch || quitting) return;
+    try {
+        viewWatch = fs.watch(inmem.RUN_DIR, { persistent: false }, function (ev, name) {
+            if (name && name !== path.basename(VIEW_STATE)) return;
+            viewStateChanged();
+        });
+    } catch (e) { viewWatch = null; return; }
+    viewWatch.on('error', function () { try { viewWatch.close(); } catch (e) {} viewWatch = null; });
+}
+function viewDrop(s) {
+    if (!s || s.dropped !== 1 || carplayView.same_view !== 1 || viewStateKey() === viewTickedOver) return false;
+    var next = { colours: carplayView.colours, same_view: 0, dropped: true };
+    try { saveFile(CARPLAY_VIEW_FILE, carplayViewText(next)); } catch (e) {}
+    carplayView = next;
+    writeViewFiles();
+    return true;
+}
+function viewMsg(s) {
+    return { colours: carplayView.colours, same_view: carplayView.same_view, dropped: carplayView.dropped,
+             supported: s ? s.hooks : null, hooks_why: s && !s.hooks ? s.why : null, panels_info: s ? s.panelsInfo : null };
+}
+function carplayViewCmd(msg, sock) {
+    function no(why) { reply(sock, { ev: 'carplay-view-reply', ok: false, reason: why }); }
+    if (!('colours' in msg) && !('same_view' in msg)) { no('nothing to change'); return; }
+    if ('colours' in msg && VIEW_COLOURS.indexOf(msg.colours) < 0) { no('colours must be auto, day or night'); return; }
+    if ('same_view' in msg && msg.same_view !== 0 && msg.same_view !== 1) { no('same_view must be 0 or 1'); return; }
+    var next = { colours: 'colours' in msg ? msg.colours : carplayView.colours,
+                 same_view: 'same_view' in msg ? msg.same_view : carplayView.same_view,
+                 dropped: msg.same_view === 1 ? false : carplayView.dropped };
+    if (msg.same_view === 1 && carplayView.same_view !== 1) viewTickedOver = viewStateKey();
+    if (next.colours !== carplayView.colours || next.same_view !== carplayView.same_view || next.dropped !== carplayView.dropped) {
+        try { saveFile(CARPLAY_VIEW_FILE, carplayViewText(next)); } catch (e) { no('saving failed: ' + e.message); return; }
+        carplayView = next;
+        log('CarPlay map view: colours ' + next.colours + ', same view on both screens ' + (next.same_view ? 'on' : 'off'));
+        writeViewFiles();
+    } else ensureViewFiles();
+    reply(sock, { ev: 'carplay-view-reply', ok: true, carplay_view: viewMsg(readViewState()) });
+    status();
+}
+
 function main() {
     var dir = path.dirname(SOCK);
     ensureDir(dir);
     moveMapSettings();
     armKeyframe.disarm();
     loadProfiles();
+    carplayView = readCarplayView();
+    writeViewFiles();
     try { if (fs.lstatSync(SOCK)) fs.unlinkSync(SOCK); } catch (e) {}
 
     var server = net.createServer(accept);
@@ -2321,6 +2573,7 @@ function main() {
         }
         try { fs.chmodSync(SOCK, 0o660); } catch (e) {}
         log('patchd listening on ' + SOCK);
+        startLayouts();
         followCarplayJournal();
         followAvbJournal();
         followDlt();

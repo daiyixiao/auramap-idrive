@@ -84,13 +84,55 @@
 "   wide smoothstep feather, plus a top and bottom falloff. It replaces the\n" \
 "   r8 silhouette, which cut the two dials out of the picture and left a hard\n" \
 "   seam against the bezel. */\n" \
+"float smin_m(float a, float b, float k) {\n" \
+"    float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);\n" \
+"    return mix(b, a, h) - k * h * (1.0 - h);\n" \
+"}\n" \
 "vec3 cluster_arc_field() {\n" \
 "    vec2 hs = max(u_corners.xy, vec2(1.0));\n" \
 "    vec2 p = v_uv * (2.0 * hs);\n" \
+"    float feather = clamp(u_shape.w, 1.0, 1000.0);\n" \
+"    /* Fullscreen ID7 bezel-fitted contour (ported from cockpit+): polynomial\n" \
+"       side curves + gentle top/bottom arches joined via normalized smin.\n" \
+"       Only applies to the fullscreen panel quad (hs.x > 700); small-map\n" \
+"       arcs keep the asymmetric superellipse path below. */\n" \
+"    if (hs.x > 700.0) {\n" \
+"        float wy = (2.0 * hs.y < 660.0 ? 32.0 : 0.0) + p.y;\n" \
+"        float ax = abs(p.x - hs.x);\n" \
+"        float fPx = 52.0;\n" \
+"        float nd;\n" \
+"        if (ax < 620.0 - fPx * 1.4 && wy > 112.0 + fPx * 1.2 && wy < 598.0 - fPx) {\n" \
+"            nd = -2.0;\n" \
+"        } else {\n" \
+"            float halfW;\n" \
+"            float invSec;\n" \
+"            if (wy <= 360.0) {\n" \
+"                float u = clamp((360.0 - wy) * (1.0 / 237.0), 0.0, 1.4);\n" \
+"                halfW = 808.0 + u * (-42.11 + u * (-230.84 + u * (172.68 - 157.64 * u)));\n" \
+"                invSec = clamp(0.9935 + u * (-0.4654 - 0.1617 * u), 0.25, 1.0);\n" \
+"            } else {\n" \
+"                float v = clamp((wy - 360.0) * (1.0 / 239.0), 0.0, 1.4);\n" \
+"                halfW = 808.0 + v * (-30.44 + v * (-144.06 + 18.44 * v));\n" \
+"                invSec = clamp(1.0045 + v * (-0.3488 + 0.0061 * v), 0.60, 1.0);\n" \
+"            }\n" \
+"            float sdSide = (ax - halfW) * invSec;\n" \
+"            float tTop = clamp(ax * (1.0 / 560.0), 0.0, 1.4);\n" \
+"            float topY = 86.0 + 26.0 * tTop * tTop;\n" \
+"            float sdTop = topY - wy;\n" \
+"            float tBot = clamp(ax * (1.0 / 560.0), 0.0, 1.0);\n" \
+"            float botY = 606.0 - 8.0 * tBot * tBot;\n" \
+"            float sdBot = wy - botY;\n" \
+"            float fSide = fPx;\n" \
+"            float fTop = clamp(fPx * 0.85, 24.0, 92.0);\n" \
+"            float fBot = clamp(fPx * 0.85, 28.0, 64.0);\n" \
+"            nd = -smin_m(-(sdSide / fSide), -(sdTop / fTop), 0.45);\n" \
+"            nd = -smin_m(-nd, -(sdBot / fBot), 0.45);\n" \
+"        }\n" \
+"        return vec3(nd * fPx, fPx, 1.0);\n" \
+"    }\n" \
 "    float cy = clamp(u_shape.x, 1.0, 2.0 * hs.y);\n" \
 "    float ryt = max(u_shape.y, 1.0);\n" \
 "    float ryb = max(u_shape.z, 1.0);\n" \
-"    float feather = clamp(u_shape.w, 1.0, 1000.0);\n" \
 "    /* The upper half's own feather (u_fade.z, quad px): the shipped 168 px\n" \
 "       feather dissolves the arc's top edge into the bezel, which also\n" \
 "       erased the phone's own cards at the top of the frame. A smaller\n" \

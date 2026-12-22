@@ -87,6 +87,8 @@ public:
     /* Which cards are drawn at all (MapFeed::set_pod_switch), kept for the
      * same reason. */
     void set_pod_switch(const PodSwitch &sw);
+    void set_frame_size(uint32_t w, uint32_t h);
+    void set_phone_cards(bool off);
 
     /* For poll(): one entry per feed, appended. */
     size_t poll_fds(std::vector<pollfd> *fds) const;
@@ -126,6 +128,8 @@ private:
     std::unique_ptr<MapFeed> cluster_, hud_;
     std::vector<uint8_t> copy_;   /* a picture on its way from one feed to the other */
     uint64_t id_ = 0;   /* the newest frame's */
+    uint32_t frame_w_ = 0, frame_h_ = 0;
+    bool phone_cards_off_ = false;
     bool live_ = false, frozen_ = false;
     Picture picture_ = Picture::None;
     bool hud_test_ = false;   /* the test picture on the HUD */

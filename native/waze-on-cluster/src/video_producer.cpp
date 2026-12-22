@@ -51,6 +51,7 @@ VideoProducer::VideoProducer(const VideoConfig &cfg)
         if (parse_sps(nal, len, &info) && info.width >= 2 && info.height >= 2 && res_compat_)
             res_compat_->observe(info.width, info.height);
     });
+    decoder_.on_access_unit([this](const AccessUnit &au) { access_unit(au); });
     if (pipe2(ready_, O_NONBLOCK | O_CLOEXEC) < 0)
         ready_[0] = ready_[1] = -1;
     decode_thread_ = std::thread(&VideoProducer::decode_loop, this);
@@ -382,6 +383,8 @@ void VideoProducer::decode(const uint8_t *data, size_t len, bool end_of_au, bool
     if (pace_skip_)
         picture = false;
     auto sink = [this](const VideoFrame &f) { on_decoded(f); };
+    const int64_t now_ms = cld::now_ms();
+    au_arrival_ms_ = raw_nal && au_last_us_ >= 0 ? au_last_us_ / 1000 : now_ms;
     const bool ok = raw_nal ? decoder_.feed_nal(data, len, sink, &derr, end_of_au, picture)
                             : decoder_.feed(data, len, sink, &derr, end_of_au, picture);
     const bool decoding = decoder_.decoding();
@@ -417,6 +420,48 @@ void VideoProducer::on_decoded(const VideoFrame &f)
     on_frame(f, false);
 }
 
+void VideoProducer::set_layout(const LayoutServe &l)
+{
+    std::lock_guard<std::mutex> lock(frame_mutex_);
+    layout_wanted_ = l;
+    layout_due_ = true;
+}
+
+std::string VideoProducer::layout_switch() const
+{
+    std::lock_guard<std::mutex> lock(frame_mutex_);
+    return layout_switch_;
+}
+
+void VideoProducer::access_unit(const AccessUnit &au)
+{
+    if (layout_due_.exchange(false)) {
+        std::lock_guard<std::mutex> lock(frame_mutex_);
+        layout_pending_ = layout_wanted_;
+        layout_waiting_ = true;
+    }
+    if (!layout_waiting_)
+        return;
+    const LayoutServe &l = layout_pending_;
+    const SwitchAt at = switch_at(au.idr, au_arrival_ms_, l.notice_ms, LayoutState::kFrameMs);
+    if (at == SwitchAt::Wait)
+        return;
+    layout_waiting_ = false;
+    decoder_.set_layout(l.crop);
+    resumed_ = true;
+    char line[160];
+    if (l.notice_ms < 0)
+        std::snprintf(line, sizeof line, "%s at once", l.id.empty() ? "none" : l.id.c_str());
+    else
+        std::snprintf(line, sizeof line, "%s at %s %lld ms after its notice", l.id.empty() ? "none" : l.id.c_str(),
+                      at == SwitchAt::Idr ? "an IDR" : "a frame arriving", (long long)(au_arrival_ms_ - l.notice_ms));
+    {
+        std::lock_guard<std::mutex> lock(frame_mutex_);
+        layout_switch_ = line;
+    }
+    log_info("waze: layout %s", line);
+}
+
 void VideoProducer::on_frame(const VideoFrame &f, bool late)
 {
     if (!f.atlas && !f.same) {
@@ -427,15 +472,24 @@ void VideoProducer::on_frame(const VideoFrame &f, bool late)
             log_info("%s", line.c_str());
         if (catching_up_)
             backlog_.skipped();
-        if (f.w == cfg_.output_width() && f.h == cfg_.output_height())
+        if (f.layout || (f.w == cfg_.output_width() && f.h == cfg_.output_height()))
             last_frame_ms_ = now_us() / 1000;
         decoded_total_++;
         return;
     }
     /* the atlas starts with the luma plane; the same picture again has not
      * changed and is as blank as it was */
-    const bool sized = f.w == cfg_.output_width() && f.h == cfg_.output_height();
-    const bool sampled = sized && f.atlas && change_.changed(f.atlas->data());
+    const bool sized = f.layout || (f.w == cfg_.output_width() && f.h == cfg_.output_height());
+    ChangeSampler *change = &change_;
+    if (f.w != cfg_.output_width() || f.h != cfg_.output_height()) {
+        if (!part_change_ || part_change_w_ != f.w || part_change_h_ != f.h) {
+            part_change_.reset(new ChangeSampler(f.w, f.h));
+            part_change_w_ = f.w;
+            part_change_h_ = f.h;
+        }
+        change = part_change_.get();
+    }
+    const bool sampled = sized && f.atlas && change->changed(f.atlas->data());
     const bool changed = sized && f.atlas && (resumed_.exchange(false) || sampled);
     std::lock_guard<std::mutex> lock(frame_mutex_);
     if (!late) {   /* a late picture's frame was counted when it was decoded */
@@ -446,8 +500,8 @@ void VideoProducer::on_frame(const VideoFrame &f, bool late)
     }
     if (sized) {
         const int64_t now = now_us() / 1000;
-        freeze_.frame(now, changed, change_.blank());
-        tally_.frame(now, changed, change_.blank());
+        freeze_.frame(now, changed, change->blank());
+        tally_.frame(now, changed, change->blank());
         if (!late)
             last_frame_ms_ = now;
     }
@@ -462,6 +516,8 @@ void VideoProducer::on_frame(const VideoFrame &f, bool late)
         back_.swap(*f.atlas);
         back_w_ = f.w;
         back_h_ = f.h;
+        back_layout_ = f.layout;
+        back_hud_ = f.hud;
         back_dirty_ = true;
         repeat_ = false;
     } else {
@@ -471,14 +527,20 @@ void VideoProducer::on_frame(const VideoFrame &f, bool late)
     back_id_ = late ? decoded_total_.load() : decoded_total_.fetch_add(1) + 1;
 }
 
-bool VideoProducer::take(std::vector<uint8_t> *frame, uint64_t *id, bool *same)
+bool VideoProducer::take(std::vector<uint8_t> *frame, uint64_t *id, bool *same, uint32_t *w, uint32_t *h, HudPart *hud)
 {
     std::lock_guard<std::mutex> lock(frame_mutex_);
     *same = !back_dirty_;
-    if (back_dirty_ && back_w_ == cfg_.output_width() && back_h_ == cfg_.output_height())
+    if (back_dirty_ && (back_layout_ || (back_w_ == cfg_.output_width() && back_h_ == cfg_.output_height())))
         frame->swap(back_);
     else if (!repeat_)
         return false;
+    if (w && h) {
+        *w = back_w_;
+        *h = back_h_;
+    }
+    if (hud)
+        *hud = back_hud_;
     *id = back_id_;
     back_dirty_ = repeat_ = false;
     char drain[8];

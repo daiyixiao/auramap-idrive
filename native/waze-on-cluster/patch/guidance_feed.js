@@ -53,6 +53,9 @@ var GUIDANCE = 'de.bmw.infotainment.navigation.guiding.Guidance';
 var GUIDANCE_FIELDS = ['nextIntersection', 'currentRoad', 'currentLaneGuiding',
                        'guidanceState', 'finalDestinationInfo',
                        'nextDestinationInfo', 'guidingProvider', 'isOnGuidableRoad'];
+/* Read-only iDrive unit settings (0xB510 / 0x802E): follow 12h vs 24h clock format. */
+var VEHICLE = 'de.bmw.infotainment.vehicle.Vehicle';
+var VEHICLE_FIELDS = ['statusNewCurrentUnitsStatusExt'];
 /* The guidance event list: the same view the HUD reads. queryContent takes
  * the view description per call, so no view is registered and no setter is
  * used -- it stays a read. */
@@ -70,9 +73,8 @@ var CALL_MS = 1500;
 var POLL_MS = 6000;         /* getters come up late on this unit; retry */
 var RAW_MAX = 300000;       /* keep the field-name log bounded */
 /* BMW uses UInt32_MAX (4294967295) and invalid=true as "no data" sentinels on
- * cold-start notifications. Without a ceiling they become a 4:07 arrival and
- * a 1,193,046-minute ETA. No real route is longer than a week. */
-var MAX_REMAIN_S = 7 * 86400;
+ * cold-start notifications. Match upstream kMaxTravelSeconds (4 days). */
+var MAX_REMAIN_S = 4 * 86400;
 /* A whole route can be far beyond 1000 km. Do NOT pin it to 999999 m to
  * protect a card: the trip strip sizes its own digits from the value. */
 var MAX_DIST_M = 10000000;
@@ -165,9 +167,47 @@ function limitOf(ev) {
 function blank() {
     return { turn: TURN_NONE, distance_m: -1, next_turn: TURN_NONE, next_dist_m: -1,
              remain_m: -1, arrival_hh: -1,
-             arrival_mm: -1, eta_min: -1, road: '', lanes: '', lane_at: 0, road_rank: 0, last: 0,
+             arrival_mm: -1, eta_min: -1, clock_12h: 0, road: '', lanes: '', lane_at: 0, road_rank: 0, last: 0,
              maneuver_at: 0, nx_at: 0, turn_rank: 0, turn_at: 0,
              nav_active: 0, limit_kmh: -1 };
+}
+
+/* Parse Vehicle.statusNewCurrentUnitsStatusExt unitOfMeasurementTime (1=12h, 2=24h).
+ * Returns 1 (12h), 0 (24h), or -1 (unknown / keep previous). */
+function parseClock12h(v) {
+    if (v === null || v === undefined) return -1;
+    if (typeof v === 'object') {
+        if (Buffer.isBuffer(v) || Array.isArray(v)) {
+            if (v.length === 11 && (v[1] === 1 || v[1] === 2))
+                return v[1] === 1 ? 1 : 0;
+            return -1;
+        }
+        var t = v.unitOfMeasurementTime !== undefined ? v.unitOfMeasurementTime
+              : (v.timeFormat !== undefined ? v.timeFormat : v.time);
+        if (t === 1 || t === '1') return 1;
+        if (t === 2 || t === '2') return 0;
+        if (typeof t === 'string') {
+            var u = t.toUpperCase();
+            if (u.indexOf('12') >= 0 || u.indexOf('AM_PM') >= 0 || u.indexOf('TWELVE') >= 0) return 1;
+            if (u.indexOf('24') >= 0 || u.indexOf('TWENTY') >= 0) return 0;
+        }
+    }
+    return -1;
+}
+
+function normProvider(v) {
+    if (v === null || v === undefined) return '';
+    if (typeof v === 'number') return v === 0 ? '' : String(v);
+    if (typeof v === 'string') {
+        var u = v.trim().toUpperCase();
+        return (!u || u === 'NONE' || u === 'INVALID' || u === 'NO_VALUE' || u === '0') ? '' : u;
+    }
+    if (typeof v === 'object') {
+        var p = v.guidingProvider !== undefined ? v.guidingProvider
+              : (v.provider !== undefined ? v.provider : v.value);
+        if (p !== undefined && p !== v) return normProvider(p);
+    }
+    return '';
 }
 
 /* Encode lane guidance from BMW SOME/IP (Guidance.currentLaneGuiding or
@@ -659,6 +699,7 @@ function publish(live, active) {
         'arrival_hh=' + v.arrival_hh,
         'arrival_mm=' + v.arrival_mm,
         'eta_min=' + v.eta_min,
+        'clock_12h=' + (v.clock_12h ? 1 : 0),
         'road=' + v.road,
         'lanes=' + (v.lanes || ''),
         'nav_active=' + v.nav_active,
@@ -700,12 +741,43 @@ function main() {
         return !!(guidance.fields || {})[f];
     });
     var live = blank(), lastPublished = 0, publishedActive = false, elFail = 0;
+    var clock12h = 0, lastProvider = '';
     log('PMG fields: ' + short(pmgFields));
     log('Guidance fields: ' + short(guidanceFields));
+
+    function ingestVehicle(field, v) {
+        if (norm(field) !== 'statusnewcurrentunitsstatusext') return;
+        var fmt = parseClock12h(v);
+        if (fmt < 0 || fmt === clock12h) return;
+        clock12h = fmt;
+        live.clock_12h = clock12h;
+        log('clock format changed to ' + (clock12h ? '12h' : '24h'));
+        if (publishedActive && live.nav_active) {
+            publish(live, true);
+            lastPublished = Date.now();
+        }
+    }
 
     function ingest(field, v, quiet) {
         var s = scratch();
         var key = norm(field);
+        if (key === 'guidingprovider') {
+            var prov = normProvider(v);
+            var changed = (lastProvider && prov && prov !== lastProvider) || (lastProvider && !prov);
+            lastProvider = prov;
+            if (changed) {
+                live.arrival_hh = -1;
+                live.arrival_mm = -1;
+                live.eta_min = -1;
+                live.remain_m = -1;
+                if (publishedActive) {
+                    publish(live, true);
+                    lastPublished = Date.now();
+                }
+                log('guidingProvider changed; cleared stale ETA');
+            }
+            return;
+        }
         if (key === 'nextintersection') extractIntersection(v, s);
         else if (key === 'currentroad' || key === 'currentlaneguiding')
             extractDescription(v, s);
@@ -941,14 +1013,53 @@ function main() {
             });
     }
 
+    function attachVehicle() {
+        try {
+            var veh = pmgSchema(all, VEHICLE);
+            var vehFields = VEHICLE_FIELDS.filter(function (f) {
+                return !!(veh.fields || {})[f];
+            });
+            var insts = Object.keys(veh.instances || {});
+            var inst = insts.indexOf('Main_Instance') >= 0 ? 'Main_Instance' : (insts[0] || '1');
+            if (!vehFields.length || !insts.length) return Promise.resolve('vehicle-none');
+            return Promise.resolve(someip.buildProxy(veh, inst))
+                .then(function (p) { return p.init().then(function () { return p; }); })
+                .then(function (p) {
+                    return Promise.all(vehFields.map(function (f) {
+                        return Promise.resolve(p.subscribe({
+                            name: f, onReceive: function (v) { ingestVehicle(f, v); }
+                        })).catch(function (e) { log('Vehicle subscribe ' + f + ': ' + e); });
+                    })).then(function () { return p; });
+                })
+                .then(function (p) {
+                    vehFields.forEach(function (f) {
+                        Promise.resolve(p.getValue(f, CALL_MS)).then(function (v) {
+                            if (v !== undefined && v !== null) ingestVehicle(f, v);
+                        }, function () {});
+                    });
+                    log('Vehicle clock format listener ready on ' + inst + ' (read-only)');
+                    return 'vehicle';
+                })
+                .catch(function (e) {
+                    log('Vehicle unavailable (keeping 24h): ' + (e && e.message ? e.message : e));
+                    return 'vehicle-err';
+                });
+        } catch (e) {
+            log('Vehicle unavailable (keeping 24h): ' + e.message);
+            return Promise.resolve('vehicle-err');
+        }
+    }
+
     Promise.all([
         attach('PMG', pmg, pmgFields, ['waypoints']),
         attach('Guidance', guidance, guidanceFields,
-               ['nextIntersection', 'currentRoad', 'currentLaneGuiding', 'finalDestinationInfo'])
+               ['nextIntersection', 'currentRoad', 'currentLaneGuiding', 'finalDestinationInfo', 'guidingProvider'])
     ]).then(function () {
+        return attachVehicle();
+    }).then(function () {
         return attachEventList(events);
     }).then(function () {
-        log('listening for carplay guidance on PMG + Guidance + the event list (read-only)');
+        log('listening for carplay guidance on PMG + Guidance + Vehicle + the event list (read-only)');
     }).catch(function (e) {
         log('FATAL ' + String(e && e.stack || e));
         process.exit(1);

@@ -155,6 +155,7 @@ const CARD_PRESET_WORDS = { none: 'No badge', m: 'M badge', camera: 'Attention c
 const CARD_NAMES = ['speed', 'turn', 'trip'];
 const CARD_TOGGLE_NAMES = ['speed', 'turn', 'trip', 'bc'];
 const CARD_NAME_WORDS = { speed: 'Speed card', turn: 'Turn card', trip: 'Trip bar', bc: 'BC widget' };
+const MAP_COLOURS = ['auto', 'day', 'night'];
 const CARD_OFFSET_KEYS = {
     speed: ['speed_pod_dx', 'speed_pod_dy'],
     turn: ['turn_pod_dx', 'turn_pod_dy'],
@@ -657,6 +658,20 @@ class WazeClusterControl extends EventEmitter {
      * choice is saved by patchd. */
     canChangeCards() {
         return this.connectedPatch() && this.clusterOn() === true;
+    }
+    mapColours() {
+        const cv = this.patchStatus && this.patchStatus.carplay_view;
+        return cv && MAP_COLOURS.includes(cv.colours) ? cv.colours : null;
+    }
+    canSetMapColours() {
+        const cv = this.patchStatus && this.patchStatus.carplay_view;
+        return this.connectedPatch() && !!(cv && cv.supported !== false);
+    }
+    setMapColours(v) {
+        if (!MAP_COLOURS.includes(v) || !this.connectedPatch() || this.mapColours() === v) {
+            return;
+        }
+        this.patch.send({ cmd: 'carplay-view', colours: v });
     }
     canResetCard(name) {
         const at = this.cardOffset(name);
@@ -1465,5 +1480,5 @@ module.exports = {
     RENDER_PATH, PATCH_PATH, PENDING_PATH, AA_PENDING_PATH, BOOT_ID_PATH,
     SIZE, SAFE, ZOOM_STEP, RESTART_FAILED, SHOWN_ON, HUD_SIZE_STEPS,
     FULLVIEW_MODES, FULLVIEW_MODE_WORDS, FULLVIEW_COMPAT_WORDS, FULLVIEW_SCALE_STEP, FULLVIEW_MOVE_PX,
-    CARD_PRESETS, CARD_PRESET_WORDS, CARD_NAMES, CARD_TOGGLE_NAMES, CARD_NAME_WORDS, CARD_MOVE_PX
+    CARD_PRESETS, CARD_PRESET_WORDS, CARD_NAMES, CARD_TOGGLE_NAMES, CARD_NAME_WORDS, CARD_MOVE_PX, MAP_COLOURS
 };

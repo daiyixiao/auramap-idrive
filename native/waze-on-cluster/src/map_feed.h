@@ -272,6 +272,10 @@ public:
      * what it has to show: the layer is visible only while it is live, not
      * frozen and shows a picture. */
     void set_stream(bool live, bool frozen, Picture picture);
+    /* Layout frames (layout_state.h): remake the layer at w x h. */
+    void set_frame_size(uint32_t w, uint32_t h);
+    /* Suppress self-drawn turn/trip cards while phone draws its own card. */
+    void set_phone_cards(bool off);
 
     /* The status for the app, with decode the capture and decode part of
      * the line and stream why the picture is not whole (empty: it is). */
@@ -365,6 +369,9 @@ private:
     void show_when_sent();
 
     FeedConfig cfg_;
+    uint32_t tex_w_ = 0, tex_h_ = 0;
+    bool layout() const { return cfg_.video.w != tex_w_ || cfg_.video.h != tex_h_; }
+    bool phone_cards_off_ = false;
     /* The target this feed actually draws on: cfg_.target, or "panel" when
      * the small map is carried on the panel's stock slot (see
      * drawn_target()). Fixed when the layer is made. */

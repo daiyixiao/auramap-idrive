@@ -95,6 +95,7 @@
 #include <vector>
 
 #include "frame_clock.h"
+#include "nal_reader.h"
 #include "source_crop.h"
 
 namespace woc {
@@ -115,6 +116,10 @@ struct VideoFrame {
      * output this one: 0 when each comes out as it is decoded; -1 unknown
      * (MSDK did not carry the frame's number to it). */
     int32_t held;
+    /* Made by a layout (Decoder::set_layout), w x h its output size. */
+    bool layout = false;
+    /* The layout's part for the HUD (LayoutCrop::hud); unset: all of it. */
+    HudPart hud;
 };
 
 class Decoder {
@@ -122,6 +127,8 @@ public:
     using FrameSink = std::function<void(const VideoFrame &)>;
     /* An SPS NAL unit from its header byte, without a start code. */
     using SpsSink = std::function<void(const uint8_t *nal, size_t len)>;
+    /* Each access unit, before the decoder takes it. */
+    using AuSink = std::function<void(const AccessUnit &au)>;
     static const int kFailLimit = 30;
 
     Decoder();
@@ -177,6 +184,11 @@ public:
 
     void shutdown();
 
+    /* The layout from the access unit on_access_unit's sink is called with
+     * (called from it), else from the next one the decoder takes, on (unset:
+     * none); kept across init(). */
+    void set_layout(const LayoutCrop &l);
+
     /* Initialised and holding a sequence: false before the first SPS and
      * after a sequence was given up, until the next SPS. */
     bool decoding() const;
@@ -194,11 +206,16 @@ public:
     /* Called with each SPS of an access unit the decoder takes, from
      * feed() and flush(). */
     void on_sps(SpsSink sink) { sps_sink_ = std::move(sink); }
+    /* Called with each access unit before the decoder takes it, from feed()
+     * and flush(); it may call set_layout. */
+    void on_access_unit(AuSink sink) { au_sink_ = std::move(sink); }
 
 private:
     struct State;
     std::unique_ptr<State> s_;
     SpsSink sps_sink_;
+    AuSink au_sink_;
+    LayoutCrop layout_;
 };
 
 }  // namespace woc

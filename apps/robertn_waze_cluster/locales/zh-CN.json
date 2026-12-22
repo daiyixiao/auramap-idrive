@@ -110,7 +110,7 @@
     "Speed card": "速度卡",
     "Turn card": "转向卡",
     "Trip bar": "行程卡",
-    "Dashboard": "右表盘徽标",
+    "Dashboard": "仪表盘避让",
     "Adjust card": "调整卡片",
     "No badge": "无徽标",
     "M badge": "M 徽标",
@@ -119,6 +119,10 @@
     "At: {0}": "位置：{0}",
     "Reset card": "复位卡片",
     "System status": "系统状态",
-    "BC widget": "右侧小组件"
+    "BC widget": "右侧小组件",
+    "Cluster map colours": "仪表地图色彩",
+    "Auto": "自动",
+    "Light": "浅色",
+    "Dark": "深色"
   }
 }

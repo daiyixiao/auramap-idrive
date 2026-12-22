@@ -41,7 +41,8 @@ bool same_hud_cards(const FullViewProfile &a, const FullViewProfile &b)
 }  // namespace
 
 MapFeeds::MapFeeds(const FeedConfig &base, bool cluster, bool hud, unsigned hud_fps)
-    : base_(base), hud_fps_(hud_fps), cluster_on_(cluster), hud_on_(hud)
+    : base_(base), hud_fps_(hud_fps), cluster_on_(cluster), hud_on_(hud), frame_w_(base.video.w),
+      frame_h_(base.video.h)
 {
     base_.target = cluster_target(base.target);
     if (base_.target.empty()) {
@@ -88,6 +89,8 @@ void MapFeeds::follow()
         fc.video.pan_blocks = base_.video.pan_blocks;
         fc.always_packed = false;   /* the cluster map only */
         hud_.reset(new MapFeed(fc));
+        hud_->set_frame_size(frame_w_, frame_h_);
+        hud_->set_phone_cards(phone_cards_off_);
         hud_->set_stream(live_, frozen_, picture_);
         hud_->changed(id_);
         hud_->set_test_pattern(hud_test_);
@@ -101,6 +104,8 @@ void MapFeeds::follow()
          * KOMBI shows its own content again */
         if (cluster_on_) {
             cluster_.reset(new MapFeed(base_));
+            cluster_->set_frame_size(frame_w_, frame_h_);
+            cluster_->set_phone_cards(phone_cards_off_);
             cluster_->set_pod_shift(shift_, map_shift_);
             cluster_->set_pod_switch(sw_);
             cluster_->set_stream(live_, frozen_, picture_);
@@ -328,6 +333,23 @@ int64_t MapFeeds::wake_in_ms(int64_t now_ms) const
     if (hud_test_ && hud_)
         return hud_->wake_in_ms(now_ms);
     return hud_ ? hud_->wake_in_ms(now_ms) : -1;
+}
+
+void MapFeeds::set_frame_size(uint32_t w, uint32_t h)
+{
+    frame_w_ = w;
+    frame_h_ = h;
+    for (MapFeed *f : {cluster_.get(), hud_.get()})
+        if (f)
+            f->set_frame_size(w, h);
+}
+
+void MapFeeds::set_phone_cards(bool off)
+{
+    phone_cards_off_ = off;
+    for (MapFeed *f : {cluster_.get(), hud_.get()})
+        if (f)
+            f->set_phone_cards(off);
 }
 
 /* The cluster's without a copy. The HUD's copy of a new picture is made

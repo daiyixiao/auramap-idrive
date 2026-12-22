@@ -106,7 +106,7 @@
     "Speed card": "速度卡",
     "Turn card": "轉向卡",
     "Trip bar": "行程條",
-    "Dashboard": "儀錶台",
+    "Dashboard": "儀錶板避讓",
     "Adjust card": "調整卡片",
     "No badge": "無徽標",
     "M badge": "M 徽標",
@@ -119,6 +119,10 @@
     "Map mode": "地圖模式",
     "HUD mode": "HUD 模式",
     "Projection": "投影設定",
-    "Display & diagnostics": "顯示與診斷"
+    "Display & diagnostics": "顯示與診斷",
+    "Cluster map colours": "儀錶地圖色彩",
+    "Auto": "自動",
+    "Light": "淺色",
+    "Dark": "深色"
   }
 }

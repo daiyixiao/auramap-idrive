@@ -46,6 +46,7 @@
 #include "guide_setting.h"
 #include "head_unit.h"
 #include "keyframe_ask.h"
+#include "layout_state.h"
 #include "log.h"
 #include "block_pack.h"
 #include "map_feed.h"
@@ -94,7 +95,7 @@ bool whole_number(const std::string &text, long lo, long hi, long *out)
 volatile sig_atomic_t g_stop;
 void on_signal(int) { g_stop = 1; }
 
-std::string status_line(const FeedStatus &s)
+std::string status_line(const FeedStatus &s, bool phone_layout = false, bool phone_turn_card = false)
 {
     return "{\"ev\":\"status\",\"state\":" + json_escape(s.state) + ",\"target\":" + json_escape(s.target) +
            ",\"page\":" + json_escape(s.page) + ",\"reason\":" + json_escape(s.reason) +
@@ -102,6 +103,8 @@ std::string status_line(const FeedStatus &s)
            ",\"upload_reason\":" + json_escape(s.upload_reason) +
            ",\"hide_bmw_guidance\":" + (s.guide_hold ? "1" : "0") +
            ",\"guide_disabled\":" + (s.guide_disabled ? "1" : "0") +
+           ",\"phone_layout\":" + (phone_layout ? "1" : "0") +
+           ",\"phone_turn_card\":" + (phone_turn_card ? "1" : "0") +
            ",\"cluster\":" + (s.cluster ? "1" : "0") +
            ",\"hud\":" + (s.hud ? "1" : "0") + ",\"hud_state\":" + json_escape(s.hud_state) +
            ",\"hud_width_pct\":" + std::to_string(s.hud_width_pct) +
@@ -124,10 +127,121 @@ std::string status_line(const FeedStatus &s)
            (s.hosted ? ",\"hosted\":1" : "") + "}";
 }
 
+/* A file's modification time (CLOCK_REALTIME ns) as monotonic ms. */
+int64_t monotonic_ms_of(int64_t mtime_ns)
+{
+    struct timespec rt;
+    clock_gettime(CLOCK_REALTIME, &rt);
+    const int64_t real_ms = (int64_t)rt.tv_sec * 1000 + rt.tv_nsec / 1000000;
+    return now_ms() - (real_ms - mtime_ns / 1000000);
+}
+
+class Layouts {
+public:
+    Layouts(uint32_t map_w, uint32_t map_h, const std::string &group) : state_(map_w, map_h)
+    {
+        std::string err;
+        if (!make_layout_dir(kLayoutDir, group, &err))
+            log_warn("layouts: %s", err.c_str());
+        fd_ = bind_view_socket(kViewSocket, group, &err);
+        if (fd_ < 0)
+            log_warn("layouts: the view notices' socket: %s; carplay declares no layouts", err.c_str());
+    }
+    ~Layouts()
+    {
+        if (fd_ >= 0) {
+            close(fd_);
+            unlink(kViewSocket);
+        }
+    }
+    int fd() const { return fd_; }
+    bool offers_phone() const { return state_.offers(kPhoneLayout); }
+
+    void read_notices()
+    {
+        char buf[128];
+        ssize_t n;
+        while ((n = recv(fd_, buf, sizeof buf, 0)) > 0) {
+            ViewNotice v;
+            if (n < 5 || memcmp(buf, "view ", 5) != 0)
+                continue;
+            if (!parse_notice(buf, (size_t)n, &v)) {
+                log_warn("layouts: a view notice that is not \"view <w> <h> <x> <y> <ms>\": ignored");
+                continue;
+            }
+            const char *why = state_.notice(v);
+            log_info("layouts: view notice %ux%u+%u+%u at %lld ms%s%s", v.w, v.h, v.x, v.y, (long long)v.ms,
+                     why ? ": ignored, " : "", why ? why : "");
+        }
+    }
+
+    void tick(int64_t now, const std::string &wanted, VideoProducer *producer)
+    {
+        if (now - read_ms_ >= kReadMs) {
+            read_ms_ = now;
+            std::string text;
+            const FileStamp ss = stamp_file(kSessionFile, &text);
+            if (ss != session_) {
+                session_ = ss;
+                LayoutSession s;
+                const char *why = ss.exists ? parse_session(text, &s) : nullptr;
+                if (why)
+                    log_warn("layouts: %s: %s; no layouts", kSessionFile, why);
+                if (!why && ss.exists && !runs_as(s.pid, "carplay")) {
+                    log_warn("layouts: %s: its writer (process %ld) is not a running carplay; no layouts", kSessionFile,
+                             s.pid);
+                    s = LayoutSession();
+                }
+                writer_ = s.pid;
+                state_.set_session(s, ss.exists ? std::min(monotonic_ms_of(ss.mtime_ns), now) : -1);
+                log_info("%s", state_.describe().c_str());
+            } else if (writer_ && !runs_as(writer_, "carplay")) {
+                log_info("layouts: carplay (process %ld) that wrote %s has ended; no layouts", writer_, kSessionFile);
+                writer_ = 0;
+                state_.set_session(LayoutSession(), -1);
+            }
+            const FileStamp cs = stamp_file(kCatalogueFile, &text);
+            if (cs != catalogue_) {
+                catalogue_ = cs;
+                std::vector<CatalogueLayout> c;
+                const char *why = cs.exists ? parse_catalogue(text, &c) : nullptr;
+                if (why)
+                    log_warn("layouts: %s: %s; the built-in layouts only", kCatalogueFile, why);
+                state_.set_catalogue(c);
+            }
+        }
+        state_.set_desired(wanted.empty() ? kMapLayout : wanted);
+        std::string text, err;
+        if (state_.request(now, &text)) {
+            if (write_request(kLayoutRequest, text, &err))
+                log_info("layouts: asked carplay for %s", text.substr(0, text.size() - 1).c_str());
+            else
+                log_warn("layouts: the select request could not be written: %s", err.c_str());
+        }
+        const LayoutServe &s = state_.serve();
+        if (s.n != served_) {
+            served_ = s.n;
+            producer->set_layout(s);
+            log_info("%s", state_.describe().c_str());
+        }
+    }
+
+private:
+    static const int64_t kReadMs = 250;
+    LayoutState state_;
+    int fd_ = -1;
+    int64_t read_ms_ = -kReadMs;
+    FileStamp session_, catalogue_;
+    long writer_ = 0;
+    uint64_t served_ = 0;
+};
+
 class Server : public Control::Handler {
 public:
-    Server(MapFeeds *feeds, GuideSetting *guide, PodLayout *layout)
-        : feeds_(feeds), guide_(guide), layout_(layout) {}
+    Server(MapFeeds *feeds, GuideSetting *guide, PodLayout *layout, bool *phone_turn_card,
+           const std::string &phone_card_path)
+        : feeds_(feeds), guide_(guide), layout_(layout), phone_turn_card_(phone_turn_card),
+          phone_card_path_(phone_card_path) {}
     void set_control(Control *c) { control_ = c; }
 
     /* start picks the cluster target the map goes to (`run`); cluster and
@@ -374,6 +488,20 @@ public:
                     bc.warn[idx] = (wv->second == "1" || wv->second == "true");
             }
             BcStore::instance().set(bc);
+        } else if (cmd == "turn_card") {
+            auto m = msg.find("mode");
+            if (m != msg.end() && (m->second == "phone" || m->second == "self")) {
+                const bool want_phone = (m->second == "phone");
+                *phone_turn_card_ = want_phone;
+                feeds_->set_phone_cards(want_phone);
+                if (!phone_card_path_.empty()) {
+                    std::string err;
+                    write_request(phone_card_path_, want_phone ? "phone\n" : "self\n", &err);
+                }
+                log_info("turn_card: %s", want_phone ? "phone (CarPlay)" : "self");
+            } else {
+                log_warn("turn_card: mode must be phone or self");
+            }
         } else {
             log_warn("control: unknown or malformed command %s", cmd.c_str());
         }
@@ -407,6 +535,8 @@ private:
     /* Where the cards sit: the running layout, shared with the layout file's
      * watcher in serve(), so a command and the file never disagree. */
     PodLayout *layout_;
+    bool *phone_turn_card_;
+    std::string phone_card_path_;
     Control *control_ = nullptr;
     uint64_t log_seq_ = 0;
     std::string last_;
@@ -659,7 +789,16 @@ int serve(Config cfg)
     PodLayout layout = fc.fullview.profile().layout;
     feed.set_pod_shift(layout.shift(false), layout.shift(true));
     feed.set_pod_switch(layout.cards);
-    Server server(&feed, &guide, &layout);
+    const std::string phone_card_path = cfg.str("state_file").empty() ? std::string() : cfg.str("state_file") + ".phone_card";
+    bool phone_turn_card = true;
+    {
+        std::string saved;
+        if (!phone_card_path.empty() && read_whole_file(phone_card_path, &saved) && saved.find("self") != std::string::npos)
+            phone_turn_card = false;
+    }
+    feed.set_phone_cards(phone_turn_card);
+    Layouts layouts(vc.output_width(), vc.output_height(), cfg.str("carplay_group"));
+    Server server(&feed, &guide, &layout, &phone_turn_card, phone_card_path);
     Control control(&server);
     server.set_control(&control);
     if (!control.listen(cfg.str("socket_path"), (unsigned)std::strtoul(cfg.str("socket_mode").c_str(), nullptr, 8),
@@ -694,6 +833,9 @@ int serve(Config cfg)
     for (;;) {
         std::vector<pollfd> p = {{sig_fd, POLLIN, 0}, {control.listen_fd(), POLLIN, 0}, {control.owner_fd(), POLLIN, 0},
                                  {producer.ready_fd(), POLLIN, 0}};
+        const size_t layout_idx = p.size();
+        if (layouts.fd() >= 0)
+            p.push_back({layouts.fd(), POLLIN, 0});
         feed.poll_fds(&p);   /* one per target's renderer connection */
         /* A decoded frame wakes it (the producer's ready fd), and so does the
          * renderer's socket, and the HUD's next frame when one is due; four
@@ -709,7 +851,13 @@ int serve(Config cfg)
             control.on_owner_readable();
         if (p[1].revents & POLLIN)
             control.on_listen_readable();
+        if (layouts.fd() >= 0 && (p[layout_idx].revents & POLLIN))
+            layouts.read_notices();
         const int64_t now = now_ms();
+        const bool phone_layout = layouts.offers_phone();
+        const bool active_phone_card = phone_layout && phone_turn_card;
+        feed.set_phone_cards(active_phone_card);
+        layouts.tick(now, active_phone_card ? kPhoneLayout : kMapLayout, &producer);
         /* The app's page can be hidden, with its control socket closed, while
          * the driver still watches the cluster. Its shared file is the other
          * half of the speed feed. Read it five times as often as the old one
@@ -796,11 +944,15 @@ int serve(Config cfg)
         }
         uint64_t id = 0;
         bool same = false;
-        if (producer.take(&frame, &id, &same)) {
-            if (same)
+        uint32_t frame_w = 0, frame_h = 0;
+        if (producer.take(&frame, &id, &same, &frame_w, &frame_h)) {
+            if (same) {
                 feed.repeat(id, now);
-            else
+            } else {
+                if (frame_w && frame_h)
+                    feed.set_frame_size(frame_w, frame_h);
                 feed.offer(&frame, id, now);
+            }
         }
         if (now - alt_read_ms >= 1000) {
             const AltScreen::State s = cfg.num("alt_screen_port") ? alt.read() : AltScreen::Unknown;
@@ -817,7 +969,7 @@ int serve(Config cfg)
         feed.poll(now);
         producer.retry_sources(now);
         const FeedStatus fs = feed.status(producer.decode_status(), producer.stream_reason());
-        const std::string status = status_line(fs);
+        const std::string status = status_line(fs, phone_layout, phone_turn_card);
         /* The frame rate changes the status every second; the log keeps
          * to its state, reason and target, so the app's last lines are not
          * all status. */

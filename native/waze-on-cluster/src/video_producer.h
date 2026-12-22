@@ -70,6 +70,7 @@
 #include "gap_settler.h"
 #include "h264_source.h"
 #include "keyframe_wait.h"
+#include "layout_state.h"
 #include "packet_queue.h"
 #include "picture_pace.h"
 #include "rtp_h264.h"
@@ -141,7 +142,12 @@ public:
     /* The newest decoded frame not yet taken, swapped into *frame (its
      * buffer comes back for the next one), or with *same the picture last
      * taken again (*frame untouched); false when there is none. */
-    bool take(std::vector<uint8_t> *frame, uint64_t *id, bool *same);
+    bool take(std::vector<uint8_t> *frame, uint64_t *id, bool *same, uint32_t *w = nullptr, uint32_t *h = nullptr,
+              HudPart *hud = nullptr);
+    /* The layout the decoder serves from the access unit switch_at picks. Main thread. */
+    void set_layout(const LayoutServe &l);
+    /* How the last layout switch was timed, for the diagnostics ("" before the first). */
+    std::string layout_switch() const;
     /* Every decoded frame the same blank picture while they keep coming,
      * after the stream showed a picture (freeze_watch.h). */
     bool frozen(int64_t now_ms) const;
@@ -244,6 +250,9 @@ private:
      * late picture's frame was counted when it was decoded. Under
      * decode_mutex_. */
     void on_frame(const VideoFrame &f, bool late);
+    /* Each access unit before the decoder takes it: the layout asked for,
+     * once switch_at says this one. Under decode_mutex_. */
+    void access_unit(const AccessUnit &au);
 
     VideoConfig cfg_;
     size_t atlas_bytes_;
@@ -278,9 +287,19 @@ private:
     bool repeat_ = false;            /* the picture last taken is due again (back_dirty_ false) */
     int ready_[2] = {-1, -1};        /* a byte written when a frame waits to be taken */
     uint32_t back_w_ = 0, back_h_ = 0;
+    bool back_layout_ = false;
+    HudPart back_hud_;
     uint64_t back_id_ = 0;           /* its number in the decoder's lifetime */
     uint64_t same_total_ = 0;        /* pictures the same as the last (frame_mutex_) */
     ChangeSampler change_;           /* source thread */
+    std::unique_ptr<ChangeSampler> part_change_;
+    uint32_t part_change_w_ = 0, part_change_h_ = 0;
+    LayoutServe layout_wanted_;      /* set_layout's (frame_mutex_) */
+    std::atomic<bool> layout_due_{false};   /* layout_wanted_ not taken by the decode side yet */
+    LayoutServe layout_pending_;     /* waiting for switch_at (decode_mutex_) */
+    bool layout_waiting_ = false;    /* decode_mutex_ */
+    int64_t au_arrival_ms_ = 0;      /* the access unit being fed's arrival (decode_mutex_) */
+    std::string layout_switch_;      /* frame_mutex_ */
     FreezeWatch freeze_;             /* frame_mutex_ */
     FrameTally tally_;               /* frame_mutex_ */
     std::string last_err_;           /* last decode error, for the status line and the log (frame_mutex_) */

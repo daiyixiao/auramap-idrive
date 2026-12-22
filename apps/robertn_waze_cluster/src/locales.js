@@ -121,7 +121,11 @@ module.exports = [
    "Projection": "Projection",
    "Display & diagnostics": "Display & diagnostics",
    "System status": "System status",
-   "BC widget": "BC widget"
+   "BC widget": "BC widget",
+   "Cluster map colours": "Cluster map colours",
+   "Auto": "Auto",
+   "Light": "Light",
+   "Dark": "Dark"
   }
  },
  {
@@ -244,7 +248,11 @@ module.exports = [
    "Projection": "Projection",
    "Display & diagnostics": "Display & diagnostics",
    "System status": "System status",
-   "BC widget": "BC widget"
+   "BC widget": "BC widget",
+   "Cluster map colours": "Cluster map colours",
+   "Auto": "Auto",
+   "Light": "Light",
+   "Dark": "Dark"
   }
  },
  {
@@ -367,7 +375,11 @@ module.exports = [
    "Projection": "Projection",
    "Display & diagnostics": "Display & diagnostics",
    "System status": "System status",
-   "BC widget": "BC widget"
+   "BC widget": "BC widget",
+   "Cluster map colours": "Cluster map colours",
+   "Auto": "Auto",
+   "Light": "Light",
+   "Dark": "Dark"
   }
  },
  {
@@ -490,7 +502,11 @@ module.exports = [
    "Projection": "Projection",
    "Display & diagnostics": "Display & diagnostics",
    "System status": "System status",
-   "BC widget": "BC widget"
+   "BC widget": "BC widget",
+   "Cluster map colours": "Cluster map colours",
+   "Auto": "Auto",
+   "Light": "Light",
+   "Dark": "Dark"
   }
  },
  {
@@ -613,7 +629,11 @@ module.exports = [
    "Projection": "Projection",
    "Display & diagnostics": "Display & diagnostics",
    "System status": "System status",
-   "BC widget": "BC widget"
+   "BC widget": "BC widget",
+   "Cluster map colours": "Cluster map colours",
+   "Auto": "Auto",
+   "Light": "Light",
+   "Dark": "Dark"
   }
  },
  {
@@ -736,7 +756,11 @@ module.exports = [
    "Projection": "Projection",
    "Display & diagnostics": "Display & diagnostics",
    "System status": "System status",
-   "BC widget": "BC widget"
+   "BC widget": "BC widget",
+   "Cluster map colours": "Cluster map colours",
+   "Auto": "Auto",
+   "Light": "Light",
+   "Dark": "Dark"
   }
  },
  {
@@ -859,7 +883,11 @@ module.exports = [
    "Projection": "Projection",
    "Display & diagnostics": "Display & diagnostics",
    "System status": "System status",
-   "BC widget": "BC widget"
+   "BC widget": "BC widget",
+   "Cluster map colours": "Cluster map colours",
+   "Auto": "Auto",
+   "Light": "Light",
+   "Dark": "Dark"
   }
  },
  {
@@ -982,7 +1010,11 @@ module.exports = [
    "Projection": "Projection",
    "Display & diagnostics": "Display & diagnostics",
    "System status": "System status",
-   "BC widget": "BC widget"
+   "BC widget": "BC widget",
+   "Cluster map colours": "Cluster map colours",
+   "Auto": "Auto",
+   "Light": "Light",
+   "Dark": "Dark"
   }
  },
  {
@@ -1105,7 +1137,11 @@ module.exports = [
    "Projection": "Projection",
    "Display & diagnostics": "Display & diagnostics",
    "System status": "System status",
-   "BC widget": "BC widget"
+   "BC widget": "BC widget",
+   "Cluster map colours": "Cluster map colours",
+   "Auto": "Auto",
+   "Light": "Light",
+   "Dark": "Dark"
   }
  },
  {
@@ -1228,7 +1264,11 @@ module.exports = [
    "Projection": "Projection",
    "Display & diagnostics": "Display & diagnostics",
    "System status": "System status",
-   "BC widget": "BC widget"
+   "BC widget": "BC widget",
+   "Cluster map colours": "Cluster map colours",
+   "Auto": "Auto",
+   "Light": "Light",
+   "Dark": "Dark"
   }
  },
  {
@@ -1351,7 +1391,11 @@ module.exports = [
    "Projection": "Projection",
    "Display & diagnostics": "Display & diagnostics",
    "System status": "System status",
-   "BC widget": "BC widget"
+   "BC widget": "BC widget",
+   "Cluster map colours": "Cluster map colours",
+   "Auto": "Auto",
+   "Light": "Light",
+   "Dark": "Dark"
   }
  },
  {
@@ -1474,7 +1518,11 @@ module.exports = [
    "Projection": "Projection",
    "Display & diagnostics": "Display & diagnostics",
    "System status": "System status",
-   "BC widget": "BC widget"
+   "BC widget": "BC widget",
+   "Cluster map colours": "Cluster map colours",
+   "Auto": "Auto",
+   "Light": "Light",
+   "Dark": "Dark"
   }
  },
  {
@@ -1597,7 +1645,11 @@ module.exports = [
    "Projection": "Projection",
    "Display & diagnostics": "Display & diagnostics",
    "System status": "System status",
-   "BC widget": "BC widget"
+   "BC widget": "BC widget",
+   "Cluster map colours": "Cluster map colours",
+   "Auto": "Auto",
+   "Light": "Light",
+   "Dark": "Dark"
   }
  },
  {
@@ -1720,7 +1772,11 @@ module.exports = [
    "Projection": "Projection",
    "Display & diagnostics": "Display & diagnostics",
    "System status": "System status",
-   "BC widget": "BC widget"
+   "BC widget": "BC widget",
+   "Cluster map colours": "Cluster map colours",
+   "Auto": "Auto",
+   "Light": "Light",
+   "Dark": "Dark"
   }
  },
  {
@@ -1843,7 +1899,11 @@ module.exports = [
    "Projection": "Projection",
    "Display & diagnostics": "Display & diagnostics",
    "System status": "System status",
-   "BC widget": "BC widget"
+   "BC widget": "BC widget",
+   "Cluster map colours": "Cluster map colours",
+   "Auto": "Auto",
+   "Light": "Light",
+   "Dark": "Dark"
   }
  },
  {
@@ -1966,7 +2026,11 @@ module.exports = [
    "Projection": "Projection",
    "Display & diagnostics": "Display & diagnostics",
    "System status": "System status",
-   "BC widget": "BC widget"
+   "BC widget": "BC widget",
+   "Cluster map colours": "Cluster map colours",
+   "Auto": "Auto",
+   "Light": "Light",
+   "Dark": "Dark"
   }
  },
  {
@@ -2089,7 +2153,11 @@ module.exports = [
    "Projection": "Projection",
    "Display & diagnostics": "Display & diagnostics",
    "System status": "System status",
-   "BC widget": "BC widget"
+   "BC widget": "BC widget",
+   "Cluster map colours": "Cluster map colours",
+   "Auto": "Auto",
+   "Light": "Light",
+   "Dark": "Dark"
   }
  },
  {
@@ -2214,7 +2282,11 @@ module.exports = [
    "Projection": "Projection",
    "Display & diagnostics": "Display & diagnostics",
    "System status": "System status",
-   "BC widget": "BC widget"
+   "BC widget": "BC widget",
+   "Cluster map colours": "Cluster map colours",
+   "Auto": "Auto",
+   "Light": "Light",
+   "Dark": "Dark"
   }
  },
  {
@@ -2337,7 +2409,11 @@ module.exports = [
    "Projection": "Projection",
    "Display & diagnostics": "Display & diagnostics",
    "System status": "System status",
-   "BC widget": "BC widget"
+   "BC widget": "BC widget",
+   "Cluster map colours": "Cluster map colours",
+   "Auto": "Auto",
+   "Light": "Light",
+   "Dark": "Dark"
   }
  },
  {
@@ -2460,7 +2536,11 @@ module.exports = [
    "Projection": "Projection",
    "Display & diagnostics": "Display & diagnostics",
    "System status": "System status",
-   "BC widget": "BC widget"
+   "BC widget": "BC widget",
+   "Cluster map colours": "Cluster map colours",
+   "Auto": "Auto",
+   "Light": "Light",
+   "Dark": "Dark"
   }
  },
  {
@@ -2583,7 +2663,11 @@ module.exports = [
    "Projection": "Projection",
    "Display & diagnostics": "Display & diagnostics",
    "System status": "System status",
-   "BC widget": "BC widget"
+   "BC widget": "BC widget",
+   "Cluster map colours": "Cluster map colours",
+   "Auto": "Auto",
+   "Light": "Light",
+   "Dark": "Dark"
   }
  },
  {
@@ -2706,7 +2790,11 @@ module.exports = [
    "Projection": "Projection",
    "Display & diagnostics": "Display & diagnostics",
    "System status": "System status",
-   "BC widget": "BC widget"
+   "BC widget": "BC widget",
+   "Cluster map colours": "Cluster map colours",
+   "Auto": "Auto",
+   "Light": "Light",
+   "Dark": "Dark"
   }
  },
  {
@@ -2829,7 +2917,11 @@ module.exports = [
    "Projection": "Projection",
    "Display & diagnostics": "Display & diagnostics",
    "System status": "System status",
-   "BC widget": "BC widget"
+   "BC widget": "BC widget",
+   "Cluster map colours": "Cluster map colours",
+   "Auto": "Auto",
+   "Light": "Light",
+   "Dark": "Dark"
   }
  },
  {
@@ -2952,7 +3044,11 @@ module.exports = [
    "Projection": "Projection",
    "Display & diagnostics": "Display & diagnostics",
    "System status": "System status",
-   "BC widget": "BC widget"
+   "BC widget": "BC widget",
+   "Cluster map colours": "Cluster map colours",
+   "Auto": "Auto",
+   "Light": "Light",
+   "Dark": "Dark"
   }
  },
  {
@@ -3075,7 +3171,11 @@ module.exports = [
    "Projection": "Projection",
    "Display & diagnostics": "Display & diagnostics",
    "System status": "System status",
-   "BC widget": "BC widget"
+   "BC widget": "BC widget",
+   "Cluster map colours": "Cluster map colours",
+   "Auto": "Auto",
+   "Light": "Light",
+   "Dark": "Dark"
   }
  },
  {
@@ -3198,7 +3298,11 @@ module.exports = [
    "Projection": "Projection",
    "Display & diagnostics": "Display & diagnostics",
    "System status": "System status",
-   "BC widget": "BC widget"
+   "BC widget": "BC widget",
+   "Cluster map colours": "Cluster map colours",
+   "Auto": "Auto",
+   "Light": "Light",
+   "Dark": "Dark"
   }
  },
  {
@@ -3321,7 +3425,11 @@ module.exports = [
    "Projection": "Projection",
    "Display & diagnostics": "Display & diagnostics",
    "System status": "System status",
-   "BC widget": "BC widget"
+   "BC widget": "BC widget",
+   "Cluster map colours": "Cluster map colours",
+   "Auto": "Auto",
+   "Light": "Light",
+   "Dark": "Dark"
   }
  },
  {
@@ -3444,7 +3552,11 @@ module.exports = [
    "Projection": "Projection",
    "Display & diagnostics": "Display & diagnostics",
    "System status": "System status",
-   "BC widget": "BC widget"
+   "BC widget": "BC widget",
+   "Cluster map colours": "Cluster map colours",
+   "Auto": "Auto",
+   "Light": "Light",
+   "Dark": "Dark"
   }
  },
  {
@@ -3567,7 +3679,11 @@ module.exports = [
    "Projection": "Projection",
    "Display & diagnostics": "Display & diagnostics",
    "System status": "System status",
-   "BC widget": "BC widget"
+   "BC widget": "BC widget",
+   "Cluster map colours": "Cluster map colours",
+   "Auto": "Auto",
+   "Light": "Light",
+   "Dark": "Dark"
   }
  },
  {
@@ -3690,7 +3806,11 @@ module.exports = [
    "Projection": "Projection",
    "Display & diagnostics": "Display & diagnostics",
    "System status": "System status",
-   "BC widget": "BC widget"
+   "BC widget": "BC widget",
+   "Cluster map colours": "Cluster map colours",
+   "Auto": "Auto",
+   "Light": "Light",
+   "Dark": "Dark"
   }
  },
  {
@@ -3806,7 +3926,7 @@ module.exports = [
    "Speed card": "速度卡",
    "Turn card": "转向卡",
    "Trip bar": "行程卡",
-   "Dashboard": "右表盘徽标",
+   "Dashboard": "仪表盘避让",
    "Adjust card": "调整卡片",
    "No badge": "无徽标",
    "M badge": "M 徽标",
@@ -3815,7 +3935,11 @@ module.exports = [
    "At: {0}": "位置：{0}",
    "Reset card": "复位卡片",
    "System status": "系统状态",
-   "BC widget": "右侧小组件"
+   "BC widget": "右侧小组件",
+   "Cluster map colours": "仪表地图色彩",
+   "Auto": "自动",
+   "Light": "浅色",
+   "Dark": "深色"
   }
  },
  {
@@ -3927,7 +4051,7 @@ module.exports = [
    "Speed card": "速度卡",
    "Turn card": "轉向卡",
    "Trip bar": "行程條",
-   "Dashboard": "儀錶台",
+   "Dashboard": "儀錶板避讓",
    "Adjust card": "調整卡片",
    "No badge": "無徽標",
    "M badge": "M 徽標",
@@ -3940,7 +4064,11 @@ module.exports = [
    "Map mode": "地圖模式",
    "HUD mode": "HUD 模式",
    "Projection": "投影設定",
-   "Display & diagnostics": "顯示與診斷"
+   "Display & diagnostics": "顯示與診斷",
+   "Cluster map colours": "儀錶地圖色彩",
+   "Auto": "自動",
+   "Light": "淺色",
+   "Dark": "深色"
   }
  }
 ];

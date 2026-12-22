@@ -137,7 +137,7 @@ function writeWhole(file, data, mode, sync) {
 function readRecord(name) {
     var r = null;
     try { r = JSON.parse(fs.readFileSync(paths(name).record, 'utf8')); } catch (e) { return null; }
-    return r && typeof r === 'object' && (r.v === 1 || r.v === 2 || r.v === 3) ? r : null;
+    return r && typeof r === 'object' && (r.v === 1 || r.v === 2 || r.v === 3 || r.v === 4 || r.v === 5) ? r : null;
 }
 
 /* Whether the record describes the target and its inputs as they are now,
@@ -248,7 +248,7 @@ function makePlan(name, args, timeoutMs, cb) {
          * library applies whole, which no earlier release reads. v 2: a
          * plan made while the coding could not be read, which releases
          * before 0.14.19 must not arm: their readRecord reads v 1 only. */
-        var rec = { v: sum.record === 3 ? 3 : sum.coding === 'unreadable' ? 2 : 1, enabled: true, target: t.target, ino: st1.ino, size: st1.size, mtime: st1.mtime.getTime(), sha256: sum.sha256,
+        var rec = { v: sum.record === 3 || sum.record === 4 || sum.record === 5 ? sum.record : sum.coding === 'unreadable' ? 2 : 1, enabled: true, target: t.target, ino: st1.ino, size: st1.size, mtime: st1.mtime.getTime(), sha256: sum.sha256,
             build: sum.build, version: sum.version, planSha256: sum.planSha256, edits: sum.edits, writes: sum.writes, args: args,
             inputs: inputs, copies: copies, proven: proven, trial: onTrial, at: new Date().toISOString() };
         if (sum.rev) rec.rev = sum.rev;
@@ -455,8 +455,10 @@ function result(name) {
 
 /* A plan's edits ([{name, va, stock, patched}]), redirects ([[from, to]])
  * and build-id, or { err }. */
+var VIEW_FACTS = 30;
+var LAYOUTS_NUMS = 27;
 function parsePlan(text) {
-    var lines = text.split('\n'), edits = [], redirects = [], id = null, ended = false;
+    var lines = text.split('\n'), edits = [], redirects = [], id = null, ended = false, view = null, layouts = null;
     if (lines.pop() !== '' || lines[0] !== 'wocplan 1') return { err: 'not a version 1 plan' };
     for (var i = 1; i < lines.length; i++) {
         var f = lines[i].split(' ');
@@ -464,10 +466,14 @@ function parsePlan(text) {
         if (f[0] === 'build-id' && f.length === 2) id = f[1];
         else if (f[0] === 'edit' && f.length === 5) edits.push({ name: f[1], va: parseInt(f[2], 16), stock: Buffer.from(f[3], 'hex'), patched: Buffer.from(f[4], 'hex') });
         else if (f[0] === 'redirect' && f.length === 3 && f[1][0] === '/' && f[2][0] === '/') redirects.push([f[1], f[2]]);
+        else if (f[0] === 'cp-view' && f.length === 4 + VIEW_FACTS && !view && f[1][0] === '/' && f[2][0] === '/' &&
+                 f.slice(3).every(function (x) { return /^[0-9a-f]+$/.test(x); })) view = { conf: f[1], state: f[2], build: f[3] };
+        else if (f[0] === 'cp-layouts' && f.length === 5 + LAYOUTS_NUMS && !layouts && f.slice(1, 4).every(function (x) { return x[0] === '/'; }) &&
+                 f.slice(4).every(function (x) { return /^[0-9a-f]+$/.test(x); })) layouts = { catalogue: f[1], run: f[2], view: f[3], build: f[4] };
         else if (f[0] === 'end' && f.length === 2 && Number(f[1]) === edits.length) ended = true;
         else return { err: 'bad line ' + (i + 1) };
     }
-    return ended && id && edits.length ? { id: id, edits: edits, redirects: redirects } : { err: 'cut short' };
+    return ended && id && edits.length ? { id: id, edits: edits, redirects: redirects, view: view, layouts: layouts } : { err: 'cut short' };
 }
 
 /* Parses `systemctl show` properties for one unit into run identity and state. */
