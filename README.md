@@ -1,4 +1,4 @@
-# 流光投屏 · AuraMap（BMW iDrive 7 仪表 & HUD 地图投屏增强版）
+# 苞米仪表（BMW iDrive 7 仪表 & HUD 地图投屏增强版）
 
 > **安全第一 · 性能优先 · 拒绝重复占用资源**
 
@@ -33,11 +33,11 @@
 
 ## 📦 下载与安装
 
-前往本仓库 **[Releases (`v2.0.91`)](https://github.com/daiyixiao/auramap-idrive/releases/tag/v2.0.91)** 下载以下三个组件包，通过 `mgu-deploy` 或商店安装：
+前往本仓库 **[Releases (`v2.1.1`)](https://github.com/daiyixiao/auramap-idrive/releases/tag/v2.1.1)** 下载以下三个组件包，通过 `mgu-deploy` 或商店安装：
 
-- `cluster-render@2.0.91.tgz`：GPU 合成与 `1632x608` 字典压缩渲染核心
-- `waze-on-cluster@2.0.91.tgz`：解码、几何裁剪、`30 fps` 补丁、转向/行程/BC 卡片服务
-- `robertn_waze_cluster@2.0.91.src.tgz`：车机端「流光投屏」双模式中文菜单与控制前端
+- `cluster-render@2.1.1.tgz`：GPU 合成与 `1632x608` 字典压缩渲染核心（含 ID7 全屏内弧轮廓）
+- `waze-on-cluster@2.1.1.tgz`：解码、几何裁剪、`30 fps` 补丁、多布局/暗黑模式、转向/行程/BC 卡片服务
+- `robertn_waze_cluster@2.1.1.src.tgz`：车机端「苞米仪表」双模式中文菜单与控制前端
 
 ---
 
@@ -47,7 +47,7 @@
 |---|---|
 | [`native/cluster-render`](native/cluster-render) | 仪表盘与 HUD 的 GPU 合成器及字典压缩渲染服务 |
 | [`native/waze-on-cluster`](native/waze-on-cluster) | CarPlay / AA 视频解码、视角裁剪、转向/行程/BC 卡片与控制服务 |
-| [`apps/robertn_waze_cluster`](apps/robertn_waze_cluster) | iDrive RHMI 应用前端（「流光投屏」菜单、模式切换、中文本地化） |
+| [`apps/robertn_waze_cluster`](apps/robertn_waze_cluster) | iDrive RHMI 应用前端（「苞米仪表」菜单、模式切换、中文本地化） |
 | [`tools`](tools) | `oap_pack.js`、`build_on_linux.py` 等打包与跨平台构建脚本 |
 
 ```sh

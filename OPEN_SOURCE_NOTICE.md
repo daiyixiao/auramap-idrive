@@ -1,4 +1,4 @@
-# 流光投屏 · AuraMap（BMW 仪表 & HUD 地图投屏增强版）
+# 苞米仪表（BMW 仪表 & HUD 地图投屏增强版）
 
 > **安全第一 · 性能优先 · 拒绝重复占用资源**
 
@@ -34,11 +34,11 @@
 
 ---
 
-## 📦 v2.0.91 发行组件
+## 📦 v2.1.1 发行组件
 
-- `cluster-render@2.0.91.tgz`：GPU 合成与 `1632x608` 字典压缩渲染核心
-- `waze-on-cluster@2.0.91.tgz`：解码、几何裁剪、`30 fps` 补丁、转向/行程/BC 卡片服务
-- `robertn_waze_cluster@2.0.91.src.tgz`：车机端双模式中文菜单与控制前端
+- `cluster-render@2.1.1.tgz`：GPU 合成与 `1632x608` 字典压缩渲染核心
+- `waze-on-cluster@2.1.1.tgz`：解码、几何裁剪、`30 fps` 补丁、转向/行程/BC 卡片服务
+- `robertn_waze_cluster@2.1.1.src.tgz`：车机端双模式中文菜单与控制前端
 
 ---
 

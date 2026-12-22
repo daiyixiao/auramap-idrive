@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 AuraMap contributors
+// Copyright (C) 2026 苞米仪表 contributors
 'use strict';
 /* Minimal zero-edit preload arming for CarPlay ForceKeyframe / ShowUI recovery
  * (libwocpatch.so, PR #403).
