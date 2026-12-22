@@ -961,9 +961,7 @@ void draw_oem_energy_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, co
     const bool has_ev = (d.ev_range_km >= 0 || d.elec_x10 >= 0 || d.hv_soc >= 0 ||
                          d.drive_pct >= 0 || d.recup_pct >= 0);
 
-    /* Unified dark frosted glass card + subtle cyan glow so daytime bright maps never wash out text. */
-    draw_bc_glass_card(rgba, w, h, f, 62, 122, 304, 298);
-    rgba_radial_glow(rgba, w, h, (double)f.X(214), (double)f.Y(258), (double)f.L(140), 56, 178, 246, 22);
+    /* No background card/glow: draw the consumption gauge directly over the right dial. */
 
     const double scale_max = has_ev ? 60.0 : 30.0;
     double avg_val = -1.0;
