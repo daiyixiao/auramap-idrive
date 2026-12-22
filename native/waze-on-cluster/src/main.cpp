@@ -790,11 +790,11 @@ int serve(Config cfg)
     feed.set_pod_shift(layout.shift(false), layout.shift(true));
     feed.set_pod_switch(layout.cards);
     const std::string phone_card_path = cfg.str("state_file").empty() ? std::string() : cfg.str("state_file") + ".phone_card";
-    bool phone_turn_card = true;
+    bool phone_turn_card = false;
     {
         std::string saved;
-        if (!phone_card_path.empty() && read_whole_file(phone_card_path, &saved) && saved.find("self") != std::string::npos)
-            phone_turn_card = false;
+        if (!phone_card_path.empty() && read_whole_file(phone_card_path, &saved) && saved.find("phone") != std::string::npos)
+            phone_turn_card = true;
     }
     feed.set_phone_cards(phone_turn_card);
     Layouts layouts(vc.output_width(), vc.output_height(), cfg.str("carplay_group"));
