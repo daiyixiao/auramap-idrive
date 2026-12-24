@@ -12,7 +12,8 @@
     "src/qr.js",
     "src/qrcodegen.js",
     "src/profile_sync.js",
-    "src/speed_source.js"
+    "src/speed_source.js",
+    "src/cam_wake.js"
   ],
   "sdk": [
     "oap-sdk/src/core/OnlineApp.js",

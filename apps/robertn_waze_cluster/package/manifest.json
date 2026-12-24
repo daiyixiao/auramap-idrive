@@ -75,6 +75,22 @@
     "de.bmw.infotainment.personalization.SessionManager": {
       "instances": "*",
       "attributes": "*"
+    },
+    "de.bmw.infotainment.video.cameraproxy.CameraProxy": {
+      "instances": "1",
+      "methods": [
+        "clientAttach",
+        "clientDetach"
+      ]
+    },
+    "de.bmw.infotainment.video.cameraproxy.ICAM2Proxy": {
+      "instances": "1",
+      "attributes": {
+        "currentState": "rs"
+      },
+      "methods": [
+        "changeState"
+      ]
     }
   },
   "services": {

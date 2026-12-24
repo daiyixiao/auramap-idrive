@@ -17,6 +17,7 @@
 'use strict';
 
 var fs = require('fs');
+var net = require('net');
 var path = require('path');
 
 var IFACES = '/etc/oap/someip/someip-interfaces.json';
@@ -39,6 +40,9 @@ var LCA_SVC = 'de.bmw.dass.driverassistanceapplications.LateralCollisionAvoidanc
 var ADV_LCA_SVC = 'de.bmw.dass.driverassistanceapplications.AssistedDrivingViewLateralCollisionAvoidance';
 var DAA_SVC = 'de.bmw.environmentalmodel.DAADataServer';
 var SICHT_SVC = 'de.bmw.infotainment.navigation.sichtabsicht.SichtAbsicht';
+var CAM_SVC = 'de.bmw.infotainment.video.cameraproxy.CameraProxy';
+var ICAM2_SVC = 'de.bmw.infotainment.video.cameraproxy.ICAM2Proxy';
+var CAM34_SOCK = '/run/bimmerhub-cam34/ctl.sock';
 
 var BC_BIT = 0x40;
 var SHORT_PRESS_MAX_MS = 1200;
@@ -1385,9 +1389,48 @@ function main() {
     }
 
     var sichtLogAt = 0, lastBsmL = -1, lastBsmR = -1;
+    var cam34 = createCam34Controller(null);
     var turnTracker = createTurnSignalTracker(function (sig) {
         sm.updateData({ turn_sig: sig }, Date.now());
+        cam34.onTurn(sig);
     }, 1500);
+    if (!probe) {
+        try {
+            var camSchema = pmgSchema(all, CAM_SVC);
+            Promise.resolve(someip.buildProxy(camSchema, '1'))
+                .then(function (p) { return p.init().then(function () { return p; }); })
+                .then(function (p) {
+                    console.log('[bc_feed] CameraProxy ready');
+                    cam34.attachCamProxy(p);
+                }).catch(function (e) {
+                    console.log('[bc_feed] CameraProxy attach failed:', e);
+                });
+        } catch (e) {
+            console.log('[bc_feed] CameraProxy schema err:', e.message);
+        }
+        try {
+            var icamSchema = pmgSchema(all, ICAM2_SVC);
+            Promise.resolve(someip.buildProxy(icamSchema, '1'))
+                .then(function (p) { return p.init().then(function () { return p; }); })
+                .then(function (p) {
+                    console.log('[bc_feed] ICAM2Proxy ready');
+                    cam34.attachProxy(p);
+                    Promise.resolve(p.getValue('currentState', CALL_MS)).then(function (v) {
+                        cam34.onState(v);
+                    }, function () {});
+                    Promise.resolve(p.subscribe({
+                        name: 'currentState',
+                        onReceive: function (v) { cam34.onState(v); }
+                    })).catch(function (e) {
+                        console.log('[bc_feed] ICAM2Proxy sub err:', e);
+                    });
+                }).catch(function (e) {
+                    console.log('[bc_feed] ICAM2Proxy attach failed:', e);
+                });
+        } catch (e) {
+            console.log('[bc_feed] ICAM2Proxy schema err:', e.message);
+        }
+    }
     var tasks = [
         subscribeSvc('Light', LIGHT_SVC, '1',
             ['IndicatorSteeringColumn', 'IndicatorSteeringColumnComplete',
@@ -1695,6 +1738,202 @@ function createTurnSignalTracker(onChange, holdMs) {
         }
     }
     return { feed: feed, current: function () { return cur; } };
+}
+
+/* Safe CameraProxy (clientAttach/clientDetach) + ICAM2Proxy (changeState/currentState)
+ * + bimmerhub-cam34 ctl.sock controller.
+ * On this HU_MGU schema, clientAttach/clientDetach live on CameraProxy (63369) while
+ * changeState/currentState live on ICAM2Proxy (63370). Always yields to factory
+ * reverse / 360 / parking views. */
+function createCam34Controller(initialProxy, initialCamProxy) {
+    var proxy = initialProxy || null;
+    var camProxy = initialCamProxy || null;
+    var icamState = null;
+    var sock = null, hb = null, ready = false, published = false;
+    var owned = false, activeView = 0, desiredView = 0;
+    var cookie = null, attaching = false, detaching = false;
+
+    function normVal(x) {
+        return (x && typeof x === 'object') ? (x.name !== undefined ? x.name : x.value) : x;
+    }
+    function isIdle(st) {
+        if (!st || typeof st !== 'object') return false;
+        var a = normVal(st.application);
+        var m = normVal(st.mode);
+        if (a === 'DR_STANDBY' || a === 50 || a === '50') return true;
+        if ((a === 'OFF' || a === 0 || a === '0') &&
+            (m === 'MODE_MOSAIK' || m === 50 || m === 'AUTOMATIC_CAMERA' || m === 0 || m === 'BIRDSEYE_VIEW' || m === 3))
+            return true;
+        return false;
+    }
+    function callOn(p, method, args, timeoutMs) {
+        if (!p) return Promise.reject(new Error('proxy unavailable for ' + method));
+        try {
+            var r = typeof p.callMethod === 'function'
+                ? p.callMethod(method, args, timeoutMs || CALL_MS)
+                : (typeof p[method] === 'function'
+                    ? p[method](args)
+                    : (typeof p.call === 'function' ? p.call(method, args) : Promise.reject(new Error('no callMethod'))));
+            return Promise.resolve(r);
+        } catch (e) {
+            return Promise.reject(e);
+        }
+    }
+    function sendIcam(appName, view, c) {
+        if (!proxy || typeof c !== 'number') return;
+        var args = {
+            cookie: c >>> 0,
+            desiredState: { application: appName, mode: 'MODE_MOSAIK', perspective: view }
+        };
+        callOn(proxy, 'changeState', args, 6500).then(function (res) {
+            console.log('[bc_feed] cam34 changeState ' + appName + ' view=' + view + ' ok:', JSON.stringify(res));
+        }, function (e) {
+            console.log('[bc_feed] cam34 ICAM err:', e && e.message || e);
+        });
+    }
+    function detachCookie(c, reason) {
+        if (typeof c !== 'number' || detaching) return;
+        var dp = camProxy || proxy;
+        detaching = true;
+        console.log('[bc_feed] cam34 clientDetach cookie=' + c + ' (' + reason + ')');
+        callOn(dp, 'clientDetach', { cookie: c >>> 0 }, 4000).then(function () {
+            detaching = false;
+            console.log('[bc_feed] cam34 clientDetach ok');
+        }, function (e) {
+            detaching = false;
+            console.log('[bc_feed] cam34 clientDetach err:', e && e.message || e);
+        });
+    }
+    function ensureAttachAndStart(view) {
+        owned = true;
+        activeView = view;
+        openSock(view);
+        if (cookie !== null) {
+            console.log('[bc_feed] cam34 request DR_ACTIVE view=' + view + ' cookie=' + cookie);
+            sendIcam('DR_ACTIVE', view, cookie);
+            return;
+        }
+        if (attaching) return;
+        var ap = camProxy || proxy;
+        if (!ap) return;
+        attaching = true;
+        console.log('[bc_feed] cam34 clientAttach CLIENT_INDIRECT...');
+        callOn(ap, 'clientAttach', { type: 'CLIENT_INDIRECT' }, 6000).then(function (r) {
+            attaching = false;
+            var c = (r && typeof r === 'object') ? r.cookie : r;
+            if (typeof c !== 'number' || !isFinite(c) || Math.floor(c) !== c || c < 0 || c > 0xffffffff) {
+                console.log('[bc_feed] cam34 clientAttach bad cookie:', JSON.stringify(r));
+                return;
+            }
+            console.log('[bc_feed] cam34 clientAttach ok cookie=' + c);
+            if (!desiredView || (icamState && !isIdle(icamState))) {
+                detachCookie(c, !desiredView ? 'cancelled-during-attach' : 'not-idle-after-attach');
+                return;
+            }
+            cookie = c;
+            owned = true;
+            activeView = desiredView;
+            openSock(activeView);
+            console.log('[bc_feed] cam34 request DR_ACTIVE view=' + activeView + ' cookie=' + cookie);
+            sendIcam('DR_ACTIVE', activeView, cookie);
+        }, function (e) {
+            attaching = false;
+            console.log('[bc_feed] cam34 clientAttach err:', e && e.message || e);
+        });
+    }
+    function closeSock() {
+        if (hb) { clearInterval(hb); hb = null; }
+        ready = false; published = false;
+        if (sock) {
+            var s = sock; sock = null;
+            try { s.end('S'); } catch (e) {}
+            try { s.destroy(); } catch (e) {}
+        }
+    }
+    function openSock(view) {
+        closeSock();
+        var hello = view === 3 ? 'a' : 'd'; /* 'a'=left 544x408 @15fps, 'd'=right 544x408 @15fps */
+        var s = sock = net.createConnection(CAM34_SOCK);
+        s.on('connect', function () {
+            if (sock === s) {
+                try { s.write(hello); } catch (e) {}
+            }
+        });
+        s.on('data', function (buf) {
+            if (sock !== s) return;
+            var txt = buf.toString();
+            if (!ready && (txt.indexOf(hello) >= 0 || txt.indexOf('R') >= 0)) {
+                ready = true;
+                try { s.write('P'); published = true; } catch (e) {}
+                hb = setInterval(function () {
+                    if (sock === s && s.writable) {
+                        try { s.write('H'); } catch (e) {}
+                    }
+                }, 400);
+                console.log('[bc_feed] cam34 publishing view=' + view + ' (' + hello + ')');
+            }
+        });
+        s.on('error', function (e) {
+            if (sock === s) {
+                console.log('[bc_feed] cam34 sock err:', e.message);
+                closeSock();
+            }
+        });
+        s.on('close', function () {
+            if (sock === s) closeSock();
+        });
+    }
+    function stop(sendStandby) {
+        var prevView = activeView;
+        var wasOwned = owned;
+        var prevCookie = cookie;
+        desiredView = 0;
+        owned = false;
+        activeView = 0;
+        cookie = null;
+        closeSock();
+        if (sendStandby && wasOwned && prevView && prevCookie !== null) {
+            console.log('[bc_feed] cam34 standby view=' + prevView);
+            sendIcam('DR_STANDBY', prevView, prevCookie);
+            setTimeout(function () { detachCookie(prevCookie, 'stop'); }, 200);
+        } else if (prevCookie !== null) {
+            detachCookie(prevCookie, sendStandby ? 'stop' : 'yield');
+        }
+    }
+    function onTurn(sig) {
+        if (sig !== 1 && sig !== 2) {
+            desiredView = 0;
+            if (owned || sock || cookie !== null) stop(true);
+            return;
+        }
+        var view = sig === 1 ? 3 : 4;
+        desiredView = view;
+        if (owned && activeView === view && sock) return;
+        if (!proxy) return;
+        if (!owned && !isIdle(icamState)) {
+            console.log('[bc_feed] cam34 skip: ICAM not idle');
+            return;
+        }
+        ensureAttachAndStart(view);
+    }
+    function onState(st) {
+        icamState = st;
+        if (!owned || !st) return;
+        var a = normVal(st.application);
+        if (a !== 'DR_ACTIVE' && a !== 51 && a !== '51' &&
+            a !== 'DR_STANDBY' && a !== 50 && a !== '50' &&
+            a !== 'OFF' && a !== 0 && a !== '0') {
+            console.log('[bc_feed] cam34 yield to OEM camera:', a);
+            stop(false);
+        }
+    }
+    return {
+        attachProxy: function (p) { proxy = p; },
+        attachCamProxy: function (p) { camProxy = p; },
+        onTurn: onTurn,
+        onState: onState,
+        stop: stop
+    };
 }
 
 if (require.main === module) {
