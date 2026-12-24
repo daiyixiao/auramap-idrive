@@ -192,7 +192,9 @@ class WazeClusterApp extends OnlineApp {
         /* The speed pod is fed whether or not a page is visible: the shared
          * file keeps the reading going after _setVisible closes the sockets. */
         this._speed = speedSource.watch(someipBuilders, this._control, logger);
-        this._camWake = camWake.watch(someipBuilders, logger);
+        this._camWake = camWake.watch(someipBuilders, logger, {
+            isEnabled: () => this._control.hudSideCamShown() !== false,
+        });
         if (!this.rhmiApplication) {
             logger.info('no RhmiApplication for this start reason; initializing without a screen');
             return this.initialized();

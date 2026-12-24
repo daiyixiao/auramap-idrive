@@ -18,6 +18,7 @@ const INSTANCE = '1';
 const BC_PATH = '/dev/shm/waze-on-cluster-bc';
 const STATUS_PATH = '/dev/shm/waze-on-cluster-camwake';
 const POLL_MS = 150;
+const RETRY_MS = 1000;
 
 function normVal(x) {
     return (x && typeof x === 'object') ? (x.name !== undefined ? x.name : x.value) : x;
@@ -58,7 +59,8 @@ function callProxy(p, method, args, timeoutMs) {
     return Promise.reject(new Error(`no callMethod for ${method}`));
 }
 
-function watch(someipBuilders, log) {
+function watch(someipBuilders, log, opts) {
+    const isEnabled = (opts && typeof opts.isEnabled === 'function') ? opts.isEnabled : () => true;
     let camProxy = null;
     let icamProxy = null;
     let camAvail = false;
@@ -71,6 +73,8 @@ function watch(someipBuilders, log) {
     let activeView = 0;
     let desiredView = 0;
     let lastSig = 0;
+    let nextRetryAt = 0;
+    let lastWarnKey = '';
     let stopped = false;
     let timer = null;
 
@@ -84,7 +88,7 @@ function watch(someipBuilders, log) {
             desiredState: { application: appName, mode: 'MODE_MOSAIK', perspective: view },
         };
         callProxy(icamProxy, 'changeState', args, 6500).then(
-            () => info(`changeState ${appName} view=${view} cookie=${c} ok`),
+            (res) => info(`changeState ${appName} view=${view} cookie=${c} ok res=${JSON.stringify(res)}`),
             (e) => warn(`changeState ${appName} err: ${e && e.message || e}`)
         );
     }
@@ -162,26 +166,52 @@ function watch(someipBuilders, log) {
         }
     }
 
+    function warnOnce(key, msg) {
+        if (lastWarnKey !== key) {
+            lastWarnKey = key;
+            warn(msg);
+        }
+    }
+
     function tick() {
         if (stopped) return;
+        const enabled = isEnabled();
+        if (!enabled) {
+            lastSig = 0;
+            lastWarnKey = '';
+            if (owned || cookie !== null || desiredView) stopSession(true, 'disabled');
+            return;
+        }
         const sig = readTurnSig();
-        if (sig === lastSig) return;
+        const changed = sig !== lastSig;
         lastSig = sig;
         if (sig !== 1 && sig !== 2) {
+            nextRetryAt = 0;
+            lastWarnKey = '';
             if (owned || cookie !== null || desiredView) stopSession(true, 'turn-off');
             return;
         }
         const view = sig === 1 ? 3 : 4;
         desiredView = view;
-        if (owned && activeView === view) return;
+        if (owned && activeView === view) {
+            lastWarnKey = '';
+            return;
+        }
+        if (attaching) return;
+        const now = Date.now();
+        if (!changed && now < nextRetryAt) return;
         if (!camAvail || !icamAvail) {
-            warn(`skip view=${view}: camAvail=${camAvail} icamAvail=${icamAvail}`);
+            nextRetryAt = now + RETRY_MS;
+            warnOnce(`unavail:${view}:${camAvail}:${icamAvail}`, `skip view=${view}: camAvail=${camAvail} icamAvail=${icamAvail}`);
             return;
         }
         if (!owned && icamState && !isIdle(icamState)) {
-            warn(`skip view=${view}: ICAM not idle (${JSON.stringify(icamState)})`);
+            nextRetryAt = now + RETRY_MS;
+            warnOnce(`busy:${view}`, `skip view=${view}: ICAM not idle (${JSON.stringify(icamState)})`);
             return;
         }
+        lastWarnKey = '';
+        nextRetryAt = now + RETRY_MS;
         ensureStart(view);
     }
 

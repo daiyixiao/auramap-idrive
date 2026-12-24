@@ -43,6 +43,7 @@ var SICHT_SVC = 'de.bmw.infotainment.navigation.sichtabsicht.SichtAbsicht';
 var CAM_SVC = 'de.bmw.infotainment.video.cameraproxy.CameraProxy';
 var ICAM2_SVC = 'de.bmw.infotainment.video.cameraproxy.ICAM2Proxy';
 var CAM34_SOCK = '/run/bimmerhub-cam34/ctl.sock';
+var CAMWAKE_STATUS = '/dev/shm/waze-on-cluster-camwake';
 
 var BC_BIT = 0x40;
 var SHORT_PRESS_MAX_MS = 1200;
@@ -95,7 +96,8 @@ function createStateMachine(initialPage, onEmit) {
         dur_s: -1,
         cover_rev: 0,
         bsm_left: 0,
-        bsm_right: 0
+        bsm_right: 0,
+        turn_sig: 0
     };
     var pressedAt = 0;
     var lastEmitAt = 0;
@@ -132,7 +134,8 @@ function createStateMachine(initialPage, onEmit) {
             dur_s: state.dur_s,
             cover_rev: state.cover_rev,
             bsm_left: state.bsm_left,
-            bsm_right: state.bsm_right
+            bsm_right: state.bsm_right,
+            turn_sig: state.turn_sig
         };
     }
 
@@ -1804,11 +1807,31 @@ function createCam34Controller(initialProxy, initialCamProxy) {
             console.log('[bc_feed] cam34 clientDetach err:', e && e.message || e);
         });
     }
+    function camWakeActive() {
+        if (process.env.WOC_BC_CAM34_WAKE === '1') return false;
+        try {
+            var txt = fs.readFileSync(CAMWAKE_STATUS, 'utf8').trim();
+            if (!txt) return false;
+            if (/^\S+\s+WARN\s+(CameraProxy|ICAM2Proxy)\s+unavailable\b/i.test(txt)) return false;
+            return true;
+        } catch (e) {
+            return false;
+        }
+    }
     function ensureAttachAndStart(view) {
-        owned = true;
-        activeView = view;
-        openSock(view);
+        if (camWakeActive()) {
+            /* OAP cam_wake owns CameraProxy/ICAM2Proxy; bc_feed only manages ctl.sock. */
+            if (!sock || activeView !== view) {
+                activeView = view;
+                console.log('[bc_feed] cam34 ctl.sock delegated to cam_wake (view=' + view + ')');
+                openSock(view);
+            }
+            return;
+        }
         if (cookie !== null) {
+            owned = true;
+            activeView = view;
+            openSock(view);
             console.log('[bc_feed] cam34 request DR_ACTIVE view=' + view + ' cookie=' + cookie);
             sendIcam('DR_ACTIVE', view, cookie);
             return;
@@ -1908,9 +1931,14 @@ function createCam34Controller(initialProxy, initialCamProxy) {
         }
         var view = sig === 1 ? 3 : 4;
         desiredView = view;
+        if (camWakeActive()) {
+            if (activeView === view && sock) return;
+            ensureAttachAndStart(view);
+            return;
+        }
         if (owned && activeView === view && sock) return;
         if (!proxy) return;
-        if (!owned && !isIdle(icamState)) {
+        if (!owned && icamState && !isIdle(icamState)) {
             console.log('[bc_feed] cam34 skip: ICAM not idle');
             return;
         }
