@@ -79,6 +79,7 @@ const HEAD_GENERAL_NAME = 'wocHeadGeneral';
 const HEAD_HUD_NAME = 'wocHeadHud';
 const HUD_NAME = 'wocHud';
 const HUD_KEEP_NAME = 'wocHudKeep';
+const HUD_SIDE_CAM_NAME = 'wocHudSideCam';
 const SHOW_ON_NAME = 'wocShowOn';
 const PROFILE_NAME = 'wocProfile';
 const HUD_SIZE_NAME = 'wocHudSize';
@@ -243,7 +244,7 @@ class WazeClusterApp extends OnlineApp {
             return Promise.reject(new Error(`uiDescription lacks one of ${STATE_NAME}, ${CARDS_STATE}, ${HUD_STATE}, ${LOGS_STATE}`));
         }
         const names = [STATUS_NAME, RESTART_STATUS_NAME, WIFI_NAME, WIFI_HINT_NAME, RESTART_NAME, GUIDE_NAME,
-            HEAD_GENERAL_NAME, HEAD_HUD_NAME, HEAD_CARPLAY_NAME, SHOW_ON_NAME, PROFILE_NAME, HUD_NAME, HUD_KEEP_NAME, HUD_SIZE_NAME, HUD_POS_NAME,
+            HEAD_GENERAL_NAME, HEAD_HUD_NAME, HEAD_CARPLAY_NAME, SHOW_ON_NAME, PROFILE_NAME, HUD_NAME, HUD_KEEP_NAME, HUD_SIDE_CAM_NAME, HUD_SIZE_NAME, HUD_POS_NAME,
             HEAD_FULLVIEW_NAME, FULLVIEW_CAR_NAME, HEAD_CARDS_NAME, CARD_PRESET_NAME, CARD_WHICH_NAME, CARD_AT_NAME,
             CARD_RESET_NAME]
             .concat(Object.values(HUD_MOVE_NAMES),
@@ -269,6 +270,11 @@ class WazeClusterApp extends OnlineApp {
             /* as for the turn box: the render's answer decides the tick */
             delete this._written[`selected:${HUD_KEEP_NAME}`];
             this._control.toggleHudKeep();
+            this._render();
+        });
+        this._bind(HUD_SIDE_CAM_NAME, () => {
+            delete this._written[`selected:${HUD_SIDE_CAM_NAME}`];
+            this._control.toggleHudSideCam();
             this._render();
         });
         this._bind(PROFILE_NAME, () => {
@@ -677,6 +683,9 @@ class WazeClusterApp extends OnlineApp {
         this._write(HUD_KEEP_NAME, t("Keep HUD map over BMW's pop-ups"));
         this._setSelected(HUD_KEEP_NAME, c.hudKeepShown() === true);
         this._setEnabled(HUD_KEEP_NAME, c.canKeepHud());
+        this._write(HUD_SIDE_CAM_NAME, t("Turn-signal blind-spot camera on HUD"));
+        this._setSelected(HUD_SIDE_CAM_NAME, c.hudSideCamShown() === true);
+        this._setEnabled(HUD_SIDE_CAM_NAME, c.canToggleHudSideCam());
         /* the size slider and the place buttons: greyed while the HUD is off
          * or disabled (the HMI greys no label) */
         const adjust = c.canChangeHudSize();

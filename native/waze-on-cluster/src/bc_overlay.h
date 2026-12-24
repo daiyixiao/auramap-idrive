@@ -66,6 +66,13 @@ struct BcData {
     int dur_s = -1;
     int cover_rev = 0;
 
+    /* Exterior mirror blind-spot / LCW warning: 0=off, 1=steady, 2=acute */
+    int bsm_left = 0;
+    int bsm_right = 0;
+
+    /* Logical turn signal from de.bmw.body.Light: 0=off, 1=left, 2=right */
+    int turn_sig = 0;
+
     bool same(const BcData &o) const;
 };
 

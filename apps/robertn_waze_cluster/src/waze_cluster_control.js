@@ -745,6 +745,21 @@ class WazeClusterControl extends EventEmitter {
         }
     }
 
+    /* ---- turn-signal blind-spot side camera on HUD ---- */
+    hudSideCamShown() {
+        const v = this.renderStatus && this.renderStatus.hud_side_cam;
+        return v === 0 || v === 1 ? v === 1 : null;
+    }
+    canToggleHudSideCam() {
+        return this.hudSideCamShown() !== null;
+    }
+    toggleHudSideCam() {
+        if (this.canToggleHudSideCam()) {
+            const on = !this.hudSideCamShown();
+            this.render.send({ cmd: 'hud', hud_side_cam: on ? '1' : '0' });
+        }
+    }
+
     hudPositionText() {
         const at = this.hudOffset();
         if (!at) {

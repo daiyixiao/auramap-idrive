@@ -35,6 +35,10 @@ var CDS2_SVC = 'de.bmw.infotainment.vehicle.CDS2';
 var VEH2_SVC = 'de.bmw.infotainment.vehicle.Vehicle2';
 var FES_SVC = 'de.bmw.infotainment.drivingexcitement.FES';
 var CLIMATE2_SVC = 'de.bmw.infotainment.climate.Climate2';
+var LCA_SVC = 'de.bmw.dass.driverassistanceapplications.LateralCollisionAvoidance';
+var ADV_LCA_SVC = 'de.bmw.dass.driverassistanceapplications.AssistedDrivingViewLateralCollisionAvoidance';
+var DAA_SVC = 'de.bmw.environmentalmodel.DAADataServer';
+var SICHT_SVC = 'de.bmw.infotainment.navigation.sichtabsicht.SichtAbsicht';
 
 var BC_BIT = 0x40;
 var SHORT_PRESS_MAX_MS = 1200;
@@ -85,7 +89,9 @@ function createStateMachine(initialPage, onEmit) {
         artist: '',
         pos_s: -1,
         dur_s: -1,
-        cover_rev: 0
+        cover_rev: 0,
+        bsm_left: 0,
+        bsm_right: 0
     };
     var pressedAt = 0;
     var lastEmitAt = 0;
@@ -120,7 +126,9 @@ function createStateMachine(initialPage, onEmit) {
             artist: state.artist,
             pos_s: state.pos_s,
             dur_s: state.dur_s,
-            cover_rev: state.cover_rev
+            cover_rev: state.cover_rev,
+            bsm_left: state.bsm_left,
+            bsm_right: state.bsm_right
         };
     }
 
@@ -328,6 +336,157 @@ function parseKombi(field, v) {
     return Object.keys(patch).length ? patch : null;
 }
 
+function parseDaaBlindSpot(v, speedKmh) {
+    if (!v || typeof v !== 'object') return null;
+    if (typeof speedKmh === 'number' && speedKmh < 15) {
+        return { bsm_left: 0, bsm_right: 0, near: [] };
+    }
+    var pos = v.objectPosition;
+    if (!pos || !Array.isArray(pos.objectPositionInfo)) return null;
+    var n = finiteNum(pos.numberOfObjects) ? Math.min(pos.numberOfObjects, pos.objectPositionInfo.length) : pos.objectPositionInfo.length;
+    var left = 0, right = 0, near = [];
+    for (var i = 0; i < n; i++) {
+        var o = pos.objectPositionInfo[i];
+        if (!o || (finiteNum(o.objectPositionInfoInvalidFlags) && o.objectPositionInfoInvalidFlags !== 0))
+            continue;
+        var px = o.positionX, py = o.positionY;
+        if (!finiteNum(px) || !finiteNum(py)) continue;
+        if (Math.abs(px) < 15 && Math.abs(py) < 8 && near.length < 4)
+            near.push(px.toFixed(1) + ',' + py.toFixed(1));
+        if (px >= -8.0 && px <= 2.5) {
+            if (py >= 1.8 && py <= 4.8) left = 1;
+            else if (py <= -1.8 && py >= -4.8) right = 1;
+        }
+    }
+    return { bsm_left: left, bsm_right: right, near: near };
+}
+
+function parseSichtAbsichtBlindSpot(v, speedKmh) {
+    var sc = (v && v.scene) ? v.scene : v;
+    if (!sc || typeof sc !== 'object') return null;
+    var ego = sc.egoVehicle;
+    var spd = (ego && finiteNum(ego.absoluteVelocityX)) ? Math.abs(ego.absoluteVelocityX) * 3.6 : speedKmh;
+    var left = 0, right = 0, near = [];
+    var lsa = ego && ego.lsaState;
+    if (lsa && typeof lsa === 'object') {
+        var dl = lsa.laneMarkingDisplayLeft;
+        var dr = lsa.laneMarkingDisplayRight;
+        if (dl === 'VISIBLE_WARNING_LANE_CHANGE' || dl === 3) left = 2;
+        else if (dl === 'VISIBLE_WARNING_LANE_DEPARTURE' || dl === 4) left = 1;
+        if (dr === 'VISIBLE_WARNING_LANE_CHANGE' || dr === 3) right = 2;
+        else if (dr === 'VISIBLE_WARNING_LANE_DEPARTURE' || dr === 4) right = 1;
+    }
+    if ((typeof spd !== 'number' || spd >= 15) && Array.isArray(sc.detectedObjects)) {
+        for (var i = 0; i < sc.detectedObjects.length; i++) {
+            var o = sc.detectedObjects[i];
+            if (!o || o.classification === 'UNKNOWN' || o.classification === 255) continue;
+            var px = o.positionX, py = o.positionY;
+            if (!finiteNum(px) || !finiteNum(py)) continue;
+            if (Math.abs(px) < 15 && Math.abs(py) < 8 && near.length < 4)
+                near.push(px.toFixed(1) + ',' + py.toFixed(1));
+            if (px >= -10.0 && px <= 3.5) {
+                var warn = (o.highlighting === 'WARNING' || o.highlighting === 2) ? 2 : 1;
+                if (py >= 1.5 && py <= 5.2 && warn > left) left = warn;
+                else if (py <= -1.5 && py >= -5.2 && warn > right) right = warn;
+            }
+        }
+    }
+    return { bsm_left: left, bsm_right: right, near: near, spd: spd };
+}
+
+function parseBsmLevel(raw) {
+    if (typeof raw === 'number' && isFinite(raw)) {
+        if (raw === 1) return 1;
+        if (raw === 2 || raw === 3) return 2;
+        if (raw === 0) return 0;
+        return null;
+    }
+    if (typeof raw === 'string') {
+        if (/ACUTE_WARNING/i.test(raw)) return 2;
+        if (/^WARNING_/i.test(raw)) return 1;
+        if (/^NO_WARNING_/i.test(raw)) return 0;
+    }
+    return null;
+}
+
+function parseBsm(field, v) {
+    if (!v || typeof v !== 'object') return null;
+    var patch = {};
+    if (field === 'requestWarningSteeringWheelExteriorMirror') {
+        var lh = parseBsmLevel(v.requestExteriorMirrorDisplayWarningLeftHand);
+        var rh = parseBsmLevel(v.requestExteriorMirrorDisplayWarningRightHand);
+        if (lh !== null) patch.bsm_left = lh;
+        if (rh !== null) patch.bsm_right = rh;
+    } else if (field === 'assistedDrivingViewLcaInput') {
+        var lcw = v.statusLaneChangeWarning;
+        if (lcw && typeof lcw === 'object') {
+            var lw = parseBsmLevel(lcw.statusLaneChangeWarningLeft);
+            var rw = parseBsmLevel(lcw.statusLaneChangeWarningRight);
+            if (lw !== null) patch.bsm_left = lw;
+            if (rw !== null) patch.bsm_right = rw;
+        }
+    }
+    return Object.keys(patch).length ? patch : null;
+}
+
+function parseDaaBlindSpot(v, speedKmh) {
+    if (!v || typeof v !== 'object') return null;
+    if (typeof speedKmh === 'number' && speedKmh < 15) {
+        return { bsm_left: 0, bsm_right: 0, near: [] };
+    }
+    var pos = v.objectPosition;
+    if (!pos || !Array.isArray(pos.objectPositionInfo)) return null;
+    var n = finiteNum(pos.numberOfObjects) ? Math.min(pos.numberOfObjects, pos.objectPositionInfo.length) : pos.objectPositionInfo.length;
+    var left = 0, right = 0, near = [];
+    for (var i = 0; i < n; i++) {
+        var o = pos.objectPositionInfo[i];
+        if (!o || (finiteNum(o.objectPositionInfoInvalidFlags) && o.objectPositionInfoInvalidFlags !== 0))
+            continue;
+        var px = o.positionX, py = o.positionY;
+        if (!finiteNum(px) || !finiteNum(py)) continue;
+        if (Math.abs(px) < 15 && Math.abs(py) < 8 && near.length < 4)
+            near.push(px.toFixed(1) + ',' + py.toFixed(1));
+        if (px >= -8.0 && px <= 2.5) {
+            if (py >= 1.8 && py <= 4.8) left = 1;
+            else if (py <= -1.8 && py >= -4.8) right = 1;
+        }
+    }
+    return { bsm_left: left, bsm_right: right, near: near };
+}
+
+function parseSichtAbsichtBlindSpot(v, speedKmh) {
+    var sc = (v && v.scene) ? v.scene : v;
+    if (!sc || typeof sc !== 'object') return null;
+    var ego = sc.egoVehicle;
+    var spd = (ego && finiteNum(ego.absoluteVelocityX)) ? Math.abs(ego.absoluteVelocityX) * 3.6 : speedKmh;
+    var left = 0, right = 0, near = [];
+    var lsa = ego && ego.lsaState;
+    if (lsa && typeof lsa === 'object') {
+        var dl = lsa.laneMarkingDisplayLeft;
+        var dr = lsa.laneMarkingDisplayRight;
+        if (dl === 'VISIBLE_WARNING_LANE_CHANGE' || dl === 3) left = 2;
+        else if (dl === 'VISIBLE_WARNING_LANE_DEPARTURE' || dl === 4) left = 1;
+        if (dr === 'VISIBLE_WARNING_LANE_CHANGE' || dr === 3) right = 2;
+        else if (dr === 'VISIBLE_WARNING_LANE_DEPARTURE' || dr === 4) right = 1;
+    }
+    if ((typeof spd !== 'number' || spd >= 15) && Array.isArray(sc.detectedObjects)) {
+        for (var i = 0; i < sc.detectedObjects.length; i++) {
+            var o = sc.detectedObjects[i];
+            if (!o || o.classification === 'UNKNOWN' || o.classification === 255) continue;
+            var px = o.positionX, py = o.positionY;
+            if (!finiteNum(px) || !finiteNum(py)) continue;
+            if (Math.abs(px) < 15 && Math.abs(py) < 8 && near.length < 4)
+                near.push(px.toFixed(1) + ',' + py.toFixed(1));
+            if (px >= -10.0 && px <= 3.5) {
+                var warn = (o.highlighting === 'WARNING' || o.highlighting === 2) ? 2 : 1;
+                if (py >= 1.5 && py <= 5.2 && warn > left) left = warn;
+                else if (py <= -1.5 && py >= -5.2 && warn > right) right = warn;
+            }
+        }
+    }
+    return { bsm_left: left, bsm_right: right, near: near, spd: spd };
+}
+
 function parseEnergy(field, v) {
     if (!v || typeof v !== 'object') return null;
     var patch = {};
@@ -372,6 +531,157 @@ function parseEnergy(field, v) {
             patch.soc12 = Math.round(s12);
     }
     return Object.keys(patch).length ? patch : null;
+}
+
+function parseDaaBlindSpot(v, speedKmh) {
+    if (!v || typeof v !== 'object') return null;
+    if (typeof speedKmh === 'number' && speedKmh < 15) {
+        return { bsm_left: 0, bsm_right: 0, near: [] };
+    }
+    var pos = v.objectPosition;
+    if (!pos || !Array.isArray(pos.objectPositionInfo)) return null;
+    var n = finiteNum(pos.numberOfObjects) ? Math.min(pos.numberOfObjects, pos.objectPositionInfo.length) : pos.objectPositionInfo.length;
+    var left = 0, right = 0, near = [];
+    for (var i = 0; i < n; i++) {
+        var o = pos.objectPositionInfo[i];
+        if (!o || (finiteNum(o.objectPositionInfoInvalidFlags) && o.objectPositionInfoInvalidFlags !== 0))
+            continue;
+        var px = o.positionX, py = o.positionY;
+        if (!finiteNum(px) || !finiteNum(py)) continue;
+        if (Math.abs(px) < 15 && Math.abs(py) < 8 && near.length < 4)
+            near.push(px.toFixed(1) + ',' + py.toFixed(1));
+        if (px >= -8.0 && px <= 2.5) {
+            if (py >= 1.8 && py <= 4.8) left = 1;
+            else if (py <= -1.8 && py >= -4.8) right = 1;
+        }
+    }
+    return { bsm_left: left, bsm_right: right, near: near };
+}
+
+function parseSichtAbsichtBlindSpot(v, speedKmh) {
+    var sc = (v && v.scene) ? v.scene : v;
+    if (!sc || typeof sc !== 'object') return null;
+    var ego = sc.egoVehicle;
+    var spd = (ego && finiteNum(ego.absoluteVelocityX)) ? Math.abs(ego.absoluteVelocityX) * 3.6 : speedKmh;
+    var left = 0, right = 0, near = [];
+    var lsa = ego && ego.lsaState;
+    if (lsa && typeof lsa === 'object') {
+        var dl = lsa.laneMarkingDisplayLeft;
+        var dr = lsa.laneMarkingDisplayRight;
+        if (dl === 'VISIBLE_WARNING_LANE_CHANGE' || dl === 3) left = 2;
+        else if (dl === 'VISIBLE_WARNING_LANE_DEPARTURE' || dl === 4) left = 1;
+        if (dr === 'VISIBLE_WARNING_LANE_CHANGE' || dr === 3) right = 2;
+        else if (dr === 'VISIBLE_WARNING_LANE_DEPARTURE' || dr === 4) right = 1;
+    }
+    if ((typeof spd !== 'number' || spd >= 15) && Array.isArray(sc.detectedObjects)) {
+        for (var i = 0; i < sc.detectedObjects.length; i++) {
+            var o = sc.detectedObjects[i];
+            if (!o || o.classification === 'UNKNOWN' || o.classification === 255) continue;
+            var px = o.positionX, py = o.positionY;
+            if (!finiteNum(px) || !finiteNum(py)) continue;
+            if (Math.abs(px) < 15 && Math.abs(py) < 8 && near.length < 4)
+                near.push(px.toFixed(1) + ',' + py.toFixed(1));
+            if (px >= -10.0 && px <= 3.5) {
+                var warn = (o.highlighting === 'WARNING' || o.highlighting === 2) ? 2 : 1;
+                if (py >= 1.5 && py <= 5.2 && warn > left) left = warn;
+                else if (py <= -1.5 && py >= -5.2 && warn > right) right = warn;
+            }
+        }
+    }
+    return { bsm_left: left, bsm_right: right, near: near, spd: spd };
+}
+
+function parseBsmLevel(raw) {
+    if (typeof raw === 'number' && isFinite(raw)) {
+        if (raw === 1) return 1;
+        if (raw === 2 || raw === 3) return 2;
+        if (raw === 0) return 0;
+        return null;
+    }
+    if (typeof raw === 'string') {
+        if (/ACUTE_WARNING/i.test(raw)) return 2;
+        if (/^WARNING_/i.test(raw)) return 1;
+        if (/^NO_WARNING_/i.test(raw)) return 0;
+    }
+    return null;
+}
+
+function parseBsm(field, v) {
+    if (!v || typeof v !== 'object') return null;
+    var patch = {};
+    if (field === 'requestWarningSteeringWheelExteriorMirror') {
+        var lh = parseBsmLevel(v.requestExteriorMirrorDisplayWarningLeftHand);
+        var rh = parseBsmLevel(v.requestExteriorMirrorDisplayWarningRightHand);
+        if (lh !== null) patch.bsm_left = lh;
+        if (rh !== null) patch.bsm_right = rh;
+    } else if (field === 'assistedDrivingViewLcaInput') {
+        var lcw = v.statusLaneChangeWarning;
+        if (lcw && typeof lcw === 'object') {
+            var lw = parseBsmLevel(lcw.statusLaneChangeWarningLeft);
+            var rw = parseBsmLevel(lcw.statusLaneChangeWarningRight);
+            if (lw !== null) patch.bsm_left = lw;
+            if (rw !== null) patch.bsm_right = rw;
+        }
+    }
+    return Object.keys(patch).length ? patch : null;
+}
+
+function parseDaaBlindSpot(v, speedKmh) {
+    if (!v || typeof v !== 'object') return null;
+    if (typeof speedKmh === 'number' && speedKmh < 15) {
+        return { bsm_left: 0, bsm_right: 0, near: [] };
+    }
+    var pos = v.objectPosition;
+    if (!pos || !Array.isArray(pos.objectPositionInfo)) return null;
+    var n = finiteNum(pos.numberOfObjects) ? Math.min(pos.numberOfObjects, pos.objectPositionInfo.length) : pos.objectPositionInfo.length;
+    var left = 0, right = 0, near = [];
+    for (var i = 0; i < n; i++) {
+        var o = pos.objectPositionInfo[i];
+        if (!o || (finiteNum(o.objectPositionInfoInvalidFlags) && o.objectPositionInfoInvalidFlags !== 0))
+            continue;
+        var px = o.positionX, py = o.positionY;
+        if (!finiteNum(px) || !finiteNum(py)) continue;
+        if (Math.abs(px) < 15 && Math.abs(py) < 8 && near.length < 4)
+            near.push(px.toFixed(1) + ',' + py.toFixed(1));
+        if (px >= -8.0 && px <= 2.5) {
+            if (py >= 1.8 && py <= 4.8) left = 1;
+            else if (py <= -1.8 && py >= -4.8) right = 1;
+        }
+    }
+    return { bsm_left: left, bsm_right: right, near: near };
+}
+
+function parseSichtAbsichtBlindSpot(v, speedKmh) {
+    var sc = (v && v.scene) ? v.scene : v;
+    if (!sc || typeof sc !== 'object') return null;
+    var ego = sc.egoVehicle;
+    var spd = (ego && finiteNum(ego.absoluteVelocityX)) ? Math.abs(ego.absoluteVelocityX) * 3.6 : speedKmh;
+    var left = 0, right = 0, near = [];
+    var lsa = ego && ego.lsaState;
+    if (lsa && typeof lsa === 'object') {
+        var dl = lsa.laneMarkingDisplayLeft;
+        var dr = lsa.laneMarkingDisplayRight;
+        if (dl === 'VISIBLE_WARNING_LANE_CHANGE' || dl === 3) left = 2;
+        else if (dl === 'VISIBLE_WARNING_LANE_DEPARTURE' || dl === 4) left = 1;
+        if (dr === 'VISIBLE_WARNING_LANE_CHANGE' || dr === 3) right = 2;
+        else if (dr === 'VISIBLE_WARNING_LANE_DEPARTURE' || dr === 4) right = 1;
+    }
+    if ((typeof spd !== 'number' || spd >= 15) && Array.isArray(sc.detectedObjects)) {
+        for (var i = 0; i < sc.detectedObjects.length; i++) {
+            var o = sc.detectedObjects[i];
+            if (!o || o.classification === 'UNKNOWN' || o.classification === 255) continue;
+            var px = o.positionX, py = o.positionY;
+            if (!finiteNum(px) || !finiteNum(py)) continue;
+            if (Math.abs(px) < 15 && Math.abs(py) < 8 && near.length < 4)
+                near.push(px.toFixed(1) + ',' + py.toFixed(1));
+            if (px >= -10.0 && px <= 3.5) {
+                var warn = (o.highlighting === 'WARNING' || o.highlighting === 2) ? 2 : 1;
+                if (py >= 1.5 && py <= 5.2 && warn > left) left = warn;
+                else if (py <= -1.5 && py >= -5.2 && warn > right) right = warn;
+            }
+        }
+    }
+    return { bsm_left: left, bsm_right: right, near: near, spd: spd };
 }
 
 function pickWheelArray(v) {
@@ -450,6 +760,157 @@ function parseTpms(field, v, prevTargets, prevPress) {
     return Object.keys(patch).length ? patch : null;
 }
 
+function parseDaaBlindSpot(v, speedKmh) {
+    if (!v || typeof v !== 'object') return null;
+    if (typeof speedKmh === 'number' && speedKmh < 15) {
+        return { bsm_left: 0, bsm_right: 0, near: [] };
+    }
+    var pos = v.objectPosition;
+    if (!pos || !Array.isArray(pos.objectPositionInfo)) return null;
+    var n = finiteNum(pos.numberOfObjects) ? Math.min(pos.numberOfObjects, pos.objectPositionInfo.length) : pos.objectPositionInfo.length;
+    var left = 0, right = 0, near = [];
+    for (var i = 0; i < n; i++) {
+        var o = pos.objectPositionInfo[i];
+        if (!o || (finiteNum(o.objectPositionInfoInvalidFlags) && o.objectPositionInfoInvalidFlags !== 0))
+            continue;
+        var px = o.positionX, py = o.positionY;
+        if (!finiteNum(px) || !finiteNum(py)) continue;
+        if (Math.abs(px) < 15 && Math.abs(py) < 8 && near.length < 4)
+            near.push(px.toFixed(1) + ',' + py.toFixed(1));
+        if (px >= -8.0 && px <= 2.5) {
+            if (py >= 1.8 && py <= 4.8) left = 1;
+            else if (py <= -1.8 && py >= -4.8) right = 1;
+        }
+    }
+    return { bsm_left: left, bsm_right: right, near: near };
+}
+
+function parseSichtAbsichtBlindSpot(v, speedKmh) {
+    var sc = (v && v.scene) ? v.scene : v;
+    if (!sc || typeof sc !== 'object') return null;
+    var ego = sc.egoVehicle;
+    var spd = (ego && finiteNum(ego.absoluteVelocityX)) ? Math.abs(ego.absoluteVelocityX) * 3.6 : speedKmh;
+    var left = 0, right = 0, near = [];
+    var lsa = ego && ego.lsaState;
+    if (lsa && typeof lsa === 'object') {
+        var dl = lsa.laneMarkingDisplayLeft;
+        var dr = lsa.laneMarkingDisplayRight;
+        if (dl === 'VISIBLE_WARNING_LANE_CHANGE' || dl === 3) left = 2;
+        else if (dl === 'VISIBLE_WARNING_LANE_DEPARTURE' || dl === 4) left = 1;
+        if (dr === 'VISIBLE_WARNING_LANE_CHANGE' || dr === 3) right = 2;
+        else if (dr === 'VISIBLE_WARNING_LANE_DEPARTURE' || dr === 4) right = 1;
+    }
+    if ((typeof spd !== 'number' || spd >= 15) && Array.isArray(sc.detectedObjects)) {
+        for (var i = 0; i < sc.detectedObjects.length; i++) {
+            var o = sc.detectedObjects[i];
+            if (!o || o.classification === 'UNKNOWN' || o.classification === 255) continue;
+            var px = o.positionX, py = o.positionY;
+            if (!finiteNum(px) || !finiteNum(py)) continue;
+            if (Math.abs(px) < 15 && Math.abs(py) < 8 && near.length < 4)
+                near.push(px.toFixed(1) + ',' + py.toFixed(1));
+            if (px >= -10.0 && px <= 3.5) {
+                var warn = (o.highlighting === 'WARNING' || o.highlighting === 2) ? 2 : 1;
+                if (py >= 1.5 && py <= 5.2 && warn > left) left = warn;
+                else if (py <= -1.5 && py >= -5.2 && warn > right) right = warn;
+            }
+        }
+    }
+    return { bsm_left: left, bsm_right: right, near: near, spd: spd };
+}
+
+function parseBsmLevel(raw) {
+    if (typeof raw === 'number' && isFinite(raw)) {
+        if (raw === 1) return 1;
+        if (raw === 2 || raw === 3) return 2;
+        if (raw === 0) return 0;
+        return null;
+    }
+    if (typeof raw === 'string') {
+        if (/ACUTE_WARNING/i.test(raw)) return 2;
+        if (/^WARNING_/i.test(raw)) return 1;
+        if (/^NO_WARNING_/i.test(raw)) return 0;
+    }
+    return null;
+}
+
+function parseBsm(field, v) {
+    if (!v || typeof v !== 'object') return null;
+    var patch = {};
+    if (field === 'requestWarningSteeringWheelExteriorMirror') {
+        var lh = parseBsmLevel(v.requestExteriorMirrorDisplayWarningLeftHand);
+        var rh = parseBsmLevel(v.requestExteriorMirrorDisplayWarningRightHand);
+        if (lh !== null) patch.bsm_left = lh;
+        if (rh !== null) patch.bsm_right = rh;
+    } else if (field === 'assistedDrivingViewLcaInput') {
+        var lcw = v.statusLaneChangeWarning;
+        if (lcw && typeof lcw === 'object') {
+            var lw = parseBsmLevel(lcw.statusLaneChangeWarningLeft);
+            var rw = parseBsmLevel(lcw.statusLaneChangeWarningRight);
+            if (lw !== null) patch.bsm_left = lw;
+            if (rw !== null) patch.bsm_right = rw;
+        }
+    }
+    return Object.keys(patch).length ? patch : null;
+}
+
+function parseDaaBlindSpot(v, speedKmh) {
+    if (!v || typeof v !== 'object') return null;
+    if (typeof speedKmh === 'number' && speedKmh < 15) {
+        return { bsm_left: 0, bsm_right: 0, near: [] };
+    }
+    var pos = v.objectPosition;
+    if (!pos || !Array.isArray(pos.objectPositionInfo)) return null;
+    var n = finiteNum(pos.numberOfObjects) ? Math.min(pos.numberOfObjects, pos.objectPositionInfo.length) : pos.objectPositionInfo.length;
+    var left = 0, right = 0, near = [];
+    for (var i = 0; i < n; i++) {
+        var o = pos.objectPositionInfo[i];
+        if (!o || (finiteNum(o.objectPositionInfoInvalidFlags) && o.objectPositionInfoInvalidFlags !== 0))
+            continue;
+        var px = o.positionX, py = o.positionY;
+        if (!finiteNum(px) || !finiteNum(py)) continue;
+        if (Math.abs(px) < 15 && Math.abs(py) < 8 && near.length < 4)
+            near.push(px.toFixed(1) + ',' + py.toFixed(1));
+        if (px >= -8.0 && px <= 2.5) {
+            if (py >= 1.8 && py <= 4.8) left = 1;
+            else if (py <= -1.8 && py >= -4.8) right = 1;
+        }
+    }
+    return { bsm_left: left, bsm_right: right, near: near };
+}
+
+function parseSichtAbsichtBlindSpot(v, speedKmh) {
+    var sc = (v && v.scene) ? v.scene : v;
+    if (!sc || typeof sc !== 'object') return null;
+    var ego = sc.egoVehicle;
+    var spd = (ego && finiteNum(ego.absoluteVelocityX)) ? Math.abs(ego.absoluteVelocityX) * 3.6 : speedKmh;
+    var left = 0, right = 0, near = [];
+    var lsa = ego && ego.lsaState;
+    if (lsa && typeof lsa === 'object') {
+        var dl = lsa.laneMarkingDisplayLeft;
+        var dr = lsa.laneMarkingDisplayRight;
+        if (dl === 'VISIBLE_WARNING_LANE_CHANGE' || dl === 3) left = 2;
+        else if (dl === 'VISIBLE_WARNING_LANE_DEPARTURE' || dl === 4) left = 1;
+        if (dr === 'VISIBLE_WARNING_LANE_CHANGE' || dr === 3) right = 2;
+        else if (dr === 'VISIBLE_WARNING_LANE_DEPARTURE' || dr === 4) right = 1;
+    }
+    if ((typeof spd !== 'number' || spd >= 15) && Array.isArray(sc.detectedObjects)) {
+        for (var i = 0; i < sc.detectedObjects.length; i++) {
+            var o = sc.detectedObjects[i];
+            if (!o || o.classification === 'UNKNOWN' || o.classification === 255) continue;
+            var px = o.positionX, py = o.positionY;
+            if (!finiteNum(px) || !finiteNum(py)) continue;
+            if (Math.abs(px) < 15 && Math.abs(py) < 8 && near.length < 4)
+                near.push(px.toFixed(1) + ',' + py.toFixed(1));
+            if (px >= -10.0 && px <= 3.5) {
+                var warn = (o.highlighting === 'WARNING' || o.highlighting === 2) ? 2 : 1;
+                if (py >= 1.5 && py <= 5.2 && warn > left) left = warn;
+                else if (py <= -1.5 && py >= -5.2 && warn > right) right = warn;
+            }
+        }
+    }
+    return { bsm_left: left, bsm_right: right, near: near, spd: spd };
+}
+
 function parseMedia(v) {
     if (typeof v === 'string') {
         if (/PLAY/i.test(v) && !/PAUSE|STOP|UNKNOWN/i.test(v)) return { playing: 1 };
@@ -502,6 +963,157 @@ function parseMedia(v) {
     return Object.keys(patch).length ? patch : null;
 }
 
+function parseDaaBlindSpot(v, speedKmh) {
+    if (!v || typeof v !== 'object') return null;
+    if (typeof speedKmh === 'number' && speedKmh < 15) {
+        return { bsm_left: 0, bsm_right: 0, near: [] };
+    }
+    var pos = v.objectPosition;
+    if (!pos || !Array.isArray(pos.objectPositionInfo)) return null;
+    var n = finiteNum(pos.numberOfObjects) ? Math.min(pos.numberOfObjects, pos.objectPositionInfo.length) : pos.objectPositionInfo.length;
+    var left = 0, right = 0, near = [];
+    for (var i = 0; i < n; i++) {
+        var o = pos.objectPositionInfo[i];
+        if (!o || (finiteNum(o.objectPositionInfoInvalidFlags) && o.objectPositionInfoInvalidFlags !== 0))
+            continue;
+        var px = o.positionX, py = o.positionY;
+        if (!finiteNum(px) || !finiteNum(py)) continue;
+        if (Math.abs(px) < 15 && Math.abs(py) < 8 && near.length < 4)
+            near.push(px.toFixed(1) + ',' + py.toFixed(1));
+        if (px >= -8.0 && px <= 2.5) {
+            if (py >= 1.8 && py <= 4.8) left = 1;
+            else if (py <= -1.8 && py >= -4.8) right = 1;
+        }
+    }
+    return { bsm_left: left, bsm_right: right, near: near };
+}
+
+function parseSichtAbsichtBlindSpot(v, speedKmh) {
+    var sc = (v && v.scene) ? v.scene : v;
+    if (!sc || typeof sc !== 'object') return null;
+    var ego = sc.egoVehicle;
+    var spd = (ego && finiteNum(ego.absoluteVelocityX)) ? Math.abs(ego.absoluteVelocityX) * 3.6 : speedKmh;
+    var left = 0, right = 0, near = [];
+    var lsa = ego && ego.lsaState;
+    if (lsa && typeof lsa === 'object') {
+        var dl = lsa.laneMarkingDisplayLeft;
+        var dr = lsa.laneMarkingDisplayRight;
+        if (dl === 'VISIBLE_WARNING_LANE_CHANGE' || dl === 3) left = 2;
+        else if (dl === 'VISIBLE_WARNING_LANE_DEPARTURE' || dl === 4) left = 1;
+        if (dr === 'VISIBLE_WARNING_LANE_CHANGE' || dr === 3) right = 2;
+        else if (dr === 'VISIBLE_WARNING_LANE_DEPARTURE' || dr === 4) right = 1;
+    }
+    if ((typeof spd !== 'number' || spd >= 15) && Array.isArray(sc.detectedObjects)) {
+        for (var i = 0; i < sc.detectedObjects.length; i++) {
+            var o = sc.detectedObjects[i];
+            if (!o || o.classification === 'UNKNOWN' || o.classification === 255) continue;
+            var px = o.positionX, py = o.positionY;
+            if (!finiteNum(px) || !finiteNum(py)) continue;
+            if (Math.abs(px) < 15 && Math.abs(py) < 8 && near.length < 4)
+                near.push(px.toFixed(1) + ',' + py.toFixed(1));
+            if (px >= -10.0 && px <= 3.5) {
+                var warn = (o.highlighting === 'WARNING' || o.highlighting === 2) ? 2 : 1;
+                if (py >= 1.5 && py <= 5.2 && warn > left) left = warn;
+                else if (py <= -1.5 && py >= -5.2 && warn > right) right = warn;
+            }
+        }
+    }
+    return { bsm_left: left, bsm_right: right, near: near, spd: spd };
+}
+
+function parseBsmLevel(raw) {
+    if (typeof raw === 'number' && isFinite(raw)) {
+        if (raw === 1) return 1;
+        if (raw === 2 || raw === 3) return 2;
+        if (raw === 0) return 0;
+        return null;
+    }
+    if (typeof raw === 'string') {
+        if (/ACUTE_WARNING/i.test(raw)) return 2;
+        if (/^WARNING_/i.test(raw)) return 1;
+        if (/^NO_WARNING_/i.test(raw)) return 0;
+    }
+    return null;
+}
+
+function parseBsm(field, v) {
+    if (!v || typeof v !== 'object') return null;
+    var patch = {};
+    if (field === 'requestWarningSteeringWheelExteriorMirror') {
+        var lh = parseBsmLevel(v.requestExteriorMirrorDisplayWarningLeftHand);
+        var rh = parseBsmLevel(v.requestExteriorMirrorDisplayWarningRightHand);
+        if (lh !== null) patch.bsm_left = lh;
+        if (rh !== null) patch.bsm_right = rh;
+    } else if (field === 'assistedDrivingViewLcaInput') {
+        var lcw = v.statusLaneChangeWarning;
+        if (lcw && typeof lcw === 'object') {
+            var lw = parseBsmLevel(lcw.statusLaneChangeWarningLeft);
+            var rw = parseBsmLevel(lcw.statusLaneChangeWarningRight);
+            if (lw !== null) patch.bsm_left = lw;
+            if (rw !== null) patch.bsm_right = rw;
+        }
+    }
+    return Object.keys(patch).length ? patch : null;
+}
+
+function parseDaaBlindSpot(v, speedKmh) {
+    if (!v || typeof v !== 'object') return null;
+    if (typeof speedKmh === 'number' && speedKmh < 15) {
+        return { bsm_left: 0, bsm_right: 0, near: [] };
+    }
+    var pos = v.objectPosition;
+    if (!pos || !Array.isArray(pos.objectPositionInfo)) return null;
+    var n = finiteNum(pos.numberOfObjects) ? Math.min(pos.numberOfObjects, pos.objectPositionInfo.length) : pos.objectPositionInfo.length;
+    var left = 0, right = 0, near = [];
+    for (var i = 0; i < n; i++) {
+        var o = pos.objectPositionInfo[i];
+        if (!o || (finiteNum(o.objectPositionInfoInvalidFlags) && o.objectPositionInfoInvalidFlags !== 0))
+            continue;
+        var px = o.positionX, py = o.positionY;
+        if (!finiteNum(px) || !finiteNum(py)) continue;
+        if (Math.abs(px) < 15 && Math.abs(py) < 8 && near.length < 4)
+            near.push(px.toFixed(1) + ',' + py.toFixed(1));
+        if (px >= -8.0 && px <= 2.5) {
+            if (py >= 1.8 && py <= 4.8) left = 1;
+            else if (py <= -1.8 && py >= -4.8) right = 1;
+        }
+    }
+    return { bsm_left: left, bsm_right: right, near: near };
+}
+
+function parseSichtAbsichtBlindSpot(v, speedKmh) {
+    var sc = (v && v.scene) ? v.scene : v;
+    if (!sc || typeof sc !== 'object') return null;
+    var ego = sc.egoVehicle;
+    var spd = (ego && finiteNum(ego.absoluteVelocityX)) ? Math.abs(ego.absoluteVelocityX) * 3.6 : speedKmh;
+    var left = 0, right = 0, near = [];
+    var lsa = ego && ego.lsaState;
+    if (lsa && typeof lsa === 'object') {
+        var dl = lsa.laneMarkingDisplayLeft;
+        var dr = lsa.laneMarkingDisplayRight;
+        if (dl === 'VISIBLE_WARNING_LANE_CHANGE' || dl === 3) left = 2;
+        else if (dl === 'VISIBLE_WARNING_LANE_DEPARTURE' || dl === 4) left = 1;
+        if (dr === 'VISIBLE_WARNING_LANE_CHANGE' || dr === 3) right = 2;
+        else if (dr === 'VISIBLE_WARNING_LANE_DEPARTURE' || dr === 4) right = 1;
+    }
+    if ((typeof spd !== 'number' || spd >= 15) && Array.isArray(sc.detectedObjects)) {
+        for (var i = 0; i < sc.detectedObjects.length; i++) {
+            var o = sc.detectedObjects[i];
+            if (!o || o.classification === 'UNKNOWN' || o.classification === 255) continue;
+            var px = o.positionX, py = o.positionY;
+            if (!finiteNum(px) || !finiteNum(py)) continue;
+            if (Math.abs(px) < 15 && Math.abs(py) < 8 && near.length < 4)
+                near.push(px.toFixed(1) + ',' + py.toFixed(1));
+            if (px >= -10.0 && px <= 3.5) {
+                var warn = (o.highlighting === 'WARNING' || o.highlighting === 2) ? 2 : 1;
+                if (py >= 1.5 && py <= 5.2 && warn > left) left = warn;
+                else if (py <= -1.5 && py >= -5.2 && warn > right) right = warn;
+            }
+        }
+    }
+    return { bsm_left: left, bsm_right: right, near: near, spd: spd };
+}
+
 function formatSharedFile(s) {
     var lines = [
         'page=' + s.page,
@@ -524,6 +1136,9 @@ function formatSharedFile(s) {
         'pos_s=' + s.pos_s,
         'dur_s=' + s.dur_s,
         'cover_rev=' + (s.cover_rev || 0),
+        'bsm_left=' + (s.bsm_left || 0),
+        'bsm_right=' + (s.bsm_right || 0),
+        'turn_sig=' + (s.turn_sig || 0),
         'title=' + cleanText(s.title),
         'artist=' + cleanText(s.artist)
     ];
@@ -769,11 +1384,22 @@ function main() {
             });
     }
 
+    var sichtLogAt = 0, lastBsmL = -1, lastBsmR = -1;
+    var turnTracker = createTurnSignalTracker(function (sig) {
+        sm.updateData({ turn_sig: sig }, Date.now());
+    }, 1500);
     var tasks = [
         subscribeSvc('Light', LIGHT_SVC, '1',
-            ['IndicatorSteeringColumn', 'IndicatorSteeringColumnComplete'],
+            ['IndicatorSteeringColumn', 'IndicatorSteeringColumnComplete',
+             'StatusFunctionsIndicators', 'StatusFunctionsIndicators2'],
             [],
-            function (f, v) { sm.onStalk(v, Date.now()); }),
+            function (f, v) {
+                if (f === 'StatusFunctionsIndicators' || f === 'StatusFunctionsIndicators2') {
+                    turnTracker.feed(f, v);
+                    return;
+                }
+                sm.onStalk(v, Date.now());
+            }),
         subscribeSvc('KombiIF', KOMBI_SVC, '1',
             ['statusBordcomputerTravelData', 'statusBordcomputerAverage',
              'statusConsumptionAverageElectricVehicle', 'statusRangeTankStatus', 'displayRangeElectricVehicle', 'statusECORange',
@@ -942,6 +1568,39 @@ function main() {
                     lastInjRaw = raw;
                     lastInjT = nowMs;
                 }
+            }),
+        subscribeSvc('LateralCollisionAvoidance', LCA_SVC, '1',
+            ['requestWarningSteeringWheelExteriorMirror'],
+            [],
+            function (f, v) {
+                var patch = parseBsm(f, v);
+                if (patch) sm.updateData(patch, Date.now());
+            }),
+        subscribeSvc('AssistedDrivingViewLCA', ADV_LCA_SVC, '1',
+            ['assistedDrivingViewLcaInput'],
+            [],
+            function (f, v) {
+                var patch = parseBsm(f, v);
+                if (patch) sm.updateData(patch, Date.now());
+            }),
+        subscribeSvc('SichtAbsicht', SICHT_SVC, 'Main_Instance',
+            ['cyclicSceneUpdate'],
+            [],
+            function (f, v) {
+                if (f !== 'cyclicSceneUpdate') return;
+                var res = parseSichtAbsichtBlindSpot(v, liveSpeedKmh);
+                if (!res) return;
+                if (res.near.length && Date.now() - sichtLogAt > 2000) {
+                    sichtLogAt = Date.now();
+                    console.log('[bc_feed] Sicht near(x,y): ' + res.near.join(' | ') +
+                                ' spd=' + Math.round(res.spd || 0) +
+                                ' bsm=' + res.bsm_left + '/' + res.bsm_right);
+                }
+                if (lastBsmL !== res.bsm_left || lastBsmR !== res.bsm_right) {
+                    lastBsmL = res.bsm_left;
+                    lastBsmR = res.bsm_right;
+                    sm.updateData({ bsm_left: res.bsm_left, bsm_right: res.bsm_right }, Date.now());
+                }
             })
     ];
 
@@ -954,6 +1613,88 @@ function main() {
             }, 30000);
         }
     });
+}
+
+function decodeIndicator(v) {
+    if (!v || typeof v !== 'object') return null;
+    var norm = function (x) {
+        if (x && typeof x === 'object') x = x.name || x.value;
+        return (typeof x === 'string' && /^\s*\d+\s*$/.test(x)) ? Number(x) : x;
+    };
+    var CONTROL = {
+        1: 'left', 3: 'left', 2: 'right', 4: 'right', 0: 'off', 8: 'hazard',
+        TIPP_BLINKEN_LINKS_EIN: 'left', DAUER_BLINKEN_LINKS_EIN: 'left',
+        TIPP_BLINKEN_RECHTS_EIN: 'right', DAUER_BLINKEN_RECHTS_EIN: 'right',
+        BLINKEN_AUS: 'off', BEIDSEITIGES_BLINKEN_EIN: 'hazard'
+    };
+    var ACTIVE = {
+        7: 'left', 9: 'left', 18: 'left', 20: 'left', 22: 'left',
+        8: 'right', 10: 'right', 19: 'right', 21: 'right', 23: 'right', 0: 'off',
+        DAUERBLINKEN_LINKS: 'left', TIPPBLINKEN_LINKS: 'left',
+        FAS_RICHTUNGSBLINKEN_LOWPRIO_LINKS: 'left', FAS_RICHTUNGSBLINKEN_MIDPRIO_LINKS: 'left',
+        FAS_RICHTUNGSBLINKEN_HIGHPRIO_LINKS: 'left',
+        DAUERBLINKEN_RECHTS: 'right', TIPPBLINKEN_RECHTS: 'right',
+        FAS_RICHTUNGSBLINKEN_LOWPRIO_RECHTS: 'right', FAS_RICHTUNGSBLINKEN_MIDPRIO_RECHTS: 'right',
+        FAS_RICHTUNGSBLINKEN_HIGHPRIO_RECHTS: 'right', BLINKEN_AUS: 'off'
+    };
+    var c = CONTROL[norm(v.controlIndicateDirection)];
+    if (c === 'left' || c === 'right' || c === 'hazard') return c;
+    var a = ACTIVE[norm(v.activeFunctionIndicateDirection)];
+    if (a === 'left' || a === 'right' || a === 'off') return a;
+    if (c === 'off') return 'off';
+    return 'other';
+}
+
+/* Logical turn-signal tracker adapted from TCSF-MGU/app (turn-link.js).
+ * Emits 0=off, 1=left, 2=right; latches hazard to suppress side camera until off. */
+function createTurnSignalTracker(onChange, holdMs) {
+    var source = null, hazardSource = null, cur = 0, offTimer = null;
+    var hold = (typeof holdMs === 'number' && holdMs >= 0) ? holdMs : 1500;
+    function emit(sig) {
+        if (sig === cur) return;
+        cur = sig;
+        if (onChange) onChange(sig);
+    }
+    function clearOffTimer() {
+        if (offTimer) { clearTimeout(offTimer); offTimer = null; }
+    }
+    function feed(field, value) {
+        if (field !== 'StatusFunctionsIndicators' && field !== 'StatusFunctionsIndicators2') return;
+        var dec = decodeIndicator(value);
+        if (dec === null) {
+            if (source === field) { clearOffTimer(); source = null; emit(0); }
+            return;
+        }
+        if (dec === 'hazard') {
+            clearOffTimer();
+            hazardSource = field;
+            source = null;
+            emit(0);
+            return;
+        }
+        if (hazardSource && !(hazardSource === field && dec === 'off')) return;
+        if (hazardSource) { hazardSource = null; source = null; }
+        if (source && field !== source) return;
+        if (dec === 'left' || dec === 'right') {
+            clearOffTimer();
+            if (!source) source = field;
+            emit(dec === 'left' ? 1 : 2);
+            return;
+        }
+        if (cur !== 0 && !offTimer) {
+            if (hold === 0) { source = null; emit(0); }
+            else {
+                offTimer = setTimeout(function () {
+                    offTimer = null;
+                    source = null;
+                    emit(0);
+                }, hold);
+            }
+        } else if (cur === 0) {
+            source = null;
+        }
+    }
+    return { feed: feed, current: function () { return cur; } };
 }
 
 if (require.main === module) {
@@ -971,6 +1712,8 @@ if (require.main === module) {
         parseMedia: parseMedia,
         computeFesEnergy: computeFesEnergy,
         createCoverManager: createCoverManager,
-        formatSharedFile: formatSharedFile
+        formatSharedFile: formatSharedFile,
+        decodeIndicator: decodeIndicator,
+        createTurnSignalTracker: createTurnSignalTracker
     };
 }

@@ -10,6 +10,8 @@
 #include <sstream>
 #include <utility>
 
+#include <fcntl.h>
+#include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -456,6 +458,11 @@ void MapFeed::make_layer()
     if (bc_.mask_asset)
         client_.drop(bc_.mask_asset);
     bc_.reset();
+    for (int i = 0; i < 2; i++) {
+        if (hud_bsm_[i].layer)
+            client_.drop(hud_bsm_[i].layer);
+        hud_bsm_[i].reset();
+    }
     for (unsigned i = 0; i < kMaxInfoPods; i++) {
         if (info_[i].layer)
             client_.drop(info_[i].layer);
@@ -888,6 +895,8 @@ void MapFeed::make_layer()
     if (layer_ && !scaling_ && cfg_.target != "hud" && fv.enabled && !fv.slot_mode &&
         fv.target == "panel" && fv.bc_pod.enabled)
         make_bc_pod(fv, q, tw, th);
+    if (layer_ && cfg_.target == "hud")
+        make_hud_bsm(tw, th);
     /* The maneuver card and the arrival time are lifted from the same frame
      * the map is showing. They are independent overlay layers, so the inner
      * arc's alpha ramp cannot fade the card at the top of the picture. Their
@@ -1422,8 +1431,9 @@ void MapFeed::apply_pod_shift()
             break;
         if (!gs.layer || !gs.base.set())
             continue;
-        const int dx = c == 0 ? sh.turn_dx : sh.trip_dx;
-        const int dy = c == 0 ? sh.turn_dy : sh.trip_dy;
+        const PodShift &gsh = (small_map_ && gs.lo.target == "panel") ? shift_ : sh;
+        const int dx = c == 0 ? gsh.turn_dx : gsh.trip_dx;
+        const int dy = c == 0 ? gsh.turn_dy : gsh.trip_dy;
         const MapRect r = shifted_rect(gs.base, dx, dy, gs.tw, gs.th);
         gs.pod.rect = r;
         gs.window = speed_cover_window((int32_t)gs.q.x, (int32_t)gs.q.y, gs.q.w, gs.q.h, cfg_.video.w,
@@ -1542,9 +1552,11 @@ void MapFeed::make_guidance_pod(const FullViewPlan &fv, const crk::QuadRect &q, 
          * card has no rect of its own to shift -- it is placed from the map's
          * quad -- so the layout's pixel offsets, which belong to the panel's
          * measured rects, do not apply to it. */
-        if (!on_hud)
-            rect = shifted_rect(rect, c == 0 ? sh.turn_dx : sh.trip_dx,
-                                c == 0 ? sh.turn_dy : sh.trip_dy, ctw, cth);
+        if (!on_hud) {
+            const PodShift &gsh = (small_map && card_target == "panel") ? shift_ : sh;
+            rect = shifted_rect(rect, c == 0 ? gsh.turn_dx : gsh.trip_dx,
+                                c == 0 ? gsh.turn_dy : gsh.trip_dy, ctw, cth);
+        }
         ps.pod.rect = rect;
         if (!rect.fits(ctw, cth)) {
             log_warn("render: %s card rect %u,%u %ux%u is outside %s (%ux%u); left out", name,
@@ -1583,7 +1595,7 @@ void MapFeed::make_guidance_pod(const FullViewPlan &fv, const crk::QuadRect &q, 
         cr::LayerOptions plo;
         plo.target = card_target;
         plo.klass = "overlay";
-        plo.contend = false;
+        plo.contend = small_map && card_target == "panel";
         plo.guide_hold = cfg_.guide_hold;
         plo.yield = 1;
         plo.x = (int)rect.x;
@@ -1802,6 +1814,238 @@ void MapFeed::show_bc_pod(bool want)
         return;
     bc_.lo.visible = visible;
     client_.set(bc_.layer, bc_.lo);
+}
+
+void MapFeed::make_hud_bsm(uint32_t tw, uint32_t th)
+{
+    static const uint32_t kW = 16;
+    static const uint32_t kH = 168;
+    static const uint32_t kX[2] = {124, 656};
+    static const uint32_t kY = 188;
+    if (kY + kH > th)
+        return;
+    auto smooth = [](double e0, double e1, double x) {
+        double t = (x - e0) / (e1 - e0);
+        if (t < 0.0) t = 0.0;
+        if (t > 1.0) t = 1.0;
+        return t * t * (3.0 - 2.0 * t);
+    };
+    for (int side = 0; side < 2; side++) {
+        if (hud_bsm_[side].layer || kX[side] + kW > tw)
+            continue;
+        cr::LayerOptions lo;
+        lo.target = target_;
+        lo.klass = "overlay";
+        lo.contend = true;
+        lo.guide_hold = cfg_.guide_hold;
+        lo.yield = 1;
+        lo.x = (int)kX[side];
+        lo.y = (int)kY;
+        lo.w = kW;
+        lo.h = kH;
+        lo.z = 12;
+        lo.visible = false;
+        lo.opacity = 0.0f;
+        cr::ImageOptions io;
+        io.w = kW;
+        io.h = kH;
+        io.fps = 0;
+        io.bilinear = true;
+        uint32_t lid = client_.image(lo, io);
+        if (!lid)
+            continue;
+        std::vector<uint8_t> rgba((size_t)kW * kH * 4, 0);
+        for (uint32_t y = 0; y < kH; y++) {
+            const double vy = smooth(0.0, 24.0, (double)y) * smooth(0.0, 24.0, (double)(kH - 1 - y));
+            for (uint32_t x = 0; x < kW; x++) {
+                /* Core gold bar on the inner edge facing the HUD content, soft glow outward. */
+                const double dist = (side == 0) ? (double)(kW - 1 - x) : (double)x;
+                double hx = 0.0;
+                if (dist <= 3.0)
+                    hx = 1.0;
+                else
+                    hx = std::pow(std::max(0.0, 1.0 - (dist - 3.0) / (double)(kW - 4)), 1.8);
+                const double a = vy * hx;
+                if (a <= 0.002)
+                    continue;
+                const double core = dist <= 3.0 ? 1.0 : 0.35;
+                const size_t idx = ((size_t)y * kW + x) * 4;
+                rgba[idx + 0] = 255;
+                rgba[idx + 1] = (uint8_t)(178.0 + 36.0 * core);
+                rgba[idx + 2] = (uint8_t)(24.0 + 44.0 * core);
+                rgba[idx + 3] = (uint8_t)(245.0 * a);
+            }
+        }
+        client_.pixels(lid, {}, rgba.data(), rgba.size());
+        hud_bsm_[side].layer = lid;
+        hud_bsm_[side].lo = lo;
+        log_info("render: HUD BSM %s gold edge %ux%u at %u,%u", side == 0 ? "left" : "right",
+                 kW, kH, kX[side], kY);
+    }
+}
+
+void MapFeed::update_hud_bsm(int64_t now_ms)
+{
+    if (cfg_.target != "hud" || !client_.connected())
+        return;
+    const BcData bsm = BcStore::instance().get();
+    for (int side = 0; side < 2; side++) {
+        HudBsmSlot &slot = hud_bsm_[side];
+        if (!slot.layer)
+            continue;
+        const int lvl = (side == 0 ? bsm.bsm_left : bsm.bsm_right);
+        const bool want_vis = lvl > 0;
+        float op = 0.0f;
+        if (lvl >= 2)
+            op = (float)(0.45 + 0.55 * (0.5 + 0.5 * std::sin((double)now_ms * 0.02513)));
+        else if (lvl == 1)
+            op = 0.92f;
+        if (want_vis != slot.lo.visible || (want_vis && std::fabs(op - slot.lo.opacity) > 0.02f)) {
+            slot.lo.visible = want_vis;
+            slot.lo.opacity = want_vis ? op : 0.0f;
+            client_.set(slot.layer, slot.lo);
+        }
+    }
+}
+
+void MapFeed::close_hud_side_cam()
+{
+    if (cam_map_ && cam_map_len_)
+        munmap(cam_map_, cam_map_len_);
+    cam_map_ = nullptr;
+    cam_map_len_ = 0;
+    if (cam_fd_ >= 0)
+        close(cam_fd_);
+    cam_fd_ = -1;
+    cam_last_seq_ = 0;
+}
+
+void MapFeed::set_hud_side_cam(bool on)
+{
+    if (cfg_.hud_side_cam == on)
+        return;
+    cfg_.hud_side_cam = on;
+    if (!on && hud_cam_active_) {
+        hud_cam_active_ = false;
+        close_hud_side_cam();
+        if (layer_) {
+            if (cfg_.hud_cards_only) {
+                lo_.visible = false;
+                lo_.contend = false;
+                client_.set(layer_, lo_);
+            } else {
+                held_new_ = true;
+            }
+        }
+        log_info("render: HUD side camera disabled from menu");
+    }
+}
+
+void MapFeed::update_hud_side_cam(int64_t now_ms)
+{
+    if (cfg_.target != "hud" || !client_.connected() || !layer_)
+        return;
+    const BcData bc = BcStore::instance().get();
+    const bool want = cfg_.hud_side_cam && (bc.turn_sig == 1 || bc.turn_sig == 2);
+    if (!want) {
+        if (hud_cam_active_) {
+            hud_cam_active_ = false;
+            close_hud_side_cam();
+            if (cfg_.hud_cards_only) {
+                lo_.visible = false;
+                lo_.contend = false;
+                client_.set(layer_, lo_);
+            } else {
+                held_new_ = true;
+            }
+            log_info("render: HUD side camera off (turn signal ended)");
+        }
+        return;
+    }
+    if (now_ms < cam_next_ms_)
+        return;
+    static const char *kCamPath = "/dev/shm/mgu-video-bimmerhub-cam34";
+    if (!cam_map_) {
+        cam_fd_ = open(kCamPath, O_RDONLY | O_NONBLOCK);
+        if (cam_fd_ < 0)
+            return;
+        struct stat st;
+        if (fstat(cam_fd_, &st) != 0 || st.st_size < 64) {
+            close_hud_side_cam();
+            return;
+        }
+        void *p = mmap(nullptr, (size_t)st.st_size, PROT_READ, MAP_SHARED, cam_fd_, 0);
+        if (p == MAP_FAILED) {
+            close_hud_side_cam();
+            return;
+        }
+        cam_map_ = static_cast<uint8_t *>(p);
+        cam_map_len_ = (size_t)st.st_size;
+    }
+    const auto *hdr = reinterpret_cast<const uint32_t *>(cam_map_);
+    const uint32_t magic = hdr[0];
+    const uint32_t ver = hdr[1];
+    const uint32_t cw = hdr[2];
+    const uint32_t ch = hdr[3];
+    const uint32_t slots = hdr[6];
+    if (magic != 0x4656474du || ver != 1 || cw < 64 || ch < 64 || cw > 1920 || ch > 1080 ||
+        slots == 0 || slots > 8) {
+        return;
+    }
+    const size_t csize = (size_t)cw * ch * 3 / 2;
+    if (64 + csize * slots > cam_map_len_)
+        return;
+    const uint32_t seq = __atomic_load_n(hdr + 4, __ATOMIC_ACQUIRE);
+    if (seq == 0 || (hud_cam_active_ && seq == cam_last_seq_))
+        return;
+    const uint32_t slot = __atomic_load_n(hdr + 5, __ATOMIC_RELAXED) % slots;
+    const uint8_t *src = cam_map_ + 64 + csize * slot;
+    /* Must match the video layer's actual pixel dimensions (vo.w x vo.h). */
+    const uint32_t dw = (scaling_ && shape_.dw) ? shape_.dw : cfg_.video.w;
+    const uint32_t dh = (scaling_ && shape_.dh) ? shape_.dh : cfg_.video.h;
+    if (!dw || !dh)
+        return;
+    const size_t dsz = (size_t)dw * dh * 3 / 2;
+    if (cam_atlas_.size() != dsz)
+        cam_atlas_.resize(dsz);
+    /* Scale I420 (cam34) into cluster-render side-by-side UV atlas. */
+    uint8_t *dy = cam_atlas_.data();
+    const uint8_t *sy = src;
+    for (uint32_t y = 0; y < dh; y++) {
+        const uint32_t ry = (uint32_t)((uint64_t)y * ch / dh);
+        const uint8_t *srow = sy + (size_t)ry * cw;
+        uint8_t *drow = dy + (size_t)y * dw;
+        for (uint32_t x = 0; x < dw; x++)
+            drow[x] = srow[(uint32_t)((uint64_t)x * cw / dw)];
+    }
+    const size_t cy = (size_t)cw * ch;
+    const uint32_t cw2 = cw / 2, ch2 = ch / 2;
+    const uint32_t dw2 = dw / 2, dh2 = dh / 2;
+    const uint8_t *su = src + cy;
+    const uint8_t *sv = src + cy + (size_t)cw2 * ch2;
+    uint8_t *duv = cam_atlas_.data() + (size_t)dw * dh;
+    for (uint32_t y = 0; y < dh2; y++) {
+        const uint32_t ry = (uint32_t)((uint64_t)y * ch2 / dh2);
+        const uint8_t *su_row = su + (size_t)ry * cw2;
+        const uint8_t *sv_row = sv + (size_t)ry * cw2;
+        uint8_t *du_row = duv + (size_t)y * dw;
+        uint8_t *dv_row = du_row + dw2;
+        for (uint32_t x = 0; x < dw2; x++) {
+            const uint32_t rx = (uint32_t)((uint64_t)x * cw2 / dw2);
+            du_row[x] = su_row[rx];
+            dv_row[x] = sv_row[rx];
+        }
+    }
+    cam_last_seq_ = seq;
+    cam_next_ms_ = now_ms + 66;  /* ~15 fps cap */
+    if (!hud_cam_active_) {
+        hud_cam_active_ = true;
+        lo_.visible = true;
+        lo_.contend = !hosted();
+        client_.set(layer_, lo_);
+        log_info("render: HUD side camera on (turn_sig=%d, %ux%u -> %ux%u)", bc.turn_sig, cw, ch, dw, dh);
+    }
+    client_.frame(layer_, &cam_atlas_, ++id_);
 }
 
 /* A guidance pod's own overlay layer. This is the speed pod's plumbing --
@@ -2253,6 +2497,8 @@ void MapFeed::poll(int64_t now_ms)
     client_.poll(now_ms);
     ask_bands(now_ms);
     ask_info_pods(now_ms);
+    update_hud_bsm(now_ms);
+    update_hud_side_cam(now_ms);
     send_pending(now_ms);
     if (connected_ && !client_.connected()) {
         connected_ = false;
@@ -2740,6 +2986,8 @@ void MapFeed::repeat(uint64_t id, int64_t now_ms)
 
 void MapFeed::send_newest()
 {
+    if (hud_cam_active_)
+        return;
     if (cfg_.target == "hud" && cfg_.hud_cards_only)
         return;
     if (!held_new_)
@@ -2756,8 +3004,8 @@ void MapFeed::send_pending(int64_t now_ms)
         if (!scaled_.empty() && layer_)
             client_.frame(layer_, &scaled_, sid);
     }
-    if (!scaling_ || !held_new_ || elsewhere_ || in_worker_ || !sending() || now_ms < next_send_ms_ ||
-        !worker_.idle())
+    if (hud_cam_active_ || !scaling_ || !held_new_ || elsewhere_ || in_worker_ || !sending() ||
+        now_ms < next_send_ms_ || !worker_.idle())
         return;
     if (worker_.submit(&held_, id_, shape_)) {
         held_new_ = false;
@@ -2930,6 +3178,7 @@ FeedStatus MapFeed::status(const std::string &decode, const std::string &stream)
     s.hud_width_pct = cfg_.hud_width_pct;
     s.hud_offset_x = placed_x_;
     s.hud_keep_shown = cfg_.hud_keep_shown;
+    s.hud_side_cam = cfg_.hud_side_cam;
     s.hud_offset_y = placed_y_;
     s.upload_cap_kb = cap_kb_;
     s.upload_reason = budget_reason_;

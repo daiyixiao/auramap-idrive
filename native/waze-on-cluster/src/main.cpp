@@ -122,6 +122,7 @@ std::string status_line(const FeedStatus &s, bool phone_layout = false, bool pho
            ",\"fullview_offset_x\":" + std::to_string(s.fullview_offset_x) +
            ",\"fullview_offset_y\":" + std::to_string(s.fullview_offset_y) +
            ",\"hud_keep_shown\":" + (s.hud_keep_shown ? "1" : "0") +
+           ",\"hud_side_cam\":" + (s.hud_side_cam ? "1" : "0") +
            ",\"hud_test\":" + (s.hud_test ? "1" : "0") +
            /* only while hosted: otherwise the line is as it always was */
            (s.hosted ? ",\"hosted\":1" : "") + "}";
@@ -257,6 +258,7 @@ public:
         auto pct = msg.find("hud_width_pct");
         auto hx = msg.find("hud_x"), hy = msg.find("hud_y"), on = msg.find("on");
         auto hks = msg.find("hud_keep_shown");
+        auto hsc = msg.find("hud_side_cam");
         auto htest = msg.find("hud_test");
         auto kmh = msg.find("kmh"), stest = msg.find("test");
         auto limit = msg.find("limit");
@@ -270,7 +272,7 @@ public:
         } else if (cmd == "cluster" && on != msg.end() && (on->second == "0" || on->second == "1")) {
             feeds_->set_cluster(on->second == "1");
         } else if (cmd == "hud" && (on != msg.end() || pct != msg.end() || hx != msg.end() || hy != msg.end() ||
-                                    hks != msg.end() || htest != msg.end())) {
+                                    hks != msg.end() || hsc != msg.end() || htest != msg.end())) {
             if (on != msg.end()) {
                 if (on->second == "0" || on->second == "1")
                     feeds_->set_hud(on->second == "1");
@@ -303,6 +305,12 @@ public:
                     feeds_->set_hud_keep_shown(hks->second == "1");
                 else
                     log_warn("hud: hud_keep_shown must be 0 or 1, not %s", hks->second.c_str());
+            }
+            if (hsc != msg.end()) {
+                if (hsc->second == "0" || hsc->second == "1")
+                    feeds_->set_hud_side_cam(hsc->second == "1");
+                else
+                    log_warn("hud: hud_side_cam must be 0 or 1, not %s", hsc->second.c_str());
             }
             /* and a test picture there instead of the map */
             if (htest != msg.end()) {
@@ -678,7 +686,7 @@ int serve(Config cfg)
         {"cluster", 0, 1},          {"hud", 0, 1},                   {"hud_fps", 1, 30},
         {"hud_width_pct", 0, 100},  {"hud_offset_x", -800, 800},     {"hud_offset_y", -800, 800},
         {"hud_scale_down", 0, 1},   {"hud_round_corners", 0, 1},     {"hud_black_background", 0, 1},
-        {"hud_keep_shown", 0, 1},   {"hud_test", 0, 1},
+        {"hud_keep_shown", 0, 1},   {"hud_side_cam", 0, 1},          {"hud_test", 0, 1},
         {"freeze_ms", 0, 600000},   {"freeze_min_fps", 1, 60},       {"alt_screen_port", 0, 65535},
         {"idle_ms", 1000, 600000},  {"blank_ms", 1000, 600000},
         {"alt_screen_uid", 0, 4294967294L}, {"gpu_copy", 0, 1},   {"always_packed", 0, 1}};
@@ -723,6 +731,7 @@ int serve(Config cfg)
     fc.hud_offset_x = (int)cfg.num("hud_offset_x");
     fc.hud_offset_y = (int)cfg.num("hud_offset_y");
     fc.hud_keep_shown = cfg.num("hud_keep_shown") != 0;
+    fc.hud_side_cam = cfg.num("hud_side_cam") != 0;
     fc.scale_down = cfg.num("hud_scale_down") != 0;
     fc.hud_round_corners = cfg.num("hud_round_corners") != 0;
     fc.hud_black_background = cfg.num("hud_black_background") != 0;
@@ -1187,6 +1196,7 @@ void define_keys(Config *cfg)
     cfg->define("hud_offset_x", "0");
     cfg->define("hud_offset_y", "0");
     cfg->define("hud_keep_shown", "0");
+    cfg->define("hud_side_cam", "1");
     cfg->define("hud_test", "0");
     cfg->define("hud_scale_down", "1");
     cfg->define("hud_round_corners", "1");

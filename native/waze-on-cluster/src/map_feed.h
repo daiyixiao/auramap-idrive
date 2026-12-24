@@ -96,6 +96,7 @@ struct FeedConfig {
     /* On the HUD: kept shown over the stock HMI's pop-ups (the layer's
      * yield 0); else it gives way to them (cluster-render's hud_yield_slots). */
     bool hud_keep_shown = false;
+    bool hud_side_cam = true;
     /* A target shown smaller than the decoded frame (the HUD) gets the frame
      * scaled on the head unit to the size it is shown at (atlas_scale.h), on
      * a worker thread, at most video.fps a second, rounded to these level
@@ -149,7 +150,8 @@ struct FeedStatus {
     std::string fullview_warning;
     int fullview_scale_pct = 100;   /* 50-300, around the profile's map area */
     int fullview_offset_x = 0, fullview_offset_y = 0;   /* scene pixels */
-    bool hud_keep_shown = false;   /* the HUD map kept shown over the stock HMI's pop-ups */
+    bool hud_keep_shown = false;
+    bool hud_side_cam = true;   /* the HUD map kept shown over the stock HMI's pop-ups */
     bool hud_test = false;   /* a test picture on the HUD instead of the map */
     std::string resolution_compat;  /* plan 1: honored / old-iOS fallback, for the status line */
 };
@@ -203,6 +205,7 @@ public:
     /* The HUD map kept shown over the stock HMI's pop-ups or not
      * (FeedConfig::hud_keep_shown), at once. */
     void set_hud_keep_shown(bool keep);
+    void set_hud_side_cam(bool on);
     /* A test picture on this target instead of the map: eight colour bars
      * with a white block marching across the middle, shown whatever the
      * phone sends (it needs no stream at all). A target that draws nothing
@@ -333,6 +336,12 @@ private:
     /* Right-dial OEM BC card: fullscreen only, dirty-marked 1 fps upload. */
     void make_bc_pod(const FullViewPlan &fv, const crk::QuadRect &q, uint32_t tw, uint32_t th);
     void show_bc_pod(bool want);
+    /* HUD left/right gold blind-spot warning edges (pre-uploaded RGBA strips). */
+    void make_hud_bsm(uint32_t tw, uint32_t th);
+    void update_hud_bsm(int64_t now_ms);
+    /* Turn-signal blind-spot side camera (reuses HUD map layer; reads cam34 MGVF ring). */
+    void update_hud_side_cam(int64_t now_ms);
+    void close_hud_side_cam();
     /* The phone's maneuver card and arrival time, as two more glass pods.
      * They use the speed pod's overlay layer, small NV12 atlas and fixed r8
      * mask, but lift their content from the decoded frame instead of drawing
@@ -554,6 +563,12 @@ private:
             dropped = d;
         }
     };
+    struct HudBsmSlot {
+        uint32_t layer = 0;
+        cr::LayerOptions lo;
+        void reset() { *this = HudBsmSlot(); }
+    };
+    HudBsmSlot hud_bsm_[2];
     InfoPodSlot info_[kMaxInfoPods];
     int64_t dump_check_ms_ = 0; /* last look for the one-frame dump trigger */
     /* The test picture (set_test_pattern): its own atlas, rebuilt each step,
@@ -601,6 +616,14 @@ private:
     /* whether the layer made last was packed (always_packed): the renderer's
      * hello decides it, and a hello that says otherwise gets a new layer */
     bool layer_packed_ = false;
+    /* cam34 side-camera shared-memory ring state (HUD feed only) */
+    int cam_fd_ = -1;
+    uint8_t *cam_map_ = nullptr;
+    size_t cam_map_len_ = 0;
+    uint32_t cam_last_seq_ = 0;
+    int64_t cam_next_ms_ = 0;
+    bool hud_cam_active_ = false;
+    std::vector<uint8_t> cam_atlas_;
 };
 
 }  // namespace woc

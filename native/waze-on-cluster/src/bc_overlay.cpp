@@ -1597,7 +1597,8 @@ bool BcData::same(const BcData &o) const
         drive_pct != o.drive_pct || recup_pct != o.recup_pct || oil_c != o.oil_c ||
         coolant_c != o.coolant_c || soc12 != o.soc12 || title != o.title ||
         artist != o.artist || playing != o.playing || pos_s != o.pos_s ||
-        dur_s != o.dur_s || cover_rev != o.cover_rev)
+        dur_s != o.dur_s || cover_rev != o.cover_rev ||
+        bsm_left != o.bsm_left || bsm_right != o.bsm_right || turn_sig != o.turn_sig)
         return false;
     for (int i = 0; i < 4; i++) {
         if (press_kpa[i] != o.press_kpa[i] || target_kpa[i] != o.target_kpa[i] ||
@@ -1667,6 +1668,9 @@ bool bc_read_shared(BcData *out)
         else if (!std::strcmp(key, "pos_s")) d.pos_s = std::atoi(val);
         else if (!std::strcmp(key, "dur_s")) d.dur_s = std::atoi(val);
         else if (!std::strcmp(key, "cover_rev")) d.cover_rev = std::atoi(val);
+        else if (!std::strcmp(key, "bsm_left")) d.bsm_left = std::atoi(val);
+        else if (!std::strcmp(key, "bsm_right")) d.bsm_right = std::atoi(val);
+        else if (!std::strcmp(key, "turn_sig")) d.turn_sig = std::atoi(val);
         else if (!std::strcmp(key, "title")) d.title.assign(val);
         else if (!std::strcmp(key, "artist")) d.artist.assign(val);
         else if (!std::strncmp(key, "tpms_p", 6) && key[6] >= '0' && key[6] <= '3')

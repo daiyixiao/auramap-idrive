@@ -125,7 +125,8 @@ module.exports = [
    "Cluster map colours": "Cluster map colours",
    "Auto": "Auto",
    "Light": "Light",
-   "Dark": "Dark"
+   "Dark": "Dark",
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
   }
  },
  {
@@ -252,7 +253,8 @@ module.exports = [
    "Cluster map colours": "Cluster map colours",
    "Auto": "Auto",
    "Light": "Light",
-   "Dark": "Dark"
+   "Dark": "Dark",
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
   }
  },
  {
@@ -379,7 +381,8 @@ module.exports = [
    "Cluster map colours": "Cluster map colours",
    "Auto": "Auto",
    "Light": "Light",
-   "Dark": "Dark"
+   "Dark": "Dark",
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
   }
  },
  {
@@ -506,7 +509,8 @@ module.exports = [
    "Cluster map colours": "Cluster map colours",
    "Auto": "Auto",
    "Light": "Light",
-   "Dark": "Dark"
+   "Dark": "Dark",
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
   }
  },
  {
@@ -633,7 +637,8 @@ module.exports = [
    "Cluster map colours": "Cluster map colours",
    "Auto": "Auto",
    "Light": "Light",
-   "Dark": "Dark"
+   "Dark": "Dark",
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
   }
  },
  {
@@ -760,7 +765,8 @@ module.exports = [
    "Cluster map colours": "Cluster map colours",
    "Auto": "Auto",
    "Light": "Light",
-   "Dark": "Dark"
+   "Dark": "Dark",
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
   }
  },
  {
@@ -887,7 +893,8 @@ module.exports = [
    "Cluster map colours": "Cluster map colours",
    "Auto": "Auto",
    "Light": "Light",
-   "Dark": "Dark"
+   "Dark": "Dark",
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
   }
  },
  {
@@ -1014,7 +1021,8 @@ module.exports = [
    "Cluster map colours": "Cluster map colours",
    "Auto": "Auto",
    "Light": "Light",
-   "Dark": "Dark"
+   "Dark": "Dark",
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
   }
  },
  {
@@ -1141,7 +1149,8 @@ module.exports = [
    "Cluster map colours": "Cluster map colours",
    "Auto": "Auto",
    "Light": "Light",
-   "Dark": "Dark"
+   "Dark": "Dark",
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
   }
  },
  {
@@ -1268,7 +1277,8 @@ module.exports = [
    "Cluster map colours": "Cluster map colours",
    "Auto": "Auto",
    "Light": "Light",
-   "Dark": "Dark"
+   "Dark": "Dark",
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
   }
  },
  {
@@ -1395,7 +1405,8 @@ module.exports = [
    "Cluster map colours": "Cluster map colours",
    "Auto": "Auto",
    "Light": "Light",
-   "Dark": "Dark"
+   "Dark": "Dark",
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
   }
  },
  {
@@ -1522,7 +1533,8 @@ module.exports = [
    "Cluster map colours": "Cluster map colours",
    "Auto": "Auto",
    "Light": "Light",
-   "Dark": "Dark"
+   "Dark": "Dark",
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
   }
  },
  {
@@ -1649,7 +1661,8 @@ module.exports = [
    "Cluster map colours": "Cluster map colours",
    "Auto": "Auto",
    "Light": "Light",
-   "Dark": "Dark"
+   "Dark": "Dark",
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
   }
  },
  {
@@ -1776,7 +1789,8 @@ module.exports = [
    "Cluster map colours": "Cluster map colours",
    "Auto": "Auto",
    "Light": "Light",
-   "Dark": "Dark"
+   "Dark": "Dark",
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
   }
  },
  {
@@ -1903,7 +1917,8 @@ module.exports = [
    "Cluster map colours": "Cluster map colours",
    "Auto": "Auto",
    "Light": "Light",
-   "Dark": "Dark"
+   "Dark": "Dark",
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
   }
  },
  {
@@ -2030,7 +2045,8 @@ module.exports = [
    "Cluster map colours": "Cluster map colours",
    "Auto": "Auto",
    "Light": "Light",
-   "Dark": "Dark"
+   "Dark": "Dark",
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
   }
  },
  {
@@ -2157,7 +2173,8 @@ module.exports = [
    "Cluster map colours": "Cluster map colours",
    "Auto": "Auto",
    "Light": "Light",
-   "Dark": "Dark"
+   "Dark": "Dark",
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
   }
  },
  {
@@ -2286,7 +2303,8 @@ module.exports = [
    "Cluster map colours": "Cluster map colours",
    "Auto": "Auto",
    "Light": "Light",
-   "Dark": "Dark"
+   "Dark": "Dark",
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
   }
  },
  {
@@ -2413,7 +2431,8 @@ module.exports = [
    "Cluster map colours": "Cluster map colours",
    "Auto": "Auto",
    "Light": "Light",
-   "Dark": "Dark"
+   "Dark": "Dark",
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
   }
  },
  {
@@ -2540,7 +2559,8 @@ module.exports = [
    "Cluster map colours": "Cluster map colours",
    "Auto": "Auto",
    "Light": "Light",
-   "Dark": "Dark"
+   "Dark": "Dark",
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
   }
  },
  {
@@ -2667,7 +2687,8 @@ module.exports = [
    "Cluster map colours": "Cluster map colours",
    "Auto": "Auto",
    "Light": "Light",
-   "Dark": "Dark"
+   "Dark": "Dark",
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
   }
  },
  {
@@ -2794,7 +2815,8 @@ module.exports = [
    "Cluster map colours": "Cluster map colours",
    "Auto": "Auto",
    "Light": "Light",
-   "Dark": "Dark"
+   "Dark": "Dark",
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
   }
  },
  {
@@ -2921,7 +2943,8 @@ module.exports = [
    "Cluster map colours": "Cluster map colours",
    "Auto": "Auto",
    "Light": "Light",
-   "Dark": "Dark"
+   "Dark": "Dark",
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
   }
  },
  {
@@ -3048,7 +3071,8 @@ module.exports = [
    "Cluster map colours": "Cluster map colours",
    "Auto": "Auto",
    "Light": "Light",
-   "Dark": "Dark"
+   "Dark": "Dark",
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
   }
  },
  {
@@ -3175,7 +3199,8 @@ module.exports = [
    "Cluster map colours": "Cluster map colours",
    "Auto": "Auto",
    "Light": "Light",
-   "Dark": "Dark"
+   "Dark": "Dark",
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
   }
  },
  {
@@ -3302,7 +3327,8 @@ module.exports = [
    "Cluster map colours": "Cluster map colours",
    "Auto": "Auto",
    "Light": "Light",
-   "Dark": "Dark"
+   "Dark": "Dark",
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
   }
  },
  {
@@ -3429,7 +3455,8 @@ module.exports = [
    "Cluster map colours": "Cluster map colours",
    "Auto": "Auto",
    "Light": "Light",
-   "Dark": "Dark"
+   "Dark": "Dark",
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
   }
  },
  {
@@ -3556,7 +3583,8 @@ module.exports = [
    "Cluster map colours": "Cluster map colours",
    "Auto": "Auto",
    "Light": "Light",
-   "Dark": "Dark"
+   "Dark": "Dark",
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
   }
  },
  {
@@ -3683,7 +3711,8 @@ module.exports = [
    "Cluster map colours": "Cluster map colours",
    "Auto": "Auto",
    "Light": "Light",
-   "Dark": "Dark"
+   "Dark": "Dark",
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
   }
  },
  {
@@ -3810,7 +3839,8 @@ module.exports = [
    "Cluster map colours": "Cluster map colours",
    "Auto": "Auto",
    "Light": "Light",
-   "Dark": "Dark"
+   "Dark": "Dark",
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
   }
  },
  {
@@ -3920,6 +3950,7 @@ module.exports = [
    "blocked": "已阻止",
    "unknown": "未知",
    "Keep HUD map over BMW's pop-ups": "HUD 保持在原厂弹窗之上",
+   "Turn-signal blind-spot camera on HUD": "转向时 HUD 显示盲区视角",
    "Immersive fullscreen": "全屏地图",
    "Standard view": "标准地图",
    "Cards": "仪表卡片设置",
@@ -4068,7 +4099,8 @@ module.exports = [
    "Cluster map colours": "儀錶地圖色彩",
    "Auto": "自動",
    "Light": "淺色",
-   "Dark": "深色"
+   "Dark": "深色",
+   "Turn-signal blind-spot camera on HUD": "轉向時 HUD 顯示盲區視角"
   }
  }
 ];

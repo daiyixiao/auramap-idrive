@@ -72,6 +72,7 @@ public:
     /* The HUD map kept shown over the stock HMI's pop-ups or not, kept for a
      * HUD feed made later. */
     void set_hud_keep_shown(bool keep);
+    void set_hud_side_cam(bool on);
     /* A test picture on the HUD instead of the map (MapFeed::
      * set_test_pattern), kept for a HUD feed made later. It needs no stream
      * at all, so it answers "does the HUD draw our content" with the phone
