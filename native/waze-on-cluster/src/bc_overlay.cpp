@@ -1298,8 +1298,6 @@ void draw_oem_tpms_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, cons
     };
 
     if (!alert) {
-        draw_bc_glass_card(rgba, w, h, f, 26, 122, 344, 326);
-        rgba_radial_glow(rgba, w, h, (double)mid_x, (double)f.Y(280), (double)f.L(156), 56, 178, 246, 26);
         rgba_text_bold(rgba, w, h, "胎压与胎温", mid_x, f.Y(150), f.cap(18), f.han(18),
                        kColTagGray, kAlignCenter);
         rgba_fill_rect(rgba, w, h, banner_x + f.L(8), f.Y(166), banner_w - f.L(16), 2, {0, 2, 6, 195});

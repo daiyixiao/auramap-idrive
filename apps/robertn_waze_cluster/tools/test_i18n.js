@@ -39,7 +39,7 @@ const DYNAMIC = {
         't(RESTART_FAILED[r.code] || RESTART_FAILED.error)'],
     'logs_control.js': ['t(ERRORS[s.error] || ERRORS.failed)'],
     'robertn_waze_cluster.js': ['t(MODE_WORDS[mode])',
-        't(CARD_NAME_WORDS[name])', 't(CARD_PRESET_WORDS[name])', 't(CARD_NAME_WORDS[name])']
+        't(CARD_NAME_WORDS[name])', 't(CARD_NAME_WORDS[name])']
 };
 const MODULES = JSON.parse(fs.readFileSync(path.join(HERE, 'mgu-app.json'), 'utf8')).modules
     .filter((m) => !/locales\.js$|i18n\.js$|qrcodegen\.js$/.test(m));
@@ -54,6 +54,7 @@ MODULES.forEach((m) => {
     eq(other, DYNAMIC[name] || [], `${name}: every t() of a word not written out is a known list's`);
 });
 Object.values(require(path.join(SRC, 'waze_cluster_control.js')).RESTART_FAILED).forEach((w) => used.add(w));
+used.add('Dashboard'); /* kept in locale tables while auto-detected from SOME/IP */
 Object.values(require(path.join(SRC, 'waze_cluster_control.js')).FULLVIEW_MODE_WORDS).forEach((w) => used.add(w));
 /* the three mode buttons' words, read out of the app's own list */
 (() => {

@@ -171,6 +171,35 @@ public:
                 continue;
             }
             const char *why = state_.notice(v);
+            if (why && std::strcmp(why, "no session with areas") == 0 &&
+                v.w > 0 && v.h > 0 && v.w < 1920 && v.h <= 720 &&
+                v.x + v.w <= 1920 && v.y + v.h <= 720) {
+                /* Synthesize a fallback session if waze-on-cluster restarted
+                 * mid-CarPlay and /run/waze-on-cluster/layouts/session was
+                 * absent: keeps the 1632x720+0+0 crop active on a 1920x720
+                 * stream so the map never shifts to the left. */
+                LayoutSession fb;
+                fb.declared = true;
+                fb.asks = false;
+                fb.stream_w = 1920;
+                fb.stream_h = 720;
+                LayoutArea a0;
+                a0.index = 0;
+                a0.w = v.w; a0.h = v.h; a0.x = v.x; a0.y = v.y;
+                a0.safe.w = v.w; a0.safe.h = v.h; a0.safe.x = 0; a0.safe.y = 0;
+                a0.ids.push_back(kMapLayout);
+                LayoutArea a1;
+                a1.index = 1;
+                a1.w = 1920; a1.h = 720; a1.x = 0; a1.y = 0;
+                a1.safe.w = 1920; a1.safe.h = 720; a1.safe.x = 0; a1.safe.y = 0;
+                a1.ids.push_back(kPanelLayout);
+                fb.areas.push_back(a0);
+                fb.areas.push_back(a1);
+                state_.set_session(fb, v.ms);
+                why = state_.notice(v);
+                log_info("layouts: synthesized fallback 1920x720 session for view notice %ux%u+%u+%u",
+                         v.w, v.h, v.x, v.y);
+            }
             log_info("layouts: view notice %ux%u+%u+%u at %lld ms%s%s", v.w, v.h, v.x, v.y, (long long)v.ms,
                      why ? ": ignored, " : "", why ? why : "");
         }

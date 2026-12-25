@@ -671,7 +671,7 @@ class WazeClusterApp extends OnlineApp {
         const hide = c.hideGuidance();
         const unavailable = c.guidanceUnavailable();
         /* where the map shows: the choice, '—' in its place until the render has said */
-        this._writeDropDown(SHOW_ON_NAME, t('Show on'), [t('Map mode'), t('HUD mode'), t('Off')],
+        this._writeDropDown(SHOW_ON_NAME, t('Show on'), [t('Map mode'), t('HUD mode'), t('Original')],
             SHOWN_ON.indexOf(c.shownOn()));
         this._setEnabled(SHOW_ON_NAME, c.canChooseShownOn());
         if (this._components[MAP_COLOURS_NAME]) {
@@ -697,7 +697,9 @@ class WazeClusterApp extends OnlineApp {
         /* the size slider and the place buttons: greyed while the HUD is off
          * or disabled (the HMI greys no label) */
         const adjust = c.canChangeHudSize();
-        this._setEnabled(NAV_HUD_NAME, adjust || c.canKeepHud());
+        /* HUD subpage retired: HUD Keep & Blind-Spot switches live on the main page. */
+        this._setVisibleComp(NAV_HUD_NAME, false);
+        this._setEnabled(NAV_HUD_NAME, false);
         this._writeCell(HUD_SIZE_NAME, 'TextDescription', c.hudSizeText(), 'Text', 0);
         if (c.hudSizeStep() !== null) {
             this._writeCell(HUD_SIZE_NAME, 'Value', c.hudSizeStep(), 'SInt', 0);
@@ -735,9 +737,10 @@ class WazeClusterApp extends OnlineApp {
             this._setSelected(box, c.cardOn(name) === true);
             this._setEnabled(box, cards && !(isStock && name === 'speed') && c.cardOn(name) !== null);
         });
-        this._writeDropDown(CARD_PRESET_NAME, t('Dashboard'),
-            CARD_PRESETS.map((name) => t(CARD_PRESET_WORDS[name])), CARD_PRESETS.indexOf(c.cardPreset()));
-        this._setEnabled(CARD_PRESET_NAME, cards && CARD_PRESETS.indexOf(c.cardPreset()) >= 0);
+        /* Dashboard preset is auto-detected from vehicle SOME/IP (bc_feed.js);
+         * keep wocCardPreset hidden and non-interactive. */
+        this._setVisibleComp(CARD_PRESET_NAME, false);
+        this._setEnabled(CARD_PRESET_NAME, false);
         this._writeDropDown(CARD_WHICH_NAME, t('Adjust card'),
             CARD_NAMES.map((name) => t(CARD_NAME_WORDS[name])), Math.max(CARD_NAMES.indexOf(this._cardWhich), 0));
         this._setEnabled(CARD_WHICH_NAME, cards);

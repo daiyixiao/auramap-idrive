@@ -1287,6 +1287,7 @@ FullViewPlan FullViewEngine::plan(uint32_t tw, uint32_t th, uint32_t tex_w, uint
         p.speed_pod = profile_.speed_pod;
         p.guidance_pod = profile_.guidance_pod;
         p.trip_pod = profile_.trip_pod;
+        p.bc_pod = profile_.bc_pod;
         p.map_cards_on_panel = profile_.map_cards_on_panel;
         return p;
     }
@@ -1302,6 +1303,7 @@ FullViewPlan FullViewEngine::plan(uint32_t tw, uint32_t th, uint32_t tex_w, uint
         p.speed_pod = profile_.speed_pod;
         p.guidance_pod = profile_.guidance_pod;
         p.trip_pod = profile_.trip_pod;
+        p.bc_pod = profile_.bc_pod;
         p.map_cards_on_panel = profile_.map_cards_on_panel;
         return p;
     }
@@ -1312,6 +1314,7 @@ FullViewPlan FullViewEngine::plan(uint32_t tw, uint32_t th, uint32_t tex_w, uint
         p.speed_pod = profile_.speed_pod;
         p.guidance_pod = profile_.guidance_pod;
         p.trip_pod = profile_.trip_pod;
+        p.bc_pod = profile_.bc_pod;
         p.map_cards_on_panel = profile_.map_cards_on_panel;
         return p;
     }
@@ -1328,6 +1331,7 @@ FullViewPlan FullViewEngine::plan(uint32_t tw, uint32_t th, uint32_t tex_w, uint
         p.speed_pod = profile_.speed_pod;
         p.guidance_pod = profile_.guidance_pod;
         p.trip_pod = profile_.trip_pod;
+        p.bc_pod = profile_.bc_pod;
         p.map_cards_on_panel = profile_.map_cards_on_panel;
         return p;
     }

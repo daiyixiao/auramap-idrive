@@ -40,6 +40,8 @@ var LCA_SVC = 'de.bmw.dass.driverassistanceapplications.LateralCollisionAvoidanc
 var ADV_LCA_SVC = 'de.bmw.dass.driverassistanceapplications.AssistedDrivingViewLateralCollisionAvoidance';
 var DAA_SVC = 'de.bmw.environmentalmodel.DAADataServer';
 var SICHT_SVC = 'de.bmw.infotainment.navigation.sichtabsicht.SichtAbsicht';
+var MDRIVE_SVC = 'de.bmw.infotainment.misc.MDrive';
+var PATCH_SOCK = process.env.WOC_PATCH_SOCK || '/dev/shm/waze-on-cluster/patch.sock';
 var CAM_SVC = 'de.bmw.infotainment.video.cameraproxy.CameraProxy';
 var ICAM2_SVC = 'de.bmw.infotainment.video.cameraproxy.ICAM2Proxy';
 var CAM34_SOCK = '/run/bimmerhub-cam34/ctl.sock';
@@ -1392,6 +1394,44 @@ function main() {
     }
 
     var sichtLogAt = 0, lastBsmL = -1, lastBsmR = -1;
+    var autoDash = { hasCamera: false, hasM: false, settled: false, lastSent: null };
+    function isMDriveActive(v) {
+        if (!v || typeof v !== 'object') return false;
+        var bad = {
+            SIGNAL_UNBEFUELLT: 1, SIGNAL_UNGUELTIG: 1, NICHT_AKTIV: 1,
+            KEIN_WERT: 1, DUNKELSCHALTUNG: 1, UNAVAILABLE: 1, OFF: 1, INVALID: 1
+        };
+        var keys = Object.keys(v);
+        for (var i = 0; i < keys.length; i++) {
+            var val = v[keys[i]];
+            if (typeof val === 'string' && val.length && !bad[val]) return true;
+        }
+        return false;
+    }
+    function pushAutoPreset() {
+        if (probe || !autoDash.settled) return;
+        var preset = (autoDash.hasM && autoDash.hasCamera) ? 'both'
+            : autoDash.hasCamera ? 'camera'
+            : autoDash.hasM ? 'm'
+            : 'none';
+        if (preset === autoDash.lastSent) return;
+        autoDash.lastSent = preset;
+        console.log('[bc_feed] auto layout_preset=' + preset +
+                    ' (camera=' + (autoDash.hasCamera ? 1 : 0) +
+                    ', m=' + (autoDash.hasM ? 1 : 0) + ')');
+        try {
+            var c = net.createConnection(PATCH_SOCK);
+            c.on('connect', function () {
+                c.end(JSON.stringify({ cmd: 'layout', layout_preset: preset }) + '\n');
+            });
+            c.on('error', function (e) {
+                console.log('[bc_feed] auto layout_preset send err: ' + (e && e.message || e));
+                autoDash.lastSent = null;
+            });
+        } catch (e) {
+            autoDash.lastSent = null;
+        }
+    }
     var cam34 = createCam34Controller(null);
     var turnTracker = createTurnSignalTracker(function (sig) {
         sm.updateData({ turn_sig: sig }, Date.now());
@@ -1636,6 +1676,10 @@ function main() {
             [],
             function (f, v) {
                 if (f !== 'cyclicSceneUpdate') return;
+                if (!autoDash.hasCamera) {
+                    autoDash.hasCamera = true;
+                    pushAutoPreset();
+                }
                 var res = parseSichtAbsichtBlindSpot(v, liveSpeedKmh);
                 if (!res) return;
                 if (res.near.length && Date.now() - sichtLogAt > 2000) {
@@ -1649,11 +1693,26 @@ function main() {
                     lastBsmR = res.bsm_right;
                     sm.updateData({ bsm_left: res.bsm_left, bsm_right: res.bsm_right }, Date.now());
                 }
+            }),
+        subscribeSvc('MDrive', MDRIVE_SVC, '1',
+            ['controlDisplayMSystems'],
+            [],
+            function (f, v) {
+                if (!autoDash.hasM && isMDriveActive(v)) {
+                    autoDash.hasM = true;
+                    pushAutoPreset();
+                }
             })
     ];
 
     Promise.all(tasks).then(function () {
         console.log('[bc_feed] running (mode=' + (probe ? 'probe-30s' : 'live') + ')');
+        if (!probe) {
+            setTimeout(function () {
+                autoDash.settled = true;
+                pushAutoPreset();
+            }, 4500);
+        }
         if (probe) {
             setTimeout(function () {
                 console.log('[bc_feed] --probe 30s complete');

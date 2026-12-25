@@ -629,6 +629,12 @@ private:
     int64_t cam_publish_ms_ = 0;
     int64_t cam_next_ms_ = 0;
     bool hud_cam_active_ = false;
+    uint32_t cam_dw_ = 0, cam_dh_ = 0;
+    uint32_t cam_frames_sent_ = 0;
+    int64_t cam_start_ms_ = 0;
+    float cam_mean_y_ = 75.0f;
+    int cam_lut_bucket_ = -1;
+    uint8_t cam_y_lut_[256] = {};
     std::vector<uint8_t> cam_frame_;
     std::vector<uint8_t> cam_atlas_;
 };

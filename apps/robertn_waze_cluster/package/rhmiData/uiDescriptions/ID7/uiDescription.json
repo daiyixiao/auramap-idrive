@@ -270,6 +270,28 @@
           "name": "wocNavHud",
           "properties": {
             "Visible": {
+              "value": 0,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 0,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "HUD",
+                "type": "Text"
+              }
+            }
+          ]
+        },
+        "61": {
+          "type": "checkBox",
+          "name": "wocHudKeep",
+          "properties": {
+            "Visible": {
               "value": 1,
               "type": "UInt"
             },
@@ -281,8 +303,38 @@
           "rows": [
             {
               "Text": {
-                "value": "HUD",
+                "value": "Keep HUD map over BMW's pop-ups",
                 "type": "Text"
+              },
+              "eParam_RowSelected": {
+                "value": false,
+                "type": "Bool"
+              }
+            }
+          ]
+        },
+        "64": {
+          "type": "checkBox",
+          "name": "wocHudSideCam",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 3,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Turn-signal blind-spot camera on HUD",
+                "type": "Text"
+              },
+              "eParam_RowSelected": {
+                "value": true,
+                "type": "Bool"
               }
             }
           ]
@@ -791,11 +843,11 @@
           "name": "wocCardPreset",
           "properties": {
             "Visible": {
-              "value": 1,
+              "value": 0,
               "type": "UInt"
             },
             "Focusable": {
-              "value": 3,
+              "value": 0,
               "type": "UInt"
             }
           },
@@ -1186,58 +1238,6 @@
               "Text": {
                 "value": "HUD map: —",
                 "type": "Text"
-              }
-            }
-          ]
-        },
-        "61": {
-          "type": "checkBox",
-          "name": "wocHudKeep",
-          "properties": {
-            "Visible": {
-              "value": 1,
-              "type": "UInt"
-            },
-            "Focusable": {
-              "value": 3,
-              "type": "UInt"
-            }
-          },
-          "rows": [
-            {
-              "Text": {
-                "value": "Keep HUD map over BMW's pop-ups",
-                "type": "Text"
-              },
-              "eParam_RowSelected": {
-                "value": false,
-                "type": "Bool"
-              }
-            }
-          ]
-        },
-        "64": {
-          "type": "checkBox",
-          "name": "wocHudSideCam",
-          "properties": {
-            "Visible": {
-              "value": 1,
-              "type": "UInt"
-            },
-            "Focusable": {
-              "value": 3,
-              "type": "UInt"
-            }
-          },
-          "rows": [
-            {
-              "Text": {
-                "value": "Turn-signal blind-spot camera on HUD",
-                "type": "Text"
-              },
-              "eParam_RowSelected": {
-                "value": true,
-                "type": "Bool"
               }
             }
           ]
