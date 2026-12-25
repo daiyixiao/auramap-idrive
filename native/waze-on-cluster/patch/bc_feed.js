@@ -1871,46 +1871,13 @@ function createCam34Controller(initialProxy, initialCamProxy) {
         });
     }
     function closeSock() {
+        /* Video reception is now built directly into waze-on-cluster via
+         * AvbSource(media_transport.avb_streaming.1); no external cam34 sock. */
         if (hb) { clearInterval(hb); hb = null; }
-        ready = false; published = false;
-        if (sock) {
-            var s = sock; sock = null;
-            try { s.end('S'); } catch (e) {}
-            try { s.destroy(); } catch (e) {}
-        }
+        ready = false; published = false; sock = null;
     }
-    function openSock(view) {
-        closeSock();
-        var hello = view === 3 ? 'a' : 'd'; /* 'a'=left 544x408 @15fps, 'd'=right 544x408 @15fps */
-        var s = sock = net.createConnection(CAM34_SOCK);
-        s.on('connect', function () {
-            if (sock === s) {
-                try { s.write(hello); } catch (e) {}
-            }
-        });
-        s.on('data', function (buf) {
-            if (sock !== s) return;
-            var txt = buf.toString();
-            if (!ready && (txt.indexOf(hello) >= 0 || txt.indexOf('R') >= 0)) {
-                ready = true;
-                try { s.write('P'); published = true; } catch (e) {}
-                hb = setInterval(function () {
-                    if (sock === s && s.writable) {
-                        try { s.write('H'); } catch (e) {}
-                    }
-                }, 400);
-                console.log('[bc_feed] cam34 publishing view=' + view + ' (' + hello + ')');
-            }
-        });
-        s.on('error', function (e) {
-            if (sock === s) {
-                console.log('[bc_feed] cam34 sock err:', e.message);
-                closeSock();
-            }
-        });
-        s.on('close', function () {
-            if (sock === s) closeSock();
-        });
+    function openSock() {
+        /* No-op: waze-on-cluster receives AVB stream 1 in-process. */
     }
     function stop(sendStandby) {
         var prevView = activeView;

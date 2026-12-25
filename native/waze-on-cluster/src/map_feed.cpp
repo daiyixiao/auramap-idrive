@@ -1902,14 +1902,13 @@ void MapFeed::update_hud_bsm(int64_t now_ms)
 
 void MapFeed::close_hud_side_cam()
 {
-    if (cam_map_ && cam_map_len_)
-        munmap(cam_map_, cam_map_len_);
-    cam_map_ = nullptr;
-    cam_map_len_ = 0;
-    if (cam_fd_ >= 0)
-        close(cam_fd_);
-    cam_fd_ = -1;
-    cam_last_seq_ = 0;
+    if (cam_producer_) {
+        cam_producer_.reset();
+        log_info("render: built-in AVB side camera stopped");
+    }
+    cam_turn_sig_ = 0;
+    cam_publish_ms_ = 0;
+    cam_frame_.clear();
 }
 
 void MapFeed::set_hud_side_cam(bool on)
@@ -1960,42 +1959,37 @@ void MapFeed::update_hud_side_cam(int64_t now_ms)
     }
     if (now_ms < cam_next_ms_)
         return;
-    static const char *kCamPath = "/dev/shm/mgu-video-bimmerhub-cam34";
-    if (!cam_map_) {
-        cam_fd_ = open(kCamPath, O_RDONLY | O_NONBLOCK);
-        if (cam_fd_ < 0)
-            return;
-        struct stat st;
-        if (fstat(cam_fd_, &st) != 0 || st.st_size < 64) {
-            close_hud_side_cam();
-            return;
-        }
-        void *p = mmap(nullptr, (size_t)st.st_size, PROT_READ, MAP_SHARED, cam_fd_, 0);
-        if (p == MAP_FAILED) {
-            close_hud_side_cam();
-            return;
-        }
-        cam_map_ = static_cast<uint8_t *>(p);
-        cam_map_len_ = (size_t)st.st_size;
+    /* Built-in AVB receiver for media_transport.avb_streaming.1 (544x408 side camera).
+     * Started lazily on turn signal and destroyed immediately when turn signal ends. */
+    static const uint32_t cw = 544u, ch = 408u;
+    if (!cam_producer_) {
+        VideoConfig vcfg;
+        vcfg.avb_stream = "media_transport.avb_streaming.1";
+        vcfg.drm_device = "/dev/dri/renderD128";
+        vcfg.tex_width = cw;
+        vcfg.tex_height = ch;
+        vcfg.tex_level_bits = 0;
+        vcfg.picture_fps = 20;
+        cam_producer_.reset(new VideoProducer(vcfg));
+        cam_producer_->set_pictures(true);
+        cam_turn_sig_ = bc.turn_sig;
+        cam_publish_ms_ = now_ms + 350;  /* discard ICAM2 handoff frames */
+        log_info("render: built-in AVB side camera started (turn_sig=%d)", bc.turn_sig);
+    } else if (cam_turn_sig_ != bc.turn_sig) {
+        cam_turn_sig_ = bc.turn_sig;
+        cam_publish_ms_ = now_ms + 300;  /* discard left<->right switch frames */
     }
-    const auto *hdr = reinterpret_cast<const uint32_t *>(cam_map_);
-    const uint32_t magic = hdr[0];
-    const uint32_t ver = hdr[1];
-    const uint32_t cw = hdr[2];
-    const uint32_t ch = hdr[3];
-    const uint32_t slots = hdr[6];
-    if (magic != 0x4656474du || ver != 1 || cw < 64 || ch < 64 || cw > 1920 || ch > 1080 ||
-        slots == 0 || slots > 8) {
+    cam_producer_->retry_sources(now_ms);
+    uint64_t cid = 0;
+    bool same = false;
+    if (!cam_producer_->take(&cam_frame_, &cid, &same))
         return;
-    }
-    const size_t csize = (size_t)cw * ch * 3 / 2;
-    if (64 + csize * slots > cam_map_len_)
+    if (now_ms < cam_publish_ms_)
         return;
-    const uint32_t seq = __atomic_load_n(hdr + 4, __ATOMIC_ACQUIRE);
-    if (seq == 0 || (hud_cam_active_ && seq == cam_last_seq_))
+    const size_t csize = (size_t)cw * (ch + ch / 2u);
+    if (cam_frame_.size() != csize)
         return;
-    const uint32_t slot = __atomic_load_n(hdr + 5, __ATOMIC_RELAXED) % slots;
-    const uint8_t *src = cam_map_ + 64 + csize * slot;
+    const uint8_t *src = cam_frame_.data();
     /* Must match the video layer's actual pixel dimensions (vo.w x vo.h). */
     const uint32_t dw = (scaling_ && shape_.dw) ? shape_.dw : cfg_.video.w;
     const uint32_t dh = (scaling_ && shape_.dh) ? shape_.dh : cfg_.video.h;
@@ -2004,8 +1998,8 @@ void MapFeed::update_hud_side_cam(int64_t now_ms)
     const size_t dsz = (size_t)dw * dh * 3 / 2;
     if (cam_atlas_.size() != dsz)
         cam_atlas_.resize(dsz);
-    /* Center-crop (aspect-fill) I420 cam34 frame to match layer aspect ratio,
-     * then scale into cluster-render side-by-side UV atlas (16.16 fixed-point). */
+    /* Center-crop (aspect-fill) VideoProducer's native yuv_atlas (544x408, Y then
+     * side-by-side U+V rows of stride cw) to match layer aspect ratio, then scale. */
     uint32_t sx0 = 0, sy0 = 0, scw = cw, sch = ch;
     if ((uint64_t)cw * dh < (uint64_t)ch * dw) {
         sch = (uint32_t)(((uint64_t)cw * dh) / dw) & ~1u;
@@ -2044,20 +2038,20 @@ void MapFeed::update_hud_side_cam(int64_t now_ms)
         }
     }
     const size_t cy = (size_t)cw * ch;
-    const uint32_t cw2 = cw / 2, ch2 = ch / 2;
+    const uint32_t cw2 = cw / 2;
     const uint32_t scw2 = scw / 2, sch2 = sch / 2;
     const uint32_t sx02 = sx0 / 2, sy02 = sy0 / 2;
     const uint32_t dw2 = dw / 2, dh2 = dh / 2;
-    const uint8_t *su = src + cy + (size_t)sy02 * cw2 + sx02;
-    const uint8_t *sv = src + cy + (size_t)cw2 * ch2 + (size_t)sy02 * cw2 + sx02;
+    /* VideoProducer atlas stores U (left cw2) and V (right cw2) on each chroma row of stride cw. */
+    const uint8_t *suv = src + cy + (size_t)sy02 * cw;
     uint8_t *duv = cam_atlas_.data() + (size_t)dw * dh;
     const uint32_t cx_step = (scw2 << 16) / dw2;
     const uint32_t cy_step = (sch2 << 16) / dh2;
     for (uint32_t y = 0; y < dh2; y++) {
         const uint32_t ry = (y * cy_step) >> 16;
         const uint32_t sry = ry < sch2 ? ry : sch2 - 1;
-        const uint8_t *su_row = su + (size_t)sry * cw2;
-        const uint8_t *sv_row = sv + (size_t)sry * cw2;
+        const uint8_t *su_row = suv + (size_t)sry * cw + sx02;
+        const uint8_t *sv_row = su_row + cw2;
         uint8_t *du_row = duv + (size_t)y * dw;
         uint8_t *dv_row = du_row + dw2;
         uint32_t fx = 0;
@@ -2125,8 +2119,7 @@ void MapFeed::update_hud_side_cam(int64_t now_ms)
             }
         }
     }
-    cam_last_seq_ = seq;
-    cam_next_ms_ = now_ms + 33;  /* poll up to 30 Hz so no cam34 frame is missed */
+    cam_next_ms_ = now_ms + 33;  /* poll up to 30 Hz so no AVB frame is missed */
     if (!hud_cam_active_) {
         hud_cam_active_ = true;
         lo_.visible = true;
@@ -3154,7 +3147,7 @@ int64_t MapFeed::wake_in_ms(int64_t now_ms) const
     /* A test picture steps on the clock; on a connection that is down there
      * is nothing to send, so the retry's own wait decides (a 1 ms wake for a
      * picture that cannot go would spin the loop). */
-    if (hud_cam_active_ && layer_ && client_.connected()) {
+    if ((hud_cam_active_ || cam_producer_) && layer_ && client_.connected()) {
         const int64_t cam_w = std::max<int64_t>(1, cam_next_ms_ > now_ms ? cam_next_ms_ - now_ms : 16);
         return cam_w < 33 ? cam_w : 33;
     }

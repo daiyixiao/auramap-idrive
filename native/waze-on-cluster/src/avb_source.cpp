@@ -44,8 +44,13 @@ bool AvbSource::start(const std::string &stream, const Sink &sink, std::string *
     bytes_ = 0;
     packets_ = 0;
 
+    static std::atomic<uint32_t> s_avb_seq{0};
+    const uint32_t seq = ++s_avb_seq;
     char name[64];
-    std::snprintf(name, sizeof name, "woc.avb.%d", (int)getpid());
+    if (seq == 1)
+        std::snprintf(name, sizeof name, "woc.avb.%d", (int)getpid());
+    else
+        std::snprintf(name, sizeof name, "woc.avb.%d.%u", (int)getpid(), seq);
     handle_ = ias_avbbridge_create_receiver(name, stream.c_str());
     if (!handle_) {
         *err = "create_receiver(" + stream + ") failed";

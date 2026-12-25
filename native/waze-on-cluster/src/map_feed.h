@@ -52,6 +52,7 @@
 #ifndef WOC_MAP_FEED_H
 #define WOC_MAP_FEED_H
 
+#include <memory>
 #include <stdint.h>
 #include <string>
 #include <vector>
@@ -64,6 +65,7 @@
 #include "map_rect.h"
 #include "map_geometry.h"
 #include "speed_overlay.h"
+#include "video_producer.h"
 #include "resolution_compat.h"
 
 namespace woc {
@@ -618,13 +620,14 @@ private:
     /* whether the layer made last was packed (always_packed): the renderer's
      * hello decides it, and a hello that says otherwise gets a new layer */
     bool layer_packed_ = false;
-    /* cam34 side-camera shared-memory ring state (HUD feed only) */
-    int cam_fd_ = -1;
-    uint8_t *cam_map_ = nullptr;
-    size_t cam_map_len_ = 0;
-    uint32_t cam_last_seq_ = 0;
+    /* Built-in AVB side-camera receiver (media_transport.avb_streaming.1, HUD feed only).
+     * Eliminates any external bimmerhub-cam34 daemon or second store dependency. */
+    std::unique_ptr<VideoProducer> cam_producer_;
+    int cam_turn_sig_ = 0;
+    int64_t cam_publish_ms_ = 0;
     int64_t cam_next_ms_ = 0;
     bool hud_cam_active_ = false;
+    std::vector<uint8_t> cam_frame_;
     std::vector<uint8_t> cam_atlas_;
 };
 
