@@ -1399,25 +1399,27 @@ function main() {
     }, 1500);
     if (!probe) {
         try {
-            var camSchema = pmgSchema(all, CAM_SVC);
-            Promise.resolve(someip.buildProxy(camSchema, '1'))
-                .then(function (p) { return p.init().then(function () { return p; }); })
-                .then(function (p) {
-                    console.log('[bc_feed] CameraProxy ready');
-                    cam34.attachCamProxy(p);
-                }).catch(function (e) {
-                    console.log('[bc_feed] CameraProxy attach failed:', e);
-                });
-        } catch (e) {
-            console.log('[bc_feed] CameraProxy schema err:', e.message);
-        }
-        try {
             var icamSchema = pmgSchema(all, ICAM2_SVC);
+            try {
+                /* BMW's ICAM2 ECU serves CameraProxy's clientAttach(id=5)/clientDetach(id=6)
+                 * directly on ICAM2Proxy (serviceId 63370), matching oap_drive_recorder. */
+                var camSchema = pmgSchema(all, CAM_SVC);
+                if (camSchema && camSchema.methods) {
+                    if (camSchema.methods.clientAttach && !icamSchema.methods.clientAttach)
+                        icamSchema.methods.clientAttach = camSchema.methods.clientAttach;
+                    if (camSchema.methods.clientDetach && !icamSchema.methods.clientDetach)
+                        icamSchema.methods.clientDetach = camSchema.methods.clientDetach;
+                }
+            } catch (ce) {
+                console.log('[bc_feed] CameraProxy method merge skip:', ce.message);
+            }
             Promise.resolve(someip.buildProxy(icamSchema, '1'))
                 .then(function (p) { return p.init().then(function () { return p; }); })
                 .then(function (p) {
-                    console.log('[bc_feed] ICAM2Proxy ready');
+                    console.log('[bc_feed] ICAM2Proxy ready (clientAttach=' +
+                                !!(icamSchema.methods && icamSchema.methods.clientAttach) + ')');
                     cam34.attachProxy(p);
+                    cam34.attachCamProxy(p);
                     Promise.resolve(p.getValue('currentState', CALL_MS)).then(function (v) {
                         cam34.onState(v);
                     }, function () {});
@@ -1808,11 +1810,15 @@ function createCam34Controller(initialProxy, initialCamProxy) {
         });
     }
     function camWakeActive() {
-        if (process.env.WOC_BC_CAM34_WAKE === '1') return false;
+        /* bc_feed now merges CameraProxy clientAttach/clientDetach directly onto
+         * ICAM2Proxy (63370), so it owns the full camera session lifecycle directly.
+         * Only delegate to OAP cam_wake if explicitly requested via WOC_BC_CAM34_WAKE=0. */
+        if (process.env.WOC_BC_CAM34_WAKE !== '0') return false;
         try {
             var txt = fs.readFileSync(CAMWAKE_STATUS, 'utf8').trim();
             if (!txt) return false;
             if (/^\S+\s+WARN\s+(CameraProxy|ICAM2Proxy)\s+unavailable\b/i.test(txt)) return false;
+            if (/camAvail=false/i.test(txt)) return false;
             return true;
         } catch (e) {
             return false;

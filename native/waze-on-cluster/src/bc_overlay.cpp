@@ -1469,17 +1469,75 @@ void draw_oem_media_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, con
                                   ? load_cached_cover(d.cover_rev, (uint32_t)cover_side)
                                   : nullptr;
 
-    /* The wing wash first, artwork or not. The glow underneath is only for
-     * the empty tile: with a cover the artwork itself carries the light. */
-    fill_wing_backdrop(rgba, w, h, cov ? cov->rgba.data() : nullptr, cov ? cov->side : 0u, ox, oy);
-    if (!cov) {
-        rgba_radial_glow(rgba, w, h, (double)mid_x, (double)cover_y + cover_side * 0.5,
-                         (double)f.L(138), 56, 178, 246, has_media ? 38 : 24);
+    /* Cache the static 536x520 wing backdrop + artwork cover per cover_rev so
+     * 1 Hz pos_s ticks only memcpy the cached canvas and repaint the text/rail. */
+    struct WingBgCache {
+        uint32_t w = 0, h = 0;
+        int ox = 0, oy = 0, cover_rev = -2, art = -1;
+        bool has_media = false;
+        std::vector<uint8_t> buf;
+    };
+    static WingBgCache bg_cache;
+    const int art = cov ? 1 : 0;
+    const bool cache_hit = bg_cache.w == w && bg_cache.h == h && bg_cache.ox == ox &&
+                           bg_cache.oy == oy && bg_cache.cover_rev == d.cover_rev &&
+                           bg_cache.art == art && bg_cache.has_media == has_media &&
+                           bg_cache.buf.size() == (size_t)w * h * 4;
+    if (!cache_hit) {
+        bg_cache.w = w; bg_cache.h = h; bg_cache.ox = ox; bg_cache.oy = oy;
+        bg_cache.cover_rev = d.cover_rev; bg_cache.art = art; bg_cache.has_media = has_media;
+        bg_cache.buf.assign((size_t)w * h * 4, 0);
+        fill_wing_backdrop(&bg_cache.buf, w, h, cov ? cov->rgba.data() : nullptr,
+                           cov ? cov->side : 0u, ox, oy);
+        if (!cov) {
+            rgba_radial_glow(&bg_cache.buf, w, h, (double)mid_x, (double)cover_y + cover_side * 0.5,
+                             (double)f.L(138), 56, 178, 246, has_media ? 38 : 24);
+        }
+        if (cov) {
+            blit_cover_rounded(&bg_cache.buf, w, h, cover_x, cover_y, (uint32_t)cover_side, cover_r,
+                               cov->rgba);
+        }
+        /* Subtle feathered dark scrim behind title/artist/progress rail so white
+         * text stays crisp over bright daytime maps without showing a hard box. */
+        if (has_media) {
+            const double scx = (double)mid_x;
+            const double scy = (double)f.Y(388);
+            const double srx = (double)f.L(216);
+            const double sry = (double)f.L(88);
+            const int x0 = std::max(0, (int)std::floor(scx - srx));
+            const int x1 = std::min((int)w - 1, (int)std::ceil(scx + srx));
+            const int y0 = std::max(0, (int)std::floor(scy - sry));
+            const int y1 = std::min((int)h - 1, (int)std::ceil(scy + sry));
+            for (int py = y0; py <= y1; py++) {
+                const double ny = ((double)py - scy) / sry;
+                for (int px = x0; px <= x1; px++) {
+                    const double nx = ((double)px - scx) / srx;
+                    const double r2 = nx * nx + ny * ny;
+                    if (r2 >= 1.0)
+                        continue;
+                    const double t = 1.0 - r2;
+                    const uint32_t sa = (uint32_t)(t * t * 112.0 + 0.5);
+                    if (!sa)
+                        continue;
+                    uint8_t *p = &bg_cache.buf[((size_t)py * w + (size_t)px) * 4];
+                    const uint32_t da = p[3];
+                    const uint32_t inv = 255u - sa;
+                    const uint32_t oa = sa + (da * inv + 127u) / 255u;
+                    if (oa) {
+                        p[0] = (uint8_t)((8u * sa + ((uint32_t)p[0] * da * inv) / 255u) / oa);
+                        p[1] = (uint8_t)((12u * sa + ((uint32_t)p[1] * da * inv) / 255u) / oa);
+                        p[2] = (uint8_t)((20u * sa + ((uint32_t)p[2] * da * inv) / 255u) / oa);
+                        p[3] = (uint8_t)std::min<uint32_t>(255u, oa);
+                    }
+                }
+            }
+        }
     }
+    std::memcpy(rgba->data(), bg_cache.buf.data(), bg_cache.buf.size());
+
     /* One line per change, so a bare-looking page can be told apart from a
      * page whose source simply ships no artwork. */
     static int seen_rev = -1, seen_art = -1;
-    const int art = cov ? 1 : 0;
     if (d.cover_rev != seen_rev || art != seen_art) {
         seen_rev = d.cover_rev;
         seen_art = art;
@@ -1487,11 +1545,7 @@ void draw_oem_media_rgba(std::vector<uint8_t> *rgba, uint32_t w, uint32_t h, con
                      art ? "yes" : "none");
     }
 
-    if (cov) {
-        /* blitCoverArt(): a 4 px rounded square, no rim -- the reference lets
-         * the artwork's own edge sit on the wash. */
-        blit_cover_rounded(rgba, w, h, cover_x, cover_y, (uint32_t)cover_side, cover_r, cov->rgba);
-    } else {
+    if (!cov) {
         /* The empty tile and its double-eighth note, at the reference's offsets. */
         rgba_fill_round_rect(rgba, w, h, cover_x, cover_y, cover_side, cover_side, cover_r, kColTileBg);
         rgba_stroke_round_rect(rgba, w, h, cover_x, cover_y, cover_side, cover_side, cover_r,
@@ -1597,8 +1651,7 @@ bool BcData::same(const BcData &o) const
         drive_pct != o.drive_pct || recup_pct != o.recup_pct || oil_c != o.oil_c ||
         coolant_c != o.coolant_c || soc12 != o.soc12 || title != o.title ||
         artist != o.artist || playing != o.playing || pos_s != o.pos_s ||
-        dur_s != o.dur_s || cover_rev != o.cover_rev ||
-        bsm_left != o.bsm_left || bsm_right != o.bsm_right || turn_sig != o.turn_sig)
+        dur_s != o.dur_s || cover_rev != o.cover_rev)
         return false;
     for (int i = 0; i < 4; i++) {
         if (press_kpa[i] != o.press_kpa[i] || target_kpa[i] != o.target_kpa[i] ||

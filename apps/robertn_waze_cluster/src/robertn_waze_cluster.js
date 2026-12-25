@@ -192,9 +192,13 @@ class WazeClusterApp extends OnlineApp {
         /* The speed pod is fed whether or not a page is visible: the shared
          * file keeps the reading going after _setVisible closes the sockets. */
         this._speed = speedSource.watch(someipBuilders, this._control, logger);
-        this._camWake = camWake.watch(someipBuilders, logger, {
-            isEnabled: () => this._control.hudSideCamShown() !== false,
-        });
+        /* bc_feed.js owns ICAM2Proxy (63370) clientAttach/clientDetach directly;
+         * only run in-app camWake when explicitly requested via WOC_OAP_CAM_WAKE=1. */
+        this._camWake = process.env.WOC_OAP_CAM_WAKE === '1'
+            ? camWake.watch(someipBuilders, logger, {
+                isEnabled: () => this._control.hudSideCamShown() !== false,
+            })
+            : null;
         if (!this.rhmiApplication) {
             logger.info('no RhmiApplication for this start reason; initializing without a screen');
             return this.initialized();

@@ -501,6 +501,8 @@ private:
         std::vector<uint8_t> alpha_up, rgba, rgba_up;
         size_t want = 0;
         int64_t last_ms = 0;
+        GuidanceData last_data;
+        uint8_t last_dim = 100;
         bool has_frame = false;
         bool card_active = false;    /* the PMG feed reports a maneuver */
         bool refused = false;

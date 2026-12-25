@@ -524,7 +524,7 @@ void MapFeed::make_layer()
      * itself cut square into the gap, so this quad IS the square and the crop
      * below is what makes it square instead of squeezed. */
     hud_square_ = MapRect();
-    if (cfg_.target == "hud" && !cfg_.hud_cards_only && fv.enabled && fv.hud_mini &&
+    if (cfg_.target == "hud" && fv.enabled && fv.hud_mini &&
         hud_square_rect(fv, tw, th, q, &hud_square_))
         q = crk::QuadRect{hud_square_.x, hud_square_.y, hud_square_.w, hud_square_.h};
     if (hud_square_.set() && !cfg_.scale_down)
@@ -1174,7 +1174,7 @@ MapRect shifted_rect(const MapRect &r, int dx, int dy, uint32_t tw, uint32_t th)
  * with the map's own right edge without ever covering its pixels. Held
  * inside the HUD, and never against the map's own size. */
 MapRect hud_card_rect(const GuidancePod &pod, uint32_t tw, uint32_t th, const crk::QuadRect &q,
-                      bool cards_only = false, bool is_trip = false)
+                      bool /*cards_only*/ = false, bool /*is_trip*/ = false)
 {
     uint32_t w = pod.hud_w, h = pod.hud_h;
     if (w > tw)
@@ -1183,14 +1183,7 @@ MapRect hud_card_rect(const GuidancePod &pod, uint32_t tw, uint32_t th, const cr
         h = th & ~1u;
     const long gap = (long)pod.hud_gap;
     long x = 0, y = 0;
-    if (cards_only) {
-        /* Map mode (no HUD map): stack turn + arrival compactly inside the
-         * proven visible right column (x=368..672), leaving x=0..368 clear
-         * for stock speed and ADAS while avoiding right-edge clipping. */
-        x = 368;
-        y = is_trip ? 310 : 196;
-    } else {
-        switch (pod.hud_anchor) {
+    switch (pod.hud_anchor) {
     case 0:  /* the map's top right, inside it */
         x = (long)q.x + (long)q.w - (long)w - gap;
         y = (long)q.y + gap;
@@ -1215,7 +1208,6 @@ MapRect hud_card_rect(const GuidancePod &pod, uint32_t tw, uint32_t th, const cr
     }
     x += pod.hud_dx;
     y += pod.hud_dy;
-    }
     const long max_x = (long)tw - (long)w, max_y = (long)th - (long)h;
     if (x < 0)
         x = 0;
@@ -1929,12 +1921,14 @@ void MapFeed::set_hud_side_cam(bool on)
         hud_cam_active_ = false;
         close_hud_side_cam();
         if (layer_) {
-            if (cfg_.hud_cards_only) {
-                lo_.visible = false;
-                lo_.contend = false;
-                client_.set(layer_, lo_);
-            } else {
-                held_new_ = true;
+            lo_.visible = false;
+            lo_.contend = false;
+            client_.set(layer_, lo_);
+            sync_mask();
+            if (!cfg_.hud_cards_only) {
+                show_due_ = live_ && !frozen_ && picture_ == Picture::Shown;
+                held_new_ = !held_.empty();
+                next_send_ms_ = 0;
             }
         }
         log_info("render: HUD side camera disabled from menu");
@@ -1951,12 +1945,14 @@ void MapFeed::update_hud_side_cam(int64_t now_ms)
         if (hud_cam_active_) {
             hud_cam_active_ = false;
             close_hud_side_cam();
-            if (cfg_.hud_cards_only) {
-                lo_.visible = false;
-                lo_.contend = false;
-                client_.set(layer_, lo_);
-            } else {
-                held_new_ = true;
+            lo_.visible = false;
+            lo_.contend = false;
+            client_.set(layer_, lo_);
+            sync_mask();
+            if (!cfg_.hud_cards_only) {
+                show_due_ = live_ && !frozen_ && picture_ == Picture::Shown;
+                held_new_ = !held_.empty();
+                next_send_ms_ = 0;
             }
             log_info("render: HUD side camera off (turn signal ended)");
         }
@@ -2008,42 +2004,136 @@ void MapFeed::update_hud_side_cam(int64_t now_ms)
     const size_t dsz = (size_t)dw * dh * 3 / 2;
     if (cam_atlas_.size() != dsz)
         cam_atlas_.resize(dsz);
-    /* Scale I420 (cam34) into cluster-render side-by-side UV atlas. */
+    /* Center-crop (aspect-fill) I420 cam34 frame to match layer aspect ratio,
+     * then scale into cluster-render side-by-side UV atlas (16.16 fixed-point). */
+    uint32_t sx0 = 0, sy0 = 0, scw = cw, sch = ch;
+    if ((uint64_t)cw * dh < (uint64_t)ch * dw) {
+        sch = (uint32_t)(((uint64_t)cw * dh) / dw) & ~1u;
+        if (sch < 16) sch = 16;
+        if (sch > ch) sch = ch;
+        sy0 = ((ch - sch) / 2) & ~1u;
+    } else if ((uint64_t)cw * dh > (uint64_t)ch * dw) {
+        scw = (uint32_t)(((uint64_t)ch * dw) / dh) & ~1u;
+        if (scw < 16) scw = 16;
+        if (scw > cw) scw = cw;
+        sx0 = ((cw - scw) / 2) & ~1u;
+    }
+    /* Bilinear 16.16 fixed-point scale on Y plane (crisp lane lines, low CPU). */
     uint8_t *dy = cam_atlas_.data();
-    const uint8_t *sy = src;
+    const uint8_t *sy = src + (size_t)sy0 * cw + sx0;
+    const uint32_t x_step = (dw > 1 && scw > 1) ? (((scw - 1u) << 16) / (dw - 1u)) : 0u;
+    const uint32_t y_step = (dh > 1 && sch > 1) ? (((sch - 1u) << 16) / (dh - 1u)) : 0u;
     for (uint32_t y = 0; y < dh; y++) {
-        const uint32_t ry = (uint32_t)((uint64_t)y * ch / dh);
-        const uint8_t *srow = sy + (size_t)ry * cw;
+        const uint32_t fy = y * y_step;
+        const uint32_t ry0 = fy >> 16;
+        const uint32_t ry1 = (ry0 + 1u < sch) ? ry0 + 1u : ry0;
+        const uint32_t wy = (fy >> 8) & 0xffu;
+        const uint32_t iwy = 256u - wy;
+        const uint8_t *srow0 = sy + (size_t)ry0 * cw;
+        const uint8_t *srow1 = sy + (size_t)ry1 * cw;
         uint8_t *drow = dy + (size_t)y * dw;
-        for (uint32_t x = 0; x < dw; x++)
-            drow[x] = srow[(uint32_t)((uint64_t)x * cw / dw)];
+        uint32_t fx = 0;
+        for (uint32_t x = 0; x < dw; x++, fx += x_step) {
+            const uint32_t rx0 = fx >> 16;
+            const uint32_t rx1 = (rx0 + 1u < scw) ? rx0 + 1u : rx0;
+            const uint32_t wx = (fx >> 8) & 0xffu;
+            const uint32_t iwx = 256u - wx;
+            const uint32_t v0 = (srow0[rx0] * iwx + srow0[rx1] * wx) >> 8;
+            const uint32_t v1 = (srow1[rx0] * iwx + srow1[rx1] * wx) >> 8;
+            drow[x] = (uint8_t)((v0 * iwy + v1 * wy + 128u) >> 8);
+        }
     }
     const size_t cy = (size_t)cw * ch;
     const uint32_t cw2 = cw / 2, ch2 = ch / 2;
+    const uint32_t scw2 = scw / 2, sch2 = sch / 2;
+    const uint32_t sx02 = sx0 / 2, sy02 = sy0 / 2;
     const uint32_t dw2 = dw / 2, dh2 = dh / 2;
-    const uint8_t *su = src + cy;
-    const uint8_t *sv = src + cy + (size_t)cw2 * ch2;
+    const uint8_t *su = src + cy + (size_t)sy02 * cw2 + sx02;
+    const uint8_t *sv = src + cy + (size_t)cw2 * ch2 + (size_t)sy02 * cw2 + sx02;
     uint8_t *duv = cam_atlas_.data() + (size_t)dw * dh;
+    const uint32_t cx_step = (scw2 << 16) / dw2;
+    const uint32_t cy_step = (sch2 << 16) / dh2;
     for (uint32_t y = 0; y < dh2; y++) {
-        const uint32_t ry = (uint32_t)((uint64_t)y * ch2 / dh2);
-        const uint8_t *su_row = su + (size_t)ry * cw2;
-        const uint8_t *sv_row = sv + (size_t)ry * cw2;
+        const uint32_t ry = (y * cy_step) >> 16;
+        const uint32_t sry = ry < sch2 ? ry : sch2 - 1;
+        const uint8_t *su_row = su + (size_t)sry * cw2;
+        const uint8_t *sv_row = sv + (size_t)sry * cw2;
         uint8_t *du_row = duv + (size_t)y * dw;
         uint8_t *dv_row = du_row + dw2;
-        for (uint32_t x = 0; x < dw2; x++) {
-            const uint32_t rx = (uint32_t)((uint64_t)x * cw2 / dw2);
+        uint32_t fx = 0;
+        for (uint32_t x = 0; x < dw2; x++, fx += cx_step) {
+            const uint32_t rx = fx >> 16;
             du_row[x] = su_row[rx];
             dv_row[x] = sv_row[rx];
         }
     }
+    /* 5AU BSM fusion: when turning into a side with an active blind-spot alert,
+     * draw a vivid pulsing amber-red 4 px border directly around the live camera. */
+    const bool bsm_danger = (bc.turn_sig == 1 && bc.bsm_left) || (bc.turn_sig == 2 && bc.bsm_right);
+    if (bsm_danger) {
+        const bool hi = ((now_ms / 220) & 1) == 0;
+        const uint8_t by = hi ? 196 : 132;
+        const uint8_t bu = hi ? 52 : 72;
+        const uint8_t bv = hi ? 218 : 196;
+        const uint32_t bw = 4u;
+        for (uint32_t y = 0; y < dh; y++) {
+            uint8_t *drow = dy + (size_t)y * dw;
+            if (y < bw || y + bw >= dh) {
+                std::memset(drow, by, dw);
+            } else {
+                for (uint32_t x = 0; x < bw; x++) {
+                    drow[x] = by;
+                    drow[dw - 1u - x] = by;
+                }
+            }
+        }
+        const uint32_t cbw = 2u;
+        for (uint32_t y = 0; y < dh2; y++) {
+            uint8_t *du_row = duv + (size_t)y * dw;
+            uint8_t *dv_row = du_row + dw2;
+            if (y < cbw || y + cbw >= dh2) {
+                std::memset(du_row, bu, dw2);
+                std::memset(dv_row, bv, dw2);
+            } else {
+                for (uint32_t x = 0; x < cbw; x++) {
+                    du_row[x] = bu; du_row[dw2 - 1u - x] = bu;
+                    dv_row[x] = bv; dv_row[dw2 - 1u - x] = bv;
+                }
+            }
+        }
+    }
+    /* Rounded corners matching the HUD map (transparent black Y=16, U=V=128). */
+    const uint32_t cr = shape_.radius ? shape_.radius : (dh / 12u > 6u ? dh / 12u : 6u);
+    if (cr * 2u < dw && cr * 2u < dh) {
+        const int32_t r2 = (int32_t)(cr * cr);
+        for (uint32_t y = 0; y < cr; y++) {
+            const int32_t dyc = (int32_t)cr - 1 - (int32_t)y;
+            for (uint32_t x = 0; x < cr; x++) {
+                const int32_t dxc = (int32_t)cr - 1 - (int32_t)x;
+                if (dxc * dxc + dyc * dyc <= r2)
+                    continue;
+                const uint32_t xs[2] = {x, dw - 1u - x};
+                const uint32_t ys[2] = {y, dh - 1u - y};
+                for (int yi = 0; yi < 2; yi++) {
+                    for (int xi = 0; xi < 2; xi++) {
+                        dy[(size_t)ys[yi] * dw + xs[xi]] = 16;
+                        uint8_t *du_row = duv + (size_t)(ys[yi] >> 1) * dw;
+                        du_row[xs[xi] >> 1] = 128;
+                        du_row[dw2 + (xs[xi] >> 1)] = 128;
+                    }
+                }
+            }
+        }
+    }
     cam_last_seq_ = seq;
-    cam_next_ms_ = now_ms + 66;  /* ~15 fps cap */
+    cam_next_ms_ = now_ms + 33;  /* poll up to 30 Hz so no cam34 frame is missed */
     if (!hud_cam_active_) {
         hud_cam_active_ = true;
         lo_.visible = true;
         lo_.contend = !hosted();
         client_.set(layer_, lo_);
-        log_info("render: HUD side camera on (turn_sig=%d, %ux%u -> %ux%u)", bc.turn_sig, cw, ch, dw, dh);
+        log_info("render: HUD side camera on (turn_sig=%d, %ux%u crop %ux%u+%u+%u -> %ux%u at %d,%d)",
+                 bc.turn_sig, cw, ch, scw, sch, sx0, sy0, dw, dh, lo_.x, lo_.y);
     }
     client_.frame(layer_, &cam_atlas_, ++id_);
 }
@@ -2674,6 +2764,7 @@ void MapFeed::update_guidance_pods(const uint8_t *src, uint32_t src_w, uint32_t 
         if (cfg_.target == "hud")
             spec.cap = gs.pod.hud_cap;
         spec.oem_box = true;
+        spec.dim_pct = (cfg_.target == "hud" && gs.pod.kind == kCardTrip && hud_cam_active_) ? 45 : 100;
         spec.data = GuidanceStore::instance().get(now_ms);
         const bool was_active = gs.card_active;
         gs.card_active = spec.data.active(gs.pod.kind);
@@ -2686,6 +2777,12 @@ void MapFeed::update_guidance_pods(const uint8_t *src, uint32_t src_w, uint32_t 
             continue;
         }
         if (gs.is_image) {
+            /* Short-circuit unchanged HUD RGBA cards before running blur/compositing. */
+            if (gs.has_frame && spec.data.same_for(gs.pod.kind, gs.last_data) &&
+                spec.dim_pct == gs.last_dim) {
+                show_guidance_slot(c, map_shown());
+                continue;
+            }
             if (!guidance_overlay_draw_rgba(spec, &gs.rgba))
                 continue;
             if (gs.rgba.size() != gs.want) {
@@ -2702,6 +2799,8 @@ void MapFeed::update_guidance_pods(const uint8_t *src, uint32_t src_w, uint32_t 
                                    : true;
             if (ok_up) {
                 gs.has_frame = true;
+                gs.last_data = spec.data;
+                gs.last_dim = spec.dim_pct;
                 gs.refused = false;
                 show_guidance_slot(c, map_shown());
             } else if (!gs.refused) {
@@ -2749,7 +2848,7 @@ void MapFeed::update_bc_pod(const uint8_t *src, uint32_t src_w, uint32_t src_h,
     if (data_dirty && cur.page == kBcEnergy)
         s_energy_anim_active_until_ms = (double)now_ms + 700.0;
     const bool dirty = data_dirty || energy_animating;
-    const uint32_t eff_fps = (cur.page == kBcEnergy) ? std::max<uint32_t>(bc_.pod.fps, 12u) : bc_.pod.fps;
+    const uint32_t eff_fps = (cur.page == kBcEnergy) ? std::max<uint32_t>(bc_.pod.fps, 8u) : bc_.pod.fps;
     if (dirty && (page_changed || band_due(now_ms, bc_.last_ms, eff_fps))) {
         BcOverlaySpec spec;
         spec.w = bc_.pod.rect.w;
@@ -3031,7 +3130,7 @@ void MapFeed::changed(uint64_t id)
 
 bool MapFeed::wants_picture(int64_t now_ms) const
 {
-    return elsewhere_ && held_new_ && sending() && now_ms >= next_send_ms_ && worker_.idle();
+    return !hud_cam_active_ && elsewhere_ && held_new_ && sending() && now_ms >= next_send_ms_ && worker_.idle();
 }
 
 bool MapFeed::latest(std::vector<uint8_t> *out) const
@@ -3055,6 +3154,10 @@ int64_t MapFeed::wake_in_ms(int64_t now_ms) const
     /* A test picture steps on the clock; on a connection that is down there
      * is nothing to send, so the retry's own wait decides (a 1 ms wake for a
      * picture that cannot go would spin the loop). */
+    if (hud_cam_active_ && layer_ && client_.connected()) {
+        const int64_t cam_w = std::max<int64_t>(1, cam_next_ms_ > now_ms ? cam_next_ms_ - now_ms : 16);
+        return cam_w < 33 ? cam_w : 33;
+    }
     if (test_on_ && layer_ && client_.connected())
         return std::max<int64_t>(1, pattern_ms_ ? pattern_ms_ + kPatternMs - now_ms : 0);
     if (!scaling_ || !layer_)
@@ -3083,6 +3186,7 @@ void MapFeed::show_when_sent()
         return;
     show_due_ = false;
     lo_.visible = true;
+    lo_.contend = !hosted() && !(cfg_.target == "hud" && cfg_.hud_cards_only);
     client_.set(layer_, lo_);
     sync_mask();
 }

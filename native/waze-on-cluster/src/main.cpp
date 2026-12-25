@@ -1008,7 +1008,7 @@ int serve(Config cfg)
             producer.track_keyframe_wait(now);
             std::string ask_line;
             const KeyframeAsk::Ask ask = keyframe_ask.sample(
-                now, producer.stream_lost() || producer.keyframe_stall_ms(now) >= StreamHealth::kLostMs,
+                now, producer.stream_lost() || producer.keyframe_stall_ms(now) >= 1500,
                 alt_state == AltScreen::Connected, producer.last_frame_ms(), &ask_line);
             if (!ask_line.empty())
                 log_info("%s", ask_line.c_str());

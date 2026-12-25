@@ -287,6 +287,16 @@ struct GuidanceData {
      * setting of its own. The value is copied into SpeedStore, so it
      * outlives the reading the way the sign it came from does. */
     int limit_kmh = -1;
+    bool same_for(int kind, const GuidanceData &o) const
+    {
+        if (nav_active != o.nav_active)
+            return false;
+        if (kind == kCardTrip)
+            return remain_m == o.remain_m && arrival_hh == o.arrival_hh &&
+                   arrival_mm == o.arrival_mm && clock_12h == o.clock_12h;
+        return turn == o.turn && distance_m == o.distance_m && next_turn == o.next_turn &&
+               next_dist_m == o.next_dist_m && road == o.road && lanes == o.lanes;
+    }
     /* ProjectedModeGuiding publishes waypoints (arrival clock, travel time)
      * about every ten seconds, but the maneuver itself only travels in method
      * arguments we never intercept.
@@ -375,6 +385,7 @@ struct GuidanceOverlaySpec {
      * with the panel's card. */
     uint32_t cap = 0;
     bool oem_box = false;         /* BMW iDrive 7 0x105 two-row turn box with lanes & next turn */
+    uint8_t dim_pct = 100;        /* 0..100 overall opacity multiplier (e.g. 45 while side cam active) */
     GuidanceData data;
 };
 

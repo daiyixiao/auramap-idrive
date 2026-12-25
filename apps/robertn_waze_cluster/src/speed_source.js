@@ -51,10 +51,24 @@ function watch(someipBuilders, control, log, options) {
     let stopped = false;
     let timer = null;
 
+    let lastWriteAt = 0;
+    const externalFresh = () => {
+        try {
+            const st = fs.statSync(SHARED_PATH);
+            const age = Date.now() - st.mtimeMs;
+            /* If standalone waze-on-cluster-speed.service wrote within 4 s
+             * (and it wasn't our own write), skip redundant SOME/IP polling. */
+            return age >= 0 && age < 4000 && Math.abs(st.mtimeMs - lastWriteAt) > 250;
+        } catch (_) {
+            return false;
+        }
+    };
+
     const send = () => {
         if (stopped) return;
         const value = current === null ? -1 : current;
         writeShared(value);
+        lastWriteAt = Date.now();
         /* The socket is closed whenever the page is hidden. A send on a
          * closed socket must never take the timer (or the process) down:
          * the shared file above is what keeps the pod fed while hidden. */
@@ -65,6 +79,7 @@ function watch(someipBuilders, control, log, options) {
 
     const tick = () => {
         if (stopped) return;
+        if (externalFresh()) return;
         if (proxy && proxy[FIELD] && typeof proxy[FIELD].getValue === 'function') {
             Promise.resolve()
                 .then(() => proxy[FIELD].getValue())

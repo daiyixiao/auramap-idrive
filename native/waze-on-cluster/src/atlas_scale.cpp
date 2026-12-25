@@ -349,8 +349,58 @@ bool AtlasScaler::key_background(uint8_t *d, const uint8_t *rlut)
             mode = v;
     bg_ = bg_ < 0 ? mode * 16 : bg_ + (mode * 16 - bg_) / 4;
     const int bg = bg_ / 16;
-    if (bg > kKeyMaxBg)
-        return false;
+    if (bg > kKeyMaxBg) {
+        /* Daytime HUD anti-glare pass: softly compress high-luma cream/white
+         * map background while keeping saturated route lines crisp, plus a
+         * gentle 10 px edge vignette so the map floats on the windshield
+         * without a harsh bright rectangle blocking taillights. */
+        uint8_t day_lut[256];
+        for (int v = 0; v < 256; v++) {
+            int yv = v;
+            if (v > 140) {
+                /* Compress 140..255 -> 140..202 (~25% glare reduction). */
+                yv = 140 + ((v - 140) * 140) / 256;
+            }
+            day_lut[v] = rlut ? rlut[yv] : (uint8_t)yv;
+        }
+        const uint32_t vig = std::min<uint32_t>(10u, std::min(dw_, dh_) / 6u);
+        uint8_t *u = d + n, *v = u + half_w;
+        for (uint32_t y = 0; y < dh_; y++) {
+            uint8_t *row = d + (size_t)y * dw_;
+            const uint32_t dy = std::min(y, dh_ - 1 - y);
+            const uint32_t ky = (vig && dy < vig) ? (128u + (dy * 128u) / vig) : 256u;
+            for (uint32_t x = 0; x < dw_; x++) {
+                const uint32_t dx = std::min(x, dw_ - 1 - x);
+                const uint32_t kx = (vig && dx < vig) ? (128u + (dx * 128u) / vig) : 256u;
+                const uint32_t k = (kx * ky) >> 8;
+                uint8_t yv = day_lut[row[x]];
+                if (k < 256u) {
+                    const uint8_t faded = (uint8_t)(16u + (((uint32_t)(yv > 16 ? yv - 16 : 0)) * k) / 256u);
+                    yv = rlut ? rlut[faded] : faded;
+                }
+                row[x] = yv;
+            }
+        }
+        if (vig) {
+            const uint32_t cvig = vig / 2u;
+            for (uint32_t y = 0; y < dh_ / 2u; y++) {
+                uint8_t *ur = u + (size_t)y * dw_;
+                uint8_t *vr = v + (size_t)y * dw_;
+                const uint32_t dy = std::min(y, dh_ / 2u - 1 - y);
+                const uint32_t ky = (cvig && dy < cvig) ? (128u + (dy * 128u) / cvig) : 256u;
+                for (uint32_t x = 0; x < half_w; x++) {
+                    const uint32_t dx = std::min(x, half_w - 1 - x);
+                    const uint32_t kx = (cvig && dx < cvig) ? (128u + (dx * 128u) / cvig) : 256u;
+                    const uint32_t k = (kx * ky) >> 8;
+                    if (k < 256u) {
+                        ur[x] = (uint8_t)(128 + (((int)ur[x] - 128) * (int)k) / 256);
+                        vr[x] = (uint8_t)(128 + (((int)vr[x] - 128) * (int)k) / 256);
+                    }
+                }
+            }
+        }
+        return true;
+    }
     uint16_t k[256];
     uint8_t y_lut[256];
     for (int v = 0; v < 256; v++) {
