@@ -285,9 +285,13 @@ void MapFeeds::set_guide_hold(bool hold)
 size_t MapFeeds::poll_fds(std::vector<pollfd> *fds) const
 {
     const size_t first = fds->size();
-    for (const MapFeed *f : {cluster_.get(), hud_.get()})
-        if (f)
+    for (const MapFeed *f : {cluster_.get(), hud_.get()}) {
+        if (f) {
             fds->push_back(pollfd{f->fd(), (short)(f->fd() >= 0 ? (POLLIN | (f->wants_write() ? POLLOUT : 0)) : 0), 0});
+            if (f->cam_ready_fd() >= 0)
+                fds->push_back(pollfd{f->cam_ready_fd(), POLLIN, 0});
+        }
+    }
     return first;
 }
 

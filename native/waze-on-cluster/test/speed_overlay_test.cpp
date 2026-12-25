@@ -396,32 +396,26 @@ int main()
     guidance_overlay_content(turn_same, &ts_fg);
     check(differs(tfg, ts_fg), "the trip strip is not a copy of the turn card");
 
-    /* Mirror the strip's own sizing pass. The car's rect is 480x72, so the
-     * layout is derived at that size rather than at the turn card's 480x116.
-     * The readings are Arial Bold at 39 % of the height, the Han labels at
-     * their one native step, and the whole strip shares one baseline. */
+    /* Mirror the strip's own icon layout: [pin] 128 km | [flag] 18:42. */
     const uint32_t sw = 480, sh = 72;
-    const uint32_t scn_s = std::max<uint32_t>(1u, sh / 96);
-    const uint32_t sink_h = 27 * scn_s;
-    const uint32_t slab_w = (2 * 32 + 1 * 2) * scn_s;
     const uint32_t spad = std::max<uint32_t>(10u, sw / 48);
     const uint32_t sgutter = std::max<uint32_t>(18u, sw / 22);
     const uint32_t slab_gap = std::max<uint32_t>(12u, sh / 5);
     const uint32_t sugap = std::max<uint32_t>(7u, sh / 6);
-    const uint32_t sclock_gap = slab_gap + sugap;
-    uint32_t scap = 0, sucap = 0, snum_w = 0, sunit_w = 0, sclock_w = 0;
+    uint32_t scap = 0, sucap = 0, sicon = 0, snum_w = 0, sunit_w = 0, sclock_w = 0;
     uint32_t sleft_w = 0, scontent = 0, sinset = 0, sx1 = 0, srule = 0, sx2 = 0;
-    const int sbase = (int)((sh + sink_h) / 2);
-    uint32_t sy_num = 0, sy_ink = 0;
+    int sbase = 0;
+    uint32_t sy_num = 0, sy_icon = 0;
     auto strip_layout = [&](const char *num) {
         scap = std::max<uint32_t>(18u, sh * 39 / 100);
         auto measure = [&]() {
             sucap = std::max<uint32_t>(11u, scap * 4 / 5);
+            sicon = std::max<uint32_t>(16u, scap + 2u);
             snum_w = guidance_text_width(num, scap);
             sunit_w = guidance_text_width("km", sucap);
             sclock_w = guidance_text_width("18:42", scap);
-            sleft_w = slab_w + slab_gap + snum_w + sugap + sunit_w;
-            scontent = sleft_w + sgutter + 3 + sgutter + sclock_w + sclock_gap + slab_w;
+            sleft_w = sicon + slab_gap + snum_w + sugap + sunit_w;
+            scontent = sleft_w + sgutter + 3 + sgutter + sicon + slab_gap + sclock_w;
         };
         measure();
         while (scontent + 2 * spad > sw && scap > 16) { scap--; measure(); }
@@ -429,32 +423,26 @@ int main()
         sx1 = sinset;
         srule = sx1 + sleft_w + sgutter;
         sx2 = srule + 3 + sgutter;
+        sbase = (int)((sh + std::max(sicon, scap)) / 2);
         sy_num = (uint32_t)sbase - scap;
-        sy_ink = (uint32_t)sbase - sink_h;
+        sy_icon = (uint32_t)sbase - (scap + sicon) / 2;
     };
     strip_layout("128");            /* strip inherits gp's 128 km route */
-    const uint32_t snx = sx1 + slab_w + slab_gap;
-    /* The clock leads its group and 到达 follows it: "18:42 到达". */
-    const uint32_t scx = sx2;
-    const uint32_t sclab = sx2 + sclock_w + sclock_gap;
-    check(region(tfg, sw, sx1, sy_ink, sx1 + slab_w, sy_ink + sink_h) > 20,
-          "the remaining caption is on the single line");
-    check(region(tfg, sw, sclab, sy_ink, sclab + slab_w, sy_ink + sink_h) > 20,
-          "the arrival caption follows the clock on the SAME single line");
+    const uint32_t snx = sx1 + sicon + slab_gap;
+    const uint32_t scx = sx2 + sicon + slab_gap;
+    check(region(tfg, sw, sx1, sy_icon, sx1 + sicon, sy_icon + sicon) > 20,
+          "the remaining pin icon is on the single line");
+    check(region(tfg, sw, sx2, sy_icon, sx2 + sicon, sy_icon + sicon) > 20,
+          "the arrival flag icon leads the clock on the SAME single line");
     check(region(tfg, sw, snx, sy_num, snx + snum_w + sugap + sunit_w, sy_num + scap) > 40,
           "the remaining distance shares that line");
     check(region(tfg, sw, scx, sy_num, scx + sclock_w, sy_num + scap) > 40,
           "the arrival clock shares that line too");
-    check(sclab + slab_w + spad <= sw,
-          "the caption ends inside the strip's right padding");
-    /* 到达 must sit after the clock, not before it: the clock's own group
-     * starts at the rule and the label's ink begins past the last digit.
-     * Arial's last glyph reaches some ten pixels past its advance, so the
-     * check is the middle of the gap, not its first column. */
-    check(region(tfg, sw, scx, sy_num, scx + sclock_w, sy_num + scap) > 0 &&
-              region(tfg, sw, sx2 + sclock_w + 10, sy_ink, sclab - 2, sy_ink + sink_h) == 0,
-          "nothing sits between the clock and its caption");
-    check(region(tfg, sw, srule, sy_ink, srule + 3, sy_ink + sink_h) > 10,
+    check(scx + sclock_w + spad <= sw,
+          "the clock ends inside the strip's right padding");
+    check(region(tfg, sw, sx2 + sicon + 2, sy_icon, scx - 2, sy_icon + sicon) == 0,
+          "nothing sits between the flag icon and the clock");
+    check(region(tfg, sw, srule, sy_icon, srule + 3, sy_icon + sicon) > 10,
           "one thin rule divides the two readings");
     check(region(tfg, sw, 0, (uint32_t)sbase + 6, sw, sh) == 0,
           "nothing is stacked under the one line");
@@ -523,7 +511,7 @@ int main()
     check(differs(big_fg, pin_fg),
           "the real 1811 km route prints 1811, not a pinned 1000");
     strip_layout("1811");
-    const uint32_t bnx = sx1 + slab_w + slab_gap;
+    const uint32_t bnx = sx1 + sicon + slab_gap;
     const uint32_t bcx = sx2;
     check(region(big_fg, sw, bnx, sy_num, bnx + snum_w, sy_num + scap) > 40,
           "four digits fit on the one line");
@@ -550,7 +538,7 @@ int main()
     strip_layout("10000");
     check(scontent <= sw - 2 * spad,
           "a five-digit route is laid out without shrinking below the floor");
-    const uint32_t hnx = sx1 + slab_w + slab_gap;
+    const uint32_t hnx = sx1 + sicon + slab_gap;
     check(region(huge_fg, sw, hnx, sy_num, hnx + snum_w, sy_num + scap) > 40,
           "all five digits are printed");
 

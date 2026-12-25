@@ -237,6 +237,7 @@ public:
      * cluster-render. */
     bool takes_frames() const { return layer_ && !disabled(); }
     int fd() const { return client_.fd(); }
+    int cam_ready_fd() const { return cam_producer_ ? cam_producer_->ready_fd() : -1; }
     bool wants_write() const { return client_.wants_write(); }
     void poll(int64_t now_ms);
     /* Recompute the overspeed rim from the live speed/limit and refresh it
@@ -624,6 +625,7 @@ private:
      * Eliminates any external bimmerhub-cam34 daemon or second store dependency. */
     std::unique_ptr<VideoProducer> cam_producer_;
     int cam_turn_sig_ = 0;
+    int cam_drawn_sig_ = 0;
     int64_t cam_publish_ms_ = 0;
     int64_t cam_next_ms_ = 0;
     bool hud_cam_active_ = false;

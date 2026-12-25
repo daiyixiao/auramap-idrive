@@ -845,7 +845,8 @@ static bool speed_overlay_draw_masked_color(const uint8_t *src, uint32_t src_w, 
                                             const std::vector<uint8_t> &fg,
                                             const std::vector<uint8_t> *fg_u,
                                             const std::vector<uint8_t> *fg_v,
-                                            std::vector<uint8_t> *atlas, std::vector<uint8_t> *alpha)
+                                            std::vector<uint8_t> *atlas, std::vector<uint8_t> *alpha,
+                                            const std::vector<uint8_t> *fg_y = nullptr)
 {
     if (!atlas || !speed_spec_valid(spec))
         return false;
@@ -1045,7 +1046,8 @@ static bool speed_overlay_draw_masked_color(const uint8_t *src, uint32_t src_w, 
         const int a = fg[i];
         if (!a)
             continue;
-    yp[i] = (uint8_t)(((int)yp[i] * (255 - a) + 255 * a) / 255);
+        const int ty = (fg_y && i < fg_y->size()) ? (int)(*fg_y)[i] : 255;
+        yp[i] = (uint8_t)(((int)yp[i] * (255 - a) + ty * a) / 255);
         const size_t ci = (i / w / 2) * cw + (i % w) / 2;
         if (ci < up.size()) {
             const int tu = (fg_u && i < fg_u->size()) ? (int)(*fg_u)[i] : 128;
@@ -2986,21 +2988,25 @@ void guidance_overlay_content(const GuidanceOverlaySpec &spec, std::vector<uint8
  * reading does, about once every ten seconds, so it is rasterised once and
  * kept per card kind. One slot each: a new reading replaces the old mask
  * instead of piling up, so a long drive cannot grow this. */
-static const std::vector<uint8_t> &guidance_content_cached(const GuidanceOverlaySpec &spec)
+struct CachedGuidanceContent {
+    bool have = false;
+    uint32_t w = 0, h = 0, cap = 0, feather = 0;
+    bool oem_box = false, plate = true;
+    int turn = 0, dist = 0, next_turn = 0, next_dist = 0, remain = 0, hh = 0, mm = 0, eta = 0, clock_12h = 0, nav = 0;
+    std::string road, lanes;
+    std::vector<uint8_t> mask;
+    std::vector<uint8_t> tint;
+    std::vector<uint8_t> fg_y, fg_u, fg_v;
+    bool has_tint = false;
+};
+
+static const CachedGuidanceContent &guidance_entry_cached(const GuidanceOverlaySpec &spec)
 {
-    struct Slot {
-        bool have = false;
-        uint32_t w = 0, h = 0, cap = 0, feather = 0;
-        bool oem_box = false, plate = true;
-        int turn = 0, dist = 0, next_turn = 0, next_dist = 0, remain = 0, hh = 0, mm = 0, eta = 0, clock_12h = 0, nav = 0;
-        std::string road, lanes;
-        std::vector<uint8_t> mask;
-    };
-    static std::map<int, Slot> slots;
+    static std::map<int, CachedGuidanceContent> slots;
     /* Keep cluster (plate=1) and HUD (plate=0) cards in separate slots so
      * simultaneous draws never thrash the single cached mask. */
     const int slot_key = (spec.kind << 1) | (spec.plate ? 1 : 0);
-    Slot &s = slots[slot_key];
+    CachedGuidanceContent &s = slots[slot_key];
     const GuidanceData &d = spec.data;
     if (!s.have || s.w != spec.w || s.h != spec.h || s.cap != spec.cap || s.oem_box != spec.oem_box ||
         s.plate != spec.plate || s.feather != spec.feather ||
@@ -3008,7 +3014,38 @@ static const std::vector<uint8_t> &guidance_content_cached(const GuidanceOverlay
         s.next_dist != d.next_dist_m || s.remain != d.remain_m || s.hh != d.arrival_hh ||
         s.mm != d.arrival_mm || s.eta != d.eta_min || s.clock_12h != d.clock_12h || s.nav != d.nav_active ||
         s.road != d.road || s.lanes != d.lanes) {
-        guidance_overlay_content(spec, &s.mask);
+        const size_t n_px = (size_t)spec.w * spec.h;
+        s.mask.assign(n_px, 0);
+        s.tint.clear();
+        s.fg_y.clear();
+        s.fg_u.clear();
+        s.fg_v.clear();
+        s.has_tint = false;
+        if (guidance_spec_valid(spec) && spec.data.active((int)spec.kind)) {
+            if (spec.kind == kCardTrip) {
+                trip_card_content(spec, &s.mask);
+            } else {
+                s.tint.assign(n_px, 0);
+                turn_card_content(spec, &s.mask, &s.tint);
+                s.has_tint = true;
+                s.fg_y.assign(n_px, 255);
+                s.fg_u.assign(n_px, 128);
+                s.fg_v.assign(n_px, 128);
+                for (size_t i = 0; i < n_px; i++) {
+                    const uint8_t tc = s.tint[i];
+                    if (tc == 1) {
+                        /* BMW Cyan #38E8FF in BT.601 YUV */
+                        s.fg_y[i] = 181; s.fg_u[i] = 165; s.fg_v[i] = 44;
+                    } else if (tc == 2) {
+                        /* Muted cool grey #9BA8B6 */
+                        s.fg_y[i] = 165; s.fg_u[i] = 136; s.fg_v[i] = 123;
+                    } else if (tc == 3) {
+                        /* Secondary street cool white #D4DEE8 */
+                        s.fg_y[i] = 222; s.fg_u[i] = 133; s.fg_v[i] = 124;
+                    }
+                }
+            }
+        }
         s.have = true;
         s.w = spec.w;
         s.h = spec.h;
@@ -3029,7 +3066,7 @@ static const std::vector<uint8_t> &guidance_content_cached(const GuidanceOverlay
         s.road = d.road;
         s.lanes = d.lanes;
     }
-    return s.mask;
+    return s;
 }
 
 bool guidance_overlay_draw(const uint8_t *src, uint32_t src_w, uint32_t src_h,
@@ -3048,8 +3085,11 @@ bool guidance_overlay_draw(const uint8_t *src, uint32_t src_w, uint32_t src_h,
     shape.plate = spec.plate;
     shape.unit = false;
     shape.kmh = -1;
-    return speed_overlay_draw_masked(src, src_w, src_h, win, shape,
-                                     guidance_content_cached(spec), atlas, alpha);
+    const CachedGuidanceContent &c = guidance_entry_cached(spec);
+    if (c.has_tint)
+        return speed_overlay_draw_masked_color(src, src_w, src_h, win, shape, c.mask,
+                                               &c.fg_u, &c.fg_v, atlas, alpha, &c.fg_y);
+    return speed_overlay_draw_masked(src, src_w, src_h, win, shape, c.mask, atlas, alpha);
 }
 
 bool guidance_overlay_draw_rgba(const GuidanceOverlaySpec &spec, std::vector<uint8_t> *rgba)
@@ -3058,19 +3098,10 @@ bool guidance_overlay_draw_rgba(const GuidanceOverlaySpec &spec, std::vector<uin
         return false;
     const uint32_t w = spec.w, h = spec.h;
     const size_t n_px = (size_t)w * h;
-    std::vector<uint8_t> fg_local;
-    std::vector<uint8_t> tint;
-    const bool use_lane_tint = (spec.kind == kCardTurn && spec.data.active((int)spec.kind));
-    const std::vector<uint8_t> *fg_ptr = nullptr;
-    if (use_lane_tint) {
-        fg_local.assign(n_px, 0);
-        tint.assign(n_px, 0);
-        turn_card_content(spec, &fg_local, &tint);
-        fg_ptr = &fg_local;
-    } else {
-        fg_ptr = &guidance_content_cached(spec);
-    }
-    const std::vector<uint8_t> &fg = *fg_ptr;
+    const CachedGuidanceContent &cached = guidance_entry_cached(spec);
+    const std::vector<uint8_t> &fg = cached.mask;
+    const std::vector<uint8_t> &tint = cached.tint;
+    const bool use_lane_tint = cached.has_tint;
     if (fg.size() != n_px)
         return false;
     const uint32_t halo_r = std::max<uint32_t>(1u, h / 36);
@@ -3078,7 +3109,7 @@ bool guidance_overlay_draw_rgba(const GuidanceOverlaySpec &spec, std::vector<uin
     blur_pass(fg.data(), halo.data(), w, h, halo_r);
     rgba->assign(n_px * 4, 0);
     const uint32_t dim_q = (uint32_t)std::min<uint8_t>(100, spec.dim_pct);
-    const uint32_t base_am = ((spec.kind == kCardTrip ? 220u : 255u) * dim_q + 50u) / 100u;
+    const uint32_t base_am = (255u * dim_q + 50u) / 100u;
     for (size_t i = 0; i < n_px; i++) {
         const uint32_t f = fg[i];
         const uint32_t ha = ((uint32_t)halo[i] * 200u) / 255u;

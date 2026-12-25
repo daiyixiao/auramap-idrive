@@ -54,6 +54,7 @@ public:
      * labels without the map's grey-blue field (Waze's night map). Only while the background is
      * dark (a night map): a light one is left as it is. Applied by scale(). */
     void set_black_background(bool on) { black_bg_ = on; bg_ = -1; }
+    void set_day_anti_glare(bool on) { day_anti_glare_ = on; }
     /* Tune night-mode background keying thresholds (defaults: 8, 28, 150). */
     void set_key_params(int lo, int ramp, int max_bg)
     {
@@ -96,6 +97,7 @@ private:
     std::vector<uint32_t> acc_;    /* one output row's vertical sums (scalar fallback) */
     uint32_t radius_ = 0;
     bool black_bg_ = false;
+    bool day_anti_glare_ = false;
     int key_lo_ = 8;
     int key_ramp_ = 28;
     int key_max_bg_ = 150;
@@ -113,11 +115,12 @@ struct ScaleShape {
     unsigned level_bits = 0;
     uint32_t radius = 0;
     bool black = false;
+    bool day_anti_glare = false;
     bool operator==(const ScaleShape &o) const
     {
         return w == o.w && h == o.h && dw == o.dw && dh == o.dh && crop_x == o.crop_x && crop_y == o.crop_y &&
                crop_w == o.crop_w && crop_h == o.crop_h && level_bits == o.level_bits && radius == o.radius &&
-               black == o.black;
+               black == o.black && day_anti_glare == o.day_anti_glare;
     }
     bool operator!=(const ScaleShape &o) const { return !(*this == o); }
 };

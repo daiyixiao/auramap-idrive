@@ -350,18 +350,18 @@ bool AtlasScaler::key_background(uint8_t *d, const uint8_t *rlut)
     bg_ = bg_ < 0 ? mode * 16 : bg_ + (mode * 16 - bg_) / 4;
     const int bg = bg_ / 16;
     if (bg > kKeyMaxBg) {
+        if (!day_anti_glare_)
+            return false;
         /* Daytime HUD anti-glare pass: softly compress high-luma cream/white
          * map background while keeping saturated route lines crisp, plus a
-         * gentle 10 px edge vignette so the map floats on the windshield
-         * without a harsh bright rectangle blocking taillights. */
+         * gentle 10 px edge vignette. Return false afterwards so scale() still
+         * runs corners() and crk::round_levels() across both Y and UV planes. */
         uint8_t day_lut[256];
-        for (int v = 0; v < 256; v++) {
-            int yv = v;
-            if (v > 140) {
-                /* Compress 140..255 -> 140..202 (~25% glare reduction). */
-                yv = 140 + ((v - 140) * 140) / 256;
-            }
-            day_lut[v] = rlut ? rlut[yv] : (uint8_t)yv;
+        for (int val = 0; val < 256; val++) {
+            int yv = val;
+            if (val > 140)
+                yv = 140 + ((val - 140) * 140) / 256;
+            day_lut[val] = (uint8_t)yv;
         }
         const uint32_t vig = std::min<uint32_t>(10u, std::min(dw_, dh_) / 6u);
         uint8_t *u = d + n, *v = u + half_w;
@@ -374,10 +374,8 @@ bool AtlasScaler::key_background(uint8_t *d, const uint8_t *rlut)
                 const uint32_t kx = (vig && dx < vig) ? (128u + (dx * 128u) / vig) : 256u;
                 const uint32_t k = (kx * ky) >> 8;
                 uint8_t yv = day_lut[row[x]];
-                if (k < 256u) {
-                    const uint8_t faded = (uint8_t)(16u + (((uint32_t)(yv > 16 ? yv - 16 : 0)) * k) / 256u);
-                    yv = rlut ? rlut[faded] : faded;
-                }
+                if (k < 256u)
+                    yv = (uint8_t)(16u + (((uint32_t)(yv > 16 ? yv - 16 : 0)) * k) / 256u);
                 row[x] = yv;
             }
         }
@@ -399,7 +397,7 @@ bool AtlasScaler::key_background(uint8_t *d, const uint8_t *rlut)
                 }
             }
         }
-        return true;
+        return false;
     }
     uint16_t k[256];
     uint8_t y_lut[256];
@@ -719,6 +717,7 @@ void ScaleWorker::run()
                                   shape_.crop_x, shape_.crop_y, shape_.crop_w, shape_.crop_h)) {
                 scaler_.set_corner_radius(shape_.radius);
                 scaler_.set_black_background(shape_.black);
+                scaler_.set_day_anti_glare(shape_.day_anti_glare);
                 made_ = shape_;
             }
         }

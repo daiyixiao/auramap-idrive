@@ -726,6 +726,7 @@ void MapFeed::make_layer()
         shape_.level_bits = cfg_.scaled_level_bits;
         shape_.radius = cfg_.hud_round_corners ? (sh / 12 > 6 ? sh / 12 : 6) : 0;
         shape_.black = cfg_.hud_black_background;
+        shape_.day_anti_glare = cfg_.hud_black_background;
         if (hud_square_.set()) {
             /* Crop ~88% of the 1632x608 stream proportionally to the 320x120
              * HUD map rectangle (2.67:1, matching 1632x608) so almost the full
@@ -1907,6 +1908,7 @@ void MapFeed::close_hud_side_cam()
         log_info("render: built-in AVB side camera stopped");
     }
     cam_turn_sig_ = 0;
+    cam_drawn_sig_ = 0;
     cam_publish_ms_ = 0;
     cam_frame_.clear();
 }
@@ -1957,27 +1959,30 @@ void MapFeed::update_hud_side_cam(int64_t now_ms)
         }
         return;
     }
-    if (now_ms < cam_next_ms_)
-        return;
-    /* Built-in AVB receiver for media_transport.avb_streaming.1 (544x408 side camera).
-     * Started lazily on turn signal and destroyed immediately when turn signal ends. */
+    /* Built-in AVB receiver for media_transport.avb_streaming.1:
+     * ICAM2 streams a 1088x408 dual mosaic in MODE_MOSAIK where x=0..543 is left
+     * camera (perspective 3, turn_sig=1) and x=544..1087 is right camera
+     * (perspective 4, turn_sig=2). Always call take() before any rate-limit return
+     * so cam_producer_->ready_fd() is drained immediately on level-triggered poll(). */
+    static const uint32_t full_w = 1088u, full_h = 408u;
     static const uint32_t cw = 544u, ch = 408u;
     if (!cam_producer_) {
         VideoConfig vcfg;
         vcfg.avb_stream = "media_transport.avb_streaming.1";
         vcfg.drm_device = "/dev/dri/renderD128";
-        vcfg.tex_width = cw;
-        vcfg.tex_height = ch;
+        vcfg.tex_width = full_w;
+        vcfg.tex_height = full_h;
         vcfg.tex_level_bits = 0;
         vcfg.picture_fps = 20;
         cam_producer_.reset(new VideoProducer(vcfg));
         cam_producer_->set_pictures(true);
         cam_turn_sig_ = bc.turn_sig;
+        cam_drawn_sig_ = 0;
         cam_publish_ms_ = now_ms + 350;  /* discard ICAM2 handoff frames */
         log_info("render: built-in AVB side camera started (turn_sig=%d)", bc.turn_sig);
     } else if (cam_turn_sig_ != bc.turn_sig) {
         cam_turn_sig_ = bc.turn_sig;
-        cam_publish_ms_ = now_ms + 300;  /* discard left<->right switch frames */
+        cam_publish_ms_ = now_ms + 250;  /* discard left<->right switch frames */
     }
     cam_producer_->retry_sources(now_ms);
     uint64_t cid = 0;
@@ -1986,10 +1991,16 @@ void MapFeed::update_hud_side_cam(int64_t now_ms)
         return;
     if (now_ms < cam_publish_ms_)
         return;
-    const size_t csize = (size_t)cw * (ch + ch / 2u);
+    const size_t csize = (size_t)full_w * (full_h + full_h / 2u);
     if (cam_frame_.size() != csize)
         return;
+    const bool bsm_danger = (bc.turn_sig == 1 && bc.bsm_left) || (bc.turn_sig == 2 && bc.bsm_right);
+    if (same && hud_cam_active_ && !bsm_danger && cam_drawn_sig_ == bc.turn_sig) {
+        cam_next_ms_ = now_ms + 33;
+        return;
+    }
     const uint8_t *src = cam_frame_.data();
+    const uint32_t half_x = (bc.turn_sig == 2) ? cw : 0u;
     /* Must match the video layer's actual pixel dimensions (vo.w x vo.h). */
     const uint32_t dw = (scaling_ && shape_.dw) ? shape_.dw : cfg_.video.w;
     const uint32_t dh = (scaling_ && shape_.dh) ? shape_.dh : cfg_.video.h;
@@ -1998,8 +2009,9 @@ void MapFeed::update_hud_side_cam(int64_t now_ms)
     const size_t dsz = (size_t)dw * dh * 3 / 2;
     if (cam_atlas_.size() != dsz)
         cam_atlas_.resize(dsz);
-    /* Center-crop (aspect-fill) VideoProducer's native yuv_atlas (544x408, Y then
-     * side-by-side U+V rows of stride cw) to match layer aspect ratio, then scale. */
+    /* Center-crop (aspect-fill) the selected 544x408 half of VideoProducer's
+     * 1088x408 yuv_atlas (Y stride full_w, then side-by-side U+V rows of stride
+     * full_w) to match layer aspect ratio, then scale. */
     uint32_t sx0 = 0, sy0 = 0, scw = cw, sch = ch;
     if ((uint64_t)cw * dh < (uint64_t)ch * dw) {
         sch = (uint32_t)(((uint64_t)cw * dh) / dw) & ~1u;
@@ -2014,7 +2026,7 @@ void MapFeed::update_hud_side_cam(int64_t now_ms)
     }
     /* Bilinear 16.16 fixed-point scale on Y plane (crisp lane lines, low CPU). */
     uint8_t *dy = cam_atlas_.data();
-    const uint8_t *sy = src + (size_t)sy0 * cw + sx0;
+    const uint8_t *sy = src + (size_t)sy0 * full_w + half_x + sx0;
     const uint32_t x_step = (dw > 1 && scw > 1) ? (((scw - 1u) << 16) / (dw - 1u)) : 0u;
     const uint32_t y_step = (dh > 1 && sch > 1) ? (((sch - 1u) << 16) / (dh - 1u)) : 0u;
     for (uint32_t y = 0; y < dh; y++) {
@@ -2023,8 +2035,8 @@ void MapFeed::update_hud_side_cam(int64_t now_ms)
         const uint32_t ry1 = (ry0 + 1u < sch) ? ry0 + 1u : ry0;
         const uint32_t wy = (fy >> 8) & 0xffu;
         const uint32_t iwy = 256u - wy;
-        const uint8_t *srow0 = sy + (size_t)ry0 * cw;
-        const uint8_t *srow1 = sy + (size_t)ry1 * cw;
+        const uint8_t *srow0 = sy + (size_t)ry0 * full_w;
+        const uint8_t *srow1 = sy + (size_t)ry1 * full_w;
         uint8_t *drow = dy + (size_t)y * dw;
         uint32_t fx = 0;
         for (uint32_t x = 0; x < dw; x++, fx += x_step) {
@@ -2037,21 +2049,21 @@ void MapFeed::update_hud_side_cam(int64_t now_ms)
             drow[x] = (uint8_t)((v0 * iwy + v1 * wy + 128u) >> 8);
         }
     }
-    const size_t cy = (size_t)cw * ch;
-    const uint32_t cw2 = cw / 2;
+    const size_t cy = (size_t)full_w * full_h;
+    const uint32_t full_w2 = full_w / 2u;
     const uint32_t scw2 = scw / 2, sch2 = sch / 2;
-    const uint32_t sx02 = sx0 / 2, sy02 = sy0 / 2;
+    const uint32_t sx02 = (half_x + sx0) / 2u, sy02 = sy0 / 2;
     const uint32_t dw2 = dw / 2, dh2 = dh / 2;
-    /* VideoProducer atlas stores U (left cw2) and V (right cw2) on each chroma row of stride cw. */
-    const uint8_t *suv = src + cy + (size_t)sy02 * cw;
+    /* VideoProducer atlas stores U (left full_w2) and V (right full_w2) on each chroma row of stride full_w. */
+    const uint8_t *suv = src + cy + (size_t)sy02 * full_w;
     uint8_t *duv = cam_atlas_.data() + (size_t)dw * dh;
     const uint32_t cx_step = (scw2 << 16) / dw2;
     const uint32_t cy_step = (sch2 << 16) / dh2;
     for (uint32_t y = 0; y < dh2; y++) {
         const uint32_t ry = (y * cy_step) >> 16;
         const uint32_t sry = ry < sch2 ? ry : sch2 - 1;
-        const uint8_t *su_row = suv + (size_t)sry * cw + sx02;
-        const uint8_t *sv_row = su_row + cw2;
+        const uint8_t *su_row = suv + (size_t)sry * full_w + sx02;
+        const uint8_t *sv_row = su_row + full_w2;
         uint8_t *du_row = duv + (size_t)y * dw;
         uint8_t *dv_row = du_row + dw2;
         uint32_t fx = 0;
@@ -2063,7 +2075,6 @@ void MapFeed::update_hud_side_cam(int64_t now_ms)
     }
     /* 5AU BSM fusion: when turning into a side with an active blind-spot alert,
      * draw a vivid pulsing amber-red 4 px border directly around the live camera. */
-    const bool bsm_danger = (bc.turn_sig == 1 && bc.bsm_left) || (bc.turn_sig == 2 && bc.bsm_right);
     if (bsm_danger) {
         const bool hi = ((now_ms / 220) & 1) == 0;
         const uint8_t by = hi ? 196 : 132;
@@ -2119,6 +2130,7 @@ void MapFeed::update_hud_side_cam(int64_t now_ms)
             }
         }
     }
+    cam_drawn_sig_ = bc.turn_sig;
     cam_next_ms_ = now_ms + 33;  /* poll up to 30 Hz so no AVB frame is missed */
     if (!hud_cam_active_) {
         hud_cam_active_ = true;
@@ -2581,7 +2593,10 @@ void MapFeed::poll(int64_t now_ms)
     ask_bands(now_ms);
     ask_info_pods(now_ms);
     update_hud_bsm(now_ms);
+    const bool prev_hud_cam = hud_cam_active_;
     update_hud_side_cam(now_ms);
+    if (cfg_.target == "hud" && (cfg_.hud_cards_only || hud_cam_active_ != prev_hud_cam))
+        update_guidance_pods(nullptr, 0, 0, id_, now_ms, true);
     send_pending(now_ms);
     if (connected_ && !client_.connected()) {
         connected_ = false;
@@ -2728,7 +2743,9 @@ void MapFeed::update_guidance_pods(const uint8_t *src, uint32_t src_w, uint32_t 
         if (!is_repeat && gs.has_frame && !gs.is_image && c != only)
             continue;
         const int64_t interval_ms = (int64_t)(1000 / (gs.pod.fps ? gs.pod.fps : 1));
-        const bool due = !gs.has_frame || gs.last_ms == 0 || now_ms - gs.last_ms >= interval_ms;
+        const uint8_t want_dim = (cfg_.target == "hud" && gs.pod.kind == kCardTrip && hud_cam_active_) ? 45 : 100;
+        const bool due = !gs.has_frame || gs.last_ms == 0 || now_ms - gs.last_ms >= interval_ms ||
+                         (gs.is_image && gs.last_dim != want_dim);
         if (!due) {
             if (is_repeat && gs.has_frame && (gs.is_image || client_.repeat(gs.layer, id)))
                 show_guidance_slot(c, map_shown());
@@ -2757,7 +2774,7 @@ void MapFeed::update_guidance_pods(const uint8_t *src, uint32_t src_w, uint32_t 
         if (cfg_.target == "hud")
             spec.cap = gs.pod.hud_cap;
         spec.oem_box = true;
-        spec.dim_pct = (cfg_.target == "hud" && gs.pod.kind == kCardTrip && hud_cam_active_) ? 45 : 100;
+        spec.dim_pct = want_dim;
         spec.data = GuidanceStore::instance().get(now_ms);
         const bool was_active = gs.card_active;
         gs.card_active = spec.data.active(gs.pod.kind);
@@ -3147,10 +3164,8 @@ int64_t MapFeed::wake_in_ms(int64_t now_ms) const
     /* A test picture steps on the clock; on a connection that is down there
      * is nothing to send, so the retry's own wait decides (a 1 ms wake for a
      * picture that cannot go would spin the loop). */
-    if ((hud_cam_active_ || cam_producer_) && layer_ && client_.connected()) {
-        const int64_t cam_w = std::max<int64_t>(1, cam_next_ms_ > now_ms ? cam_next_ms_ - now_ms : 16);
-        return cam_w < 33 ? cam_w : 33;
-    }
+    if ((hud_cam_active_ || cam_producer_) && layer_ && client_.connected())
+        return 50;
     if (test_on_ && layer_ && client_.connected())
         return std::max<int64_t>(1, pattern_ms_ ? pattern_ms_ + kPatternMs - now_ms : 0);
     if (!scaling_ || !layer_)
