@@ -1005,6 +1005,10 @@ int serve(Config cfg)
         producer.set_pictures(feed.wants_frames());
         feed.set_stream(live, producer.frozen(now), producer.picture(now));
         feed.poll(now);
+        /* While the 30 fps HUD blind-spot camera is active, throttle the main
+         * CarPlay map readback/upload to 5 fps so Intel MSDK VPP and
+         * cluster-render's upload budget go straight to the blind-spot video. */
+        producer.set_picture_fps(feed.hud_cam_active() ? 5u : vc.picture_fps);
         producer.retry_sources(now);
         const FeedStatus fs = feed.status(producer.decode_status(), producer.stream_reason());
         const std::string status = status_line(fs, phone_layout, phone_turn_card);

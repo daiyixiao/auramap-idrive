@@ -98,14 +98,8 @@ const CARD_WHICH_NAME = 'wocCardWhich';
 const CARD_AT_NAME = 'wocCardAt';
 const CARD_MOVE_NAMES = { left: 'wocCardLeft', right: 'wocCardRight', up: 'wocCardUp', down: 'wocCardDown' };
 const CARD_RESET_NAME = 'wocCardReset';
-/* The mode picker: two explicit choices instead of a drop-down. The page
- * offers the immersive panel and the stock box only; the engine's off
- * mode stays reachable through Show on, and no preview picture.
- */
-const MODE_BUTTONS = {
-    'panel-safe': 'wocModeImmersive',
-    'stock': 'wocModeStandard'
-};
+const MAP_STYLE_NAME = 'wocMapStyle';
+const MAP_STYLES = ['panel-safe', 'stock'];
 const MODE_WORDS = {
     'panel-safe': 'Immersive fullscreen',
     'stock': 'Standard view'
@@ -256,7 +250,7 @@ class WazeClusterApp extends OnlineApp {
             HEAD_FULLVIEW_NAME, FULLVIEW_CAR_NAME, HEAD_CARDS_NAME, CARD_PRESET_NAME, CARD_WHICH_NAME, CARD_AT_NAME,
             CARD_RESET_NAME]
             .concat(Object.values(HUD_MOVE_NAMES),
-                Object.values(MODE_BUTTONS),
+                [MAP_STYLE_NAME],
                 Object.values(CARD_ON_NAMES),
                 Object.values(CARD_MOVE_NAMES),
                 [HUD_CENTRE_NAME, CAPTURE_NAME, CAPTURE_STATUS,
@@ -349,18 +343,14 @@ class WazeClusterApp extends OnlineApp {
         Object.keys(CARD_MOVE_NAMES).forEach((dir) =>
             this._bind(CARD_MOVE_NAMES[dir], () => this._control.moveCard(this._cardWhich, dir)));
         this._bind(CARD_RESET_NAME, () => this._control.resetCard(this._cardWhich));
-        /* One button per mode, as in the reference settings app. The preview
-         * follows the engine's own mode (not the press), so a rejected change
-         * never leaves the picture showing the wrong layout. */
-        Object.keys(MODE_BUTTONS).forEach((mode) => {
-            this._bind(MODE_BUTTONS[mode], () => {
-                if (this._control.canChooseFullviewMode()) {
-                    this._control.setFullviewMode(mode);
-                    this._render();
-                }
-                return Promise.resolve();
-            });
-        });
+        this._components[MAP_STYLE_NAME].on('action', (ev) => this._press(MAP_STYLE_NAME, () => {
+            delete this._written[`cell:${MAP_STYLE_NAME}:SelectedItem`];
+            const mode = MAP_STYLES[ev && ev.row];
+            if (mode && this._control.canChooseFullviewMode()) {
+                this._control.setFullviewMode(mode);
+                this._render();
+            }
+        }));
         this._bind(CAPTURE_NAME, () => this._control.capture());
         this._bind(NAV_CARDS_NAME, () => Promise.resolve(rhmi.openState(CARDS_STATE))
             .catch((err) => logger.warn(`openState ${CARDS_STATE} failed: ${err && err.message}`)));
@@ -715,11 +705,11 @@ class WazeClusterApp extends OnlineApp {
          * on the car; the buttons greyed until the render reports a mode */
         this._write(HEAD_FULLVIEW_NAME, t('Display & diagnostics'));
         const mapMode = c.clusterOn() === true;
-        Object.keys(MODE_BUTTONS).forEach((mode) => {
-            const name = MODE_BUTTONS[mode];
-            this._write(name, t(MODE_WORDS[mode]));
-            this._setEnabled(name, c.canChooseFullviewMode() && mapMode && mode !== c.fullviewMode());
-        });
+        const curStyle = MAP_STYLES.indexOf(c.fullviewMode());
+        this._writeDropDown(MAP_STYLE_NAME, t('Map style'),
+            MAP_STYLES.map((mode) => t(MODE_WORDS[mode])),
+            curStyle >= 0 ? curStyle : 0);
+        this._setEnabled(MAP_STYLE_NAME, c.canChooseFullviewMode() && mapMode);
         /* the app's own version, next to the car the engine resolved */
         const version = this._packageJson && this._packageJson.version;
         this._write(FULLVIEW_CAR_NAME, version ? `${c.fullviewStatusText()} \u00b7 v${version}` : c.fullviewStatusText());

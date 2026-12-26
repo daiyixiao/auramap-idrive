@@ -163,6 +163,9 @@ public:
      * first picture after it is wanted again comes whole, even when it is
      * the last one again, and counts as a change. */
     void set_pictures(bool on);
+    /* Dynamically override picture_fps (0 = uncapped) without recreating the
+     * decoder; applied on the decode thread. */
+    void set_picture_fps(unsigned fps) { picture_fps_want_.store(fps, std::memory_order_relaxed); }
     /* Frames decoded without a picture for picture_fps since the last
      * call (main thread). */
     uint64_t take_paced()
@@ -313,6 +316,7 @@ private:
     std::atomic<uint64_t> decoded_total_{0};
     std::atomic<bool> pictures_{true};
     std::atomic<bool> resumed_{false};   /* the next picture is the first since pictures were off */
+    std::atomic<unsigned> picture_fps_want_{0};
     bool catching_up_ = false;           /* the last feed decoded without a picture to catch up (decode_mutex_) */
     PicturePace pace_;                   /* decode_mutex_ */
     /* The newest frame came out without a picture for the pace, and may

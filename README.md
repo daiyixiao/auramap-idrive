@@ -59,11 +59,11 @@
 
 ## 📦 下载与安装
 
-前往本仓库 **[Releases (`v2.1.5`)](https://github.com/daiyixiao/auramap-idrive/releases/tag/v2.1.5)** 下载以下三个组件包，通过 `mgu-deploy` 或车机商店安装：
+前往本仓库 **[Releases (`v2.1.6`)](https://github.com/daiyixiao/auramap-idrive/releases/tag/v2.1.6)** 下载以下三个组件包，通过 `mgu-deploy` 或车机商店安装：
 
-- `cluster-render@2.1.5.tgz`：仪表盘与 HUD 的 GPU 合成与 `1632×608` 字典压缩渲染核心（含 ID7 全屏内弧轮廓与无锁高帧 HUD 图层）
-- `waze-on-cluster@2.1.5.tgz`：视频解码、内置 AVB 盲区摄像头 30 fps VPP 管线、BSM 警示框、原厂车道/转向/行程/透明胎压卡片服务
-- `robertn_waze_cluster@2.1.5.tgz`：车机端「苞米仪表」极简中文控制前端（含新图标与全宽 Banner）
+- `cluster-render@2.1.6.tgz`：仪表盘与 HUD 的 GPU 合成与 `1632×608` 字典压缩渲染核心（含 ID7 全屏内弧轮廓与无锁高帧 HUD 图层）
+- `waze-on-cluster@2.1.6.tgz`：视频解码、内置 AVB 盲区摄像头 30 fps VPP 管线、BSM 警示框、原厂车道/转向/行程/透明胎压卡片服务
+- `robertn_waze_cluster@2.1.6.tgz`：车机端「苞米仪表」极简中文控制前端（含新图标与全宽 Banner）
 
 ---
 

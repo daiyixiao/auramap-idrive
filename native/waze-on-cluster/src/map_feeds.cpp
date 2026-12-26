@@ -295,12 +295,23 @@ size_t MapFeeds::poll_fds(std::vector<pollfd> *fds) const
     return first;
 }
 
+bool MapFeeds::hud_cam_active() const
+{
+    return hud_ && hud_->hud_cam_active();
+}
+
 void MapFeeds::poll(int64_t now_ms)
 {
-    if (cluster_)
-        cluster_->poll(now_ms);
-    if (hud_)
+    if (hud_ && hud_->hud_cam_active()) {
         hud_->poll(now_ms);
+        if (cluster_)
+            cluster_->poll(now_ms);
+    } else {
+        if (cluster_)
+            cluster_->poll(now_ms);
+        if (hud_)
+            hud_->poll(now_ms);
+    }
     feed_hud(now_ms);
 }
 

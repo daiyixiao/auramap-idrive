@@ -112,8 +112,8 @@
           ]
         },
         "96": {
-          "type": "button",
-          "name": "wocModeImmersive",
+          "type": "dropDownMenu",
+          "name": "wocMapStyle",
           "properties": {
             "Visible": {
               "value": 1,
@@ -124,31 +124,25 @@
               "type": "UInt"
             }
           },
+          "cells": {
+            "HeaderText": {
+              "value": "Map style",
+              "type": "Text"
+            },
+            "SelectedItem": {
+              "value": 0,
+              "type": "UInt"
+            }
+          },
           "rows": [
             {
-              "Text": {
+              "ItemText": {
                 "value": "Immersive fullscreen",
                 "type": "Text"
               }
-            }
-          ]
-        },
-        "97": {
-          "type": "button",
-          "name": "wocModeStandard",
-          "properties": {
-            "Visible": {
-              "value": 1,
-              "type": "UInt"
             },
-            "Focusable": {
-              "value": 3,
-              "type": "UInt"
-            }
-          },
-          "rows": [
             {
-              "Text": {
+              "ItemText": {
                 "value": "Standard view",
                 "type": "Text"
               }

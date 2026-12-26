@@ -124,6 +124,7 @@
         "Auto": "自動",
         "Light": "淺色",
         "Dark": "深色",
-        "Turn-signal blind-spot camera on HUD": "轉向時 HUD 顯示盲區視角"
+        "Turn-signal blind-spot camera on HUD": "轉向時 HUD 顯示盲區視角",
+        "Map style": "地圖樣式"
     }
 }

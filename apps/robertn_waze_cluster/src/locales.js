@@ -126,7 +126,8 @@ module.exports = [
    "Auto": "Auto",
    "Light": "Light",
    "Dark": "Dark",
-   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD",
+   "Map style": "Map style"
   }
  },
  {
@@ -254,7 +255,8 @@ module.exports = [
    "Auto": "Auto",
    "Light": "Light",
    "Dark": "Dark",
-   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD",
+   "Map style": "Map style"
   }
  },
  {
@@ -382,7 +384,8 @@ module.exports = [
    "Auto": "Auto",
    "Light": "Light",
    "Dark": "Dark",
-   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD",
+   "Map style": "Map style"
   }
  },
  {
@@ -510,7 +513,8 @@ module.exports = [
    "Auto": "Auto",
    "Light": "Light",
    "Dark": "Dark",
-   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD",
+   "Map style": "Map style"
   }
  },
  {
@@ -638,7 +642,8 @@ module.exports = [
    "Auto": "Auto",
    "Light": "Light",
    "Dark": "Dark",
-   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD",
+   "Map style": "Map style"
   }
  },
  {
@@ -766,7 +771,8 @@ module.exports = [
    "Auto": "Auto",
    "Light": "Light",
    "Dark": "Dark",
-   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD",
+   "Map style": "Map style"
   }
  },
  {
@@ -894,7 +900,8 @@ module.exports = [
    "Auto": "Auto",
    "Light": "Light",
    "Dark": "Dark",
-   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD",
+   "Map style": "Map style"
   }
  },
  {
@@ -1022,7 +1029,8 @@ module.exports = [
    "Auto": "Auto",
    "Light": "Light",
    "Dark": "Dark",
-   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD",
+   "Map style": "Map style"
   }
  },
  {
@@ -1150,7 +1158,8 @@ module.exports = [
    "Auto": "Auto",
    "Light": "Light",
    "Dark": "Dark",
-   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD",
+   "Map style": "Map style"
   }
  },
  {
@@ -1278,7 +1287,8 @@ module.exports = [
    "Auto": "Auto",
    "Light": "Light",
    "Dark": "Dark",
-   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD",
+   "Map style": "Map style"
   }
  },
  {
@@ -1406,7 +1416,8 @@ module.exports = [
    "Auto": "Auto",
    "Light": "Light",
    "Dark": "Dark",
-   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD",
+   "Map style": "Map style"
   }
  },
  {
@@ -1534,7 +1545,8 @@ module.exports = [
    "Auto": "Auto",
    "Light": "Light",
    "Dark": "Dark",
-   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD",
+   "Map style": "Map style"
   }
  },
  {
@@ -1662,7 +1674,8 @@ module.exports = [
    "Auto": "Auto",
    "Light": "Light",
    "Dark": "Dark",
-   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD",
+   "Map style": "Map style"
   }
  },
  {
@@ -1790,7 +1803,8 @@ module.exports = [
    "Auto": "Auto",
    "Light": "Light",
    "Dark": "Dark",
-   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD",
+   "Map style": "Map style"
   }
  },
  {
@@ -1918,7 +1932,8 @@ module.exports = [
    "Auto": "Auto",
    "Light": "Light",
    "Dark": "Dark",
-   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD",
+   "Map style": "Map style"
   }
  },
  {
@@ -2046,7 +2061,8 @@ module.exports = [
    "Auto": "Auto",
    "Light": "Light",
    "Dark": "Dark",
-   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD",
+   "Map style": "Map style"
   }
  },
  {
@@ -2174,7 +2190,8 @@ module.exports = [
    "Auto": "Auto",
    "Light": "Light",
    "Dark": "Dark",
-   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD",
+   "Map style": "Map style"
   }
  },
  {
@@ -2304,7 +2321,8 @@ module.exports = [
    "Auto": "Auto",
    "Light": "Light",
    "Dark": "Dark",
-   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD",
+   "Map style": "Map style"
   }
  },
  {
@@ -2432,7 +2450,8 @@ module.exports = [
    "Auto": "Auto",
    "Light": "Light",
    "Dark": "Dark",
-   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD",
+   "Map style": "Map style"
   }
  },
  {
@@ -2560,7 +2579,8 @@ module.exports = [
    "Auto": "Auto",
    "Light": "Light",
    "Dark": "Dark",
-   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD",
+   "Map style": "Map style"
   }
  },
  {
@@ -2688,7 +2708,8 @@ module.exports = [
    "Auto": "Auto",
    "Light": "Light",
    "Dark": "Dark",
-   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD",
+   "Map style": "Map style"
   }
  },
  {
@@ -2816,7 +2837,8 @@ module.exports = [
    "Auto": "Auto",
    "Light": "Light",
    "Dark": "Dark",
-   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD",
+   "Map style": "Map style"
   }
  },
  {
@@ -2944,7 +2966,8 @@ module.exports = [
    "Auto": "Auto",
    "Light": "Light",
    "Dark": "Dark",
-   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD",
+   "Map style": "Map style"
   }
  },
  {
@@ -3072,7 +3095,8 @@ module.exports = [
    "Auto": "Auto",
    "Light": "Light",
    "Dark": "Dark",
-   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD",
+   "Map style": "Map style"
   }
  },
  {
@@ -3200,7 +3224,8 @@ module.exports = [
    "Auto": "Auto",
    "Light": "Light",
    "Dark": "Dark",
-   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD",
+   "Map style": "Map style"
   }
  },
  {
@@ -3328,7 +3353,8 @@ module.exports = [
    "Auto": "Auto",
    "Light": "Light",
    "Dark": "Dark",
-   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD",
+   "Map style": "Map style"
   }
  },
  {
@@ -3456,7 +3482,8 @@ module.exports = [
    "Auto": "Auto",
    "Light": "Light",
    "Dark": "Dark",
-   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD",
+   "Map style": "Map style"
   }
  },
  {
@@ -3584,7 +3611,8 @@ module.exports = [
    "Auto": "Auto",
    "Light": "Light",
    "Dark": "Dark",
-   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD",
+   "Map style": "Map style"
   }
  },
  {
@@ -3712,7 +3740,8 @@ module.exports = [
    "Auto": "Auto",
    "Light": "Light",
    "Dark": "Dark",
-   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD",
+   "Map style": "Map style"
   }
  },
  {
@@ -3840,7 +3869,8 @@ module.exports = [
    "Auto": "Auto",
    "Light": "Light",
    "Dark": "Dark",
-   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
+   "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD",
+   "Map style": "Map style"
   }
  },
  {
@@ -3970,7 +4000,8 @@ module.exports = [
    "Cluster map colours": "仪表地图色彩",
    "Auto": "自动",
    "Light": "浅色",
-   "Dark": "深色"
+   "Dark": "深色",
+   "Map style": "地图样式"
   }
  },
  {
@@ -4100,7 +4131,8 @@ module.exports = [
    "Auto": "自動",
    "Light": "淺色",
    "Dark": "深色",
-   "Turn-signal blind-spot camera on HUD": "轉向時 HUD 顯示盲區視角"
+   "Turn-signal blind-spot camera on HUD": "轉向時 HUD 顯示盲區視角",
+   "Map style": "地圖樣式"
   }
  }
 ];

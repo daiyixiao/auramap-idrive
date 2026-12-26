@@ -13,8 +13,8 @@
 
 namespace woc {
 
-const char *const kMapStateKeys[10] = {"cluster", "hud", "hud_width_pct", "hud_offset_x", "hud_offset_y",
-                                       "hud_keep_shown", "fullview_mode", "fullview_scale_pct",
+const char *const kMapStateKeys[11] = {"cluster", "hud", "hud_width_pct", "hud_offset_x", "hud_offset_y",
+                                       "hud_keep_shown", "hud_side_cam", "fullview_mode", "fullview_scale_pct",
                                        "fullview_offset_x", "fullview_offset_y"};
 
 namespace {

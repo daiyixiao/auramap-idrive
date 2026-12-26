@@ -39,7 +39,7 @@ const char *source_name(int s) { return s == kAvb ? "avb" : "udp"; }
 VideoProducer::VideoProducer(const VideoConfig &cfg)
     : cfg_(cfg), atlas_bytes_((size_t)cfg.output_width() * atlas_height(cfg.output_height())),
       res_compat_(cfg.res_compat), change_(cfg.output_width(), cfg.output_height()), freeze_(cfg.freeze),
-      pace_(cfg.picture_fps)
+      picture_fps_want_(cfg.picture_fps), pace_(cfg.picture_fps)
 {
     rtp_sink_ = [this](const uint8_t *d, size_t n, bool end_of_au) { on_nal(d, n, end_of_au); };
     rtp_.on_gap = [this](const RtpH264::Gap &g) { gaps_.gap(g, packet_->source, packet_->dropped); };
@@ -236,9 +236,12 @@ int VideoProducer::late_wait_ms() const
 
 void VideoProducer::picture_paced()
 {
-    if (!cfg_.picture_fps)
-        return;
     std::lock_guard<std::mutex> lock(decode_mutex_);
+    const unsigned want_fps = picture_fps_want_.load(std::memory_order_relaxed);
+    if (want_fps != pace_.fps())
+        pace_.set_fps(want_fps);
+    if (!pace_.fps())
+        return;
     if (!paced_ || pace_.late_in_ms(cld::now_ms()) > 0)
         return;
     paced_ = false;
@@ -379,6 +382,9 @@ void VideoProducer::decode(const uint8_t *data, size_t len, bool end_of_au, bool
     }
     /* Decided per call, recorded per frame (on_decoded): a call may carry
      * part of a frame, and its frame come out of a later one. */
+    const unsigned want_fps = picture_fps_want_.load(std::memory_order_relaxed);
+    if (want_fps != pace_.fps())
+        pace_.set_fps(want_fps);
     pace_skip_ = picture && !pace_.due(cld::now_ms());
     if (pace_skip_)
         picture = false;

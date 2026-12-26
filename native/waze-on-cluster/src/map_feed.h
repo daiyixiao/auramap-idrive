@@ -216,6 +216,7 @@ public:
     void set_test_pattern(bool on);
     bool test_pattern() const { return test_on_; }
     bool hud_cards_only() const { return cfg_.hud_cards_only; }
+    bool hud_cam_active() const { return hud_cam_active_; }
     /* Move the three cards from where the profile puts them (pod_layout.h).
      * Only their place changes: the layers keep their size and are not made
      * again, so a shift costs one frame each. The picture under the glass is

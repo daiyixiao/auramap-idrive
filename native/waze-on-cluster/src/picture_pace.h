@@ -39,6 +39,19 @@ public:
 
     explicit PicturePace(unsigned fps) : fps_(fps) { clock_.configure(fps); }
 
+    unsigned fps() const { return fps_; }
+
+    /* Dynamically adjust the picture cap (e.g. throttle cluster map while the
+     * HUD blind-spot camera is active). */
+    void set_fps(unsigned fps)
+    {
+        if (fps == fps_)
+            return;
+        fps_ = fps;
+        clock_.configure(fps);
+        started_ = false;
+    }
+
     /* Whether a frame decoded at now_ms gets its picture. */
     bool due(int64_t now_ms) const { return !fps_ || !started_ || clock_.due(now_ms + lead_ms()); }
 

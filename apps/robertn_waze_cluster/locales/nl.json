@@ -124,6 +124,7 @@
         "Auto": "Auto",
         "Light": "Light",
         "Dark": "Dark",
-        "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD"
+        "Turn-signal blind-spot camera on HUD": "Turn-signal blind-spot camera on HUD",
+        "Map style": "Map style"
     }
 }

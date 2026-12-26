@@ -124,6 +124,7 @@
         "Cluster map colours": "仪表地图色彩",
         "Auto": "自动",
         "Light": "浅色",
-        "Dark": "深色"
+        "Dark": "深色",
+        "Map style": "地图样式"
     }
 }

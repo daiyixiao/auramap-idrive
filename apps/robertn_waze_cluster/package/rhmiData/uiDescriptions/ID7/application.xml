@@ -23,11 +23,7 @@
                 <property id="2" value="1"/>
                 <property id="3" value="3"/>
             </component>
-            <component id="96" type="button" widget="LT_Button_1Row">
-                <property id="2" value="1"/>
-                <property id="3" value="3"/>
-            </component>
-            <component id="97" type="button" widget="LT_Button_1Row">
+            <component id="96" type="dropDownMenu" widget="LT_DropDownMenu_1Row_2Col3070">
                 <property id="2" value="1"/>
                 <property id="3" value="3"/>
             </component>

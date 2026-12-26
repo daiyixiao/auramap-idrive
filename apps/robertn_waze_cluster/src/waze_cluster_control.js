@@ -740,6 +740,9 @@ class WazeClusterControl extends EventEmitter {
     toggleHudKeep() {
         if (this.canKeepHud()) {
             const keep = !this.hudKeepShown();
+            if (this.renderStatus) {
+                this.renderStatus.hud_keep_shown = keep ? 1 : 0;
+            }
             this.render.send({ cmd: 'hud', hud_keep_shown: keep ? '1' : '0' });
             this.patch.send({ cmd: 'hud-keep-shown', on: keep ? 1 : 0 });
         }
@@ -756,7 +759,11 @@ class WazeClusterControl extends EventEmitter {
     toggleHudSideCam() {
         if (this.canToggleHudSideCam()) {
             const on = !this.hudSideCamShown();
+            if (this.renderStatus) {
+                this.renderStatus.hud_side_cam = on ? 1 : 0;
+            }
             this.render.send({ cmd: 'hud', hud_side_cam: on ? '1' : '0' });
+            this.patch.send({ cmd: 'hud-side-cam', on: on ? 1 : 0 });
         }
     }
 

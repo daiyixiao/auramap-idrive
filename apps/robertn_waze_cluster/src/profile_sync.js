@@ -327,6 +327,9 @@ class ProfileSync extends EventEmitter {
         if (s.hud_keep_shown === 0 || s.hud_keep_shown === 1) {
             hud.hud_keep_shown = on(s.hud_keep_shown);
         }
+        if (s.hud_side_cam === 0 || s.hud_side_cam === 1) {
+            hud.hud_side_cam = on(s.hud_side_cam);
+        }
         const cmds = shows.map((d) => ({ cmd: d, on: on(s[d]) })).concat([hud]);
         const c = this._control;
         if (c && c.render && c.render.connected()) {

@@ -268,7 +268,7 @@ var LOCAL_CONF = process.env.WOC_LOCAL_CONF || '/var/opt/waze-on-cluster/waze-on
  * start with any of MAP_KEYS in. */
 var MAP_STATE = path.join(STATE_DIR, 'map.state.conf');
 var MAP_KEYS = ['cluster', 'hud', 'hud_width_pct', 'hud_offset_x', 'hud_offset_y', 'hud_keep_shown',
-    'fullview_mode', 'fullview_scale_pct', 'fullview_offset_x', 'fullview_offset_y'];
+    'hud_side_cam', 'fullview_mode', 'fullview_scale_pct', 'fullview_offset_x', 'fullview_offset_y'];
 /* The FullView modes the render knows (native/src/fullview.h). */
 var FULLVIEW_MODES = ['off', 'stock', 'central', 'center', 'panel-safe', 'panel-full', 'auto'];
 
@@ -509,7 +509,7 @@ var PROFILES_FILE = path.join(STATE_DIR, 'profiles.json');
 var PROFILE_ID = /^[A-Za-z0-9][A-Za-z0-9._:@+={}-]{0,127}$/;
 var MAX_OWN = 16;
 var MAP_DEFAULTS = { cluster: 1, hud: 0, hud_width_pct: 0, hud_offset_x: 0, hud_offset_y: 0, hud_keep_shown: 0,
-    fullview_mode: 'off', fullview_scale_pct: 100, fullview_offset_x: 0, fullview_offset_y: 0 };
+    hud_side_cam: 1, fullview_mode: 'off', fullview_scale_pct: 100, fullview_offset_x: 0, fullview_offset_y: 0 };
 var profiles = null;          /* PROFILES_FILE as read at the start, and changed since */
 var currentProfile;           /* the profile the app last told (null: none; undefined: not told since the start) */
 var restored = false;         /* MAP_STATE written from PROFILES_FILE at the start, not yet told to the app */
@@ -536,7 +536,8 @@ function profileSettings(o) {
             s[k] = o[k];
             continue;
         }
-        var v = typeof o[k] === 'number' ? String(o[k]) : k === 'hud_keep_shown' && !(k in o) ? String(MAP_DEFAULTS[k]) : null;
+        var v = typeof o[k] === 'number' ? String(o[k])
+            : (k === 'hud_keep_shown' || k === 'hud_side_cam') && !(k in o) ? String(MAP_DEFAULTS[k]) : null;
         if (v === null || !mapValueOk(k, v)) return null;
         s[k] = Number(v);
     }
@@ -2033,6 +2034,11 @@ function handle(line, sock) {
     if (msg.cmd === 'hud-keep-shown') {
         if (msg.on !== 0 && msg.on !== 1) { reply(sock, { ev: 'hud-keep-shown-reply', ok: false, reason: 'on must be 0 or 1' }); return; }
         saveMapSettings(sock, 'hud-keep-shown-reply', { hud_keep_shown: msg.on }, 'the HUD map over pop-ups');
+        return;
+    }
+    if (msg.cmd === 'hud-side-cam') {
+        if (msg.on !== 0 && msg.on !== 1) { reply(sock, { ev: 'hud-side-cam-reply', ok: false, reason: 'on must be 0 or 1' }); return; }
+        saveMapSettings(sock, 'hud-side-cam-reply', { hud_side_cam: msg.on }, 'the HUD turn-signal blind-spot camera');
         return;
     }
     /* The cards on the cluster: any of the preset, the three switches and
