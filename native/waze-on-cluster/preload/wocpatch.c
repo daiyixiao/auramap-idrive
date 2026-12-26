@@ -4126,7 +4126,7 @@ static void send_cluster(const char *why) {
     memcpy(uuid, cluster_uuid, sizeof uuid);
     unlock(&uuid_lock);
     if (m < 0) return;
-    if (c == 1 || c == 2)
+    if (c >= 0)
         send_night_cmd(m, NULL, why);
     if (uuid[0])
         send_night_cmd(m, uuid, why);
