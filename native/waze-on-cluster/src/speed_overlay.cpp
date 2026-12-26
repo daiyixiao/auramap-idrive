@@ -2032,28 +2032,59 @@ static bool draw_lane_strip(std::vector<uint8_t> *mask, uint32_t w, uint32_t h,
         }
     };
 
-    /* The row follows the phone's own lane guidance rather than a diagram:
-     *   - a stem ~0.21 of the arrow's height (a hairline reads as a sketch);
-     *   - a solid wedge head ~0.47 h wide, ~0.32 h long, built from two wings
-     *     whose bases are joined so the head is one filled triangle;
-     *   - square ends everywhere;
-     *   - no lane dividers and no underline bar: full white marks the lane to
-     *     be in and grey marks the rest, which is the whole signal. The
-     *     dividers and the bar were the "CAD drawing" look. */
-    /* Vertically centred in the bar: when the arrows had to shrink to fit a
-     * narrow card, a bottom-aligned row would leave a dead band above it. */
+    /* BMW iDrive 7 OEM lane guidance geometry:
+     *   - sleek vertical stems (~0.175 h wide) with smooth circular-arc bends
+     *     (90 deg for L/R, 45 deg for slight l/r, 180 deg semicircle for U);
+     *   - crisp triangular arrowheads sized to match maneuver_icons.h;
+     *   - pure white (#FFFFFF) for non-recommended lanes so they remain fully
+     *     legible on the additive HUD, and BMW cyan (#38E8FF) for recommended
+     *     lanes -- no non-OEM underline bar. */
     const double cy_mid = (double)y_top + (double)strip_h * 0.5 - 0.5;
     const double cy_top = cy_mid - arr_h * 0.5;
     const double cy_bot = cy_mid + arr_h * 0.5;
-    const double stroke = std::max(1.5, arr_h * 0.105);      /* radius, so ~0.21 h wide */
-    const double head_len = std::max(3.2, arr_h * 0.33);
-    const double head_half = std::max(2.0, arr_h * 0.235);   /* head ~0.47 h wide */
-    const double reach = std::min(arr_h * 0.58, (double)cell_w * 0.42);
-    const double turn_y = cy_top + arr_h * 0.30;
+    const double stroke = std::max(1.35, arr_h * 0.088);     /* radius, ~0.176 h wide */
+    const double head_len = std::max(3.4, arr_h * 0.30);
+    const double head_half = std::max(2.4, arr_h * 0.235);   /* head ~0.47 h wide */
+    const double reach = std::min(arr_h * 0.56, (double)cell_w * 0.43);
+    const double turn_y = cy_top + arr_h * 0.27;
+    constexpr double kPi = 3.14159265358979323846;
 
-    /* A filled triangle, 2x2 supersampled. Drawing the head as two thick wings
-     * leaves a round blob where they meet -- the tip has to be a point, which
-     * only a filled shape gives. */
+    /* Exact analytical SDF for a circular arc of radius R centered at (acx, acy)
+     * spanning [a0, a1] (radians, standard screen atan2 with +y down). */
+    auto draw_arc = [&](double acx, double acy, double R, double a0, double a1,
+                        double rad, uint8_t lum) {
+        if (R < 0.5) return;
+        const int x_lo = std::max(0, (int)std::floor(acx - R - rad - 1.0));
+        const int x_hi = std::min((int)w - 1, (int)std::ceil(acx + R + rad + 1.0));
+        const int y_lo = std::max(0, (int)std::floor(acy - R - rad - 1.0));
+        const int y_hi = std::min((int)h - 1, (int)std::ceil(acy + R + rad + 1.0));
+        double span = a1 - a0;
+        while (span < 0.0) span += 2.0 * kPi;
+        const double ex0 = acx + R * std::cos(a0), ey0 = acy + R * std::sin(a0);
+        const double ex1 = acx + R * std::cos(a1), ey1 = acy + R * std::sin(a1);
+        for (int py = y_lo; py <= y_hi; py++) {
+            for (int px = x_lo; px <= x_hi; px++) {
+                const double dx = px + 0.5 - acx, dy = py + 0.5 - acy;
+                double ang = std::atan2(dy, dx) - a0;
+                while (ang < 0.0) ang += 2.0 * kPi;
+                while (ang >= 2.0 * kPi) ang -= 2.0 * kPi;
+                double dist;
+                if (ang <= span) {
+                    dist = std::fabs(std::hypot(dx, dy) - R) - rad;
+                } else {
+                    const double d0 = std::hypot(px + 0.5 - ex0, py + 0.5 - ey0);
+                    const double d1 = std::hypot(px + 0.5 - ex1, py + 0.5 - ey1);
+                    dist = std::min(d0, d1) - rad;
+                }
+                if (dist < 0.75) {
+                    const double cov = std::max(0.0, std::min(1.0, (0.75 - dist) / 1.5));
+                    blend_px(px, py, (uint8_t)(cov * lum));
+                }
+            }
+        }
+    };
+
+    /* A filled triangle, 2x2 supersampled. */
     auto fill_tri = [&](double ax, double ay, double bx, double by, double cx, double cy,
                         uint8_t lum) {
         const int x_lo = std::max(0, (int)std::floor(std::min({ax, bx, cx})));
@@ -2084,9 +2115,7 @@ static bool draw_lane_strip(std::vector<uint8_t> *mask, uint32_t w, uint32_t h,
     auto draw_head = [&](double tip_x, double tip_y, double ux, double uy, uint8_t lum) {
         const double px = -uy, py = ux;
         const double bx = tip_x - ux * head_len, by = tip_y - uy * head_len;
-        /* Swallow the last half stroke into the head so stem and head meet
-         * without a gap and without a step. */
-        fill_tri(tip_x + ux * stroke, tip_y + uy * stroke,
+        fill_tri(tip_x + ux * (stroke * 0.45), tip_y + uy * (stroke * 0.45),
                  bx + px * head_half, by + py * head_half,
                  bx - px * head_half, by - py * head_half, lum);
     };
@@ -2100,49 +2129,77 @@ static bool draw_lane_strip(std::vector<uint8_t> *mask, uint32_t w, uint32_t h,
                 continue;
             seen |= bit;
             if (c == 'S') {
-                draw_seg(cx, from_y, cx, cy_top, stroke, lum, false);
-                draw_head(cx, cy_top, 0.0, -1.0, lum);
+                const double tip_y = cy_top;
+                const double stem_end = tip_y + head_len * 0.72;
+                if (from_y > stem_end)
+                    draw_seg(cx, from_y, cx, stem_end, stroke, lum, false);
+                draw_head(cx, tip_y, 0.0, -1.0, lum);
             } else if (c == 'L' || c == 'R') {
                 const double sgn = c == 'L' ? -1.0 : 1.0;
+                const double bend_r = std::min(arr_h * 0.25, reach * 0.55);
+                const double bend_y = turn_y + bend_r;
+                if (from_y > bend_y)
+                    draw_seg(cx, from_y, cx, bend_y, stroke, lum, false);
+                const double acx = cx + sgn * bend_r;
+                if (c == 'R')
+                    draw_arc(acx, bend_y, bend_r, kPi, 1.5 * kPi, stroke, lum);
+                else
+                    draw_arc(acx, bend_y, bend_r, 1.5 * kPi, 2.0 * kPi, stroke, lum);
                 const double tx = cx + sgn * reach;
-                draw_seg(cx, from_y, cx, turn_y, stroke, lum, false);
-                draw_seg(cx, turn_y, tx, turn_y, stroke, lum, false);
+                const double arm_end = tx - sgn * (head_len * 0.65);
+                if ((c == 'R' && arm_end > acx) || (c == 'L' && arm_end < acx))
+                    draw_seg(acx, turn_y, arm_end, turn_y, stroke, lum, false);
                 draw_head(tx, turn_y, sgn, 0.0, lum);
             } else if (c == 'l' || c == 'r') {
                 const double sgn = c == 'l' ? -1.0 : 1.0;
-                const double tx = cx + sgn * reach * 0.78;
-                const double ty = cy_top + arr_h * 0.06;
-                const double dx = tx - cx, dy = ty - from_y;
-                const double len = std::hypot(dx, dy);
-                draw_seg(cx, from_y, tx, ty, stroke, lum, false);
-                if (len > 1e-3)
-                    draw_head(tx, ty, dx / len, dy / len, lum);
+                const double bend_r = std::min(arr_h * 0.28, reach * 0.65);
+                const double bend_y = cy_top + arr_h * 0.56;
+                if (from_y > bend_y)
+                    draw_seg(cx, from_y, cx, bend_y, stroke, lum, false);
+                const double acx = cx + sgn * bend_r;
+                /* 45 deg tangent arc from vertical upward into 45 deg diagonal. */
+                constexpr double kSin45 = 0.7071067811865476;
+                if (c == 'r')
+                    draw_arc(acx, bend_y, bend_r, kPi, 1.25 * kPi, stroke, lum);
+                else
+                    draw_arc(acx, bend_y, bend_r, 1.75 * kPi, 2.0 * kPi, stroke, lum);
+                const double ex = acx - sgn * bend_r * kSin45;
+                const double ey = bend_y - bend_r * kSin45;
+                const double diag_len = std::max(head_len * 0.9, arr_h * 0.34);
+                const double tx = ex + sgn * diag_len * kSin45;
+                const double ty = ey - diag_len * kSin45;
+                const double arm_x = tx - sgn * (head_len * 0.65) * kSin45;
+                const double arm_y = ty + (head_len * 0.65) * kSin45;
+                draw_seg(ex, ey, arm_x, arm_y, stroke, lum, false);
+                draw_head(tx, ty, sgn * kSin45, -kSin45, lum);
             } else if (c == 'U') {
-                const double ux = cx - reach * 0.72;
-                draw_seg(cx, from_y, cx, cy_top, stroke, lum, false);
-                draw_seg(cx, cy_top, ux, cy_top, stroke, lum, false);
-                draw_seg(ux, cy_top, ux, cy_top + arr_h * 0.45, stroke, lum, false);
-                draw_head(ux, cy_top + arr_h * 0.45, 0.0, 1.0, lum);
+                const double u_r = std::min(arr_h * 0.21, reach * 0.44);
+                const double u_cy = cy_top + u_r + stroke * 0.6;
+                const double rx_stem = cx + u_r * 0.65;
+                const double acx = rx_stem - u_r;
+                const double lx_stem = acx - u_r;
+                if (from_y > u_cy)
+                    draw_seg(rx_stem, from_y, rx_stem, u_cy, stroke, lum, false);
+                draw_arc(acx, u_cy, u_r, kPi, 2.0 * kPi, stroke, lum);
+                const double tip_y = u_cy + arr_h * 0.34;
+                const double end_y = tip_y - head_len * 0.65;
+                if (end_y > u_cy)
+                    draw_seg(lx_stem, u_cy, lx_stem, end_y, stroke, lum, false);
+                draw_head(lx_stem, tip_y, 0.0, 1.0, lum);
             }
         }
     };
 
     for (uint32_t i = 0; i < n; i++) {
         const double cx = (double)(x0 + i * cell_w) + (double)cell_w * 0.5;
-        /* A lane that both goes straight and forks leaves the fork point at mid
-         * height; a lane with a single branch grows from the bottom edge. */
-        const bool fork = !items[i].act.empty() && !items[i].pas.empty();
-        cur_tint = 2;  /* inactive lane: dimmed cool grey */
-        if (fork)
-            draw_branches(cx, items[i].pas, 118, cy_top + arr_h * 0.46);
-        else
-            draw_branches(cx, items[i].pas, 118, cy_bot);
+        /* Passive (non-recommended) lanes are drawn in full solid white (#FFFFFF)
+         * so they remain clearly visible on BMW's additive HUD; recommended lanes
+         * are drawn on top in bright BMW cyan (#38E8FF). */
+        cur_tint = 2;  /* non-recommended lane: crisp solid white */
+        draw_branches(cx, items[i].pas, 255, cy_bot);
         if (!items[i].act.empty()) {
-            cur_tint = 1;  /* recommended lane: bright cyan + underline bar */
+            cur_tint = 1;  /* recommended lane: bright BMW cyan */
             draw_branches(cx, items[i].act, 255, cy_bot);
-            const double bar_half = std::min((double)cell_w * 0.30, arr_h * 0.36);
-            const double bar_y = std::min((double)(y_top + strip_h - 1), cy_bot + 1.5);
-            draw_seg(cx - bar_half, bar_y, cx + bar_half, bar_y, std::max(1.0, stroke * 0.72), 255, true);
         }
     }
     return true;
@@ -3037,8 +3094,8 @@ static const CachedGuidanceContent &guidance_entry_cached(const GuidanceOverlayS
                         /* BMW Cyan #38E8FF in BT.601 YUV */
                         s.fg_y[i] = 181; s.fg_u[i] = 165; s.fg_v[i] = 44;
                     } else if (tc == 2) {
-                        /* Muted cool grey #9BA8B6 */
-                        s.fg_y[i] = 165; s.fg_u[i] = 136; s.fg_v[i] = 123;
+                        /* Non-recommended lane: crisp standard white #FFFFFF */
+                        s.fg_y[i] = 255; s.fg_u[i] = 128; s.fg_v[i] = 128;
                     } else if (tc == 3) {
                         /* Secondary street cool white #D4DEE8 */
                         s.fg_y[i] = 222; s.fg_u[i] = 133; s.fg_v[i] = 124;
@@ -3117,18 +3174,18 @@ bool guidance_overlay_draw_rgba(const GuidanceOverlaySpec &spec, std::vector<uin
             continue;
         const uint8_t tc = (use_lane_tint && i < tint.size()) ? tint[i] : 0;
         /* Color hierarchy (integer fixed-point):
-         * 1 = recommended lane BMW cyan (#38E8FF), 2 = inactive lane dim grey (#9BA8B6 @ 58%),
+         * 1 = recommended lane BMW cyan (#38E8FF), 2 = non-recommended lane standard white (#FFFFFF),
          * 3 = secondary street/unit cool white (#D4DEE8 @ 78%), 0 = primary crisp white. */
         uint32_t cr = 255u, cg = 255u, cb = 255u, am = base_am;
         if (tc == 1) {
             cr = 56u; cg = 232u; cb = 255u; am = (255u * dim_q + 50u) / 100u;
         } else if (tc == 2) {
-            cr = 155u; cg = 168u; cb = 182u; am = (148u * dim_q + 50u) / 100u;
+            cr = 255u; cg = 255u; cb = 255u; am = base_am;
         } else if (tc == 3) {
             cr = 212u; cg = 222u; cb = 232u; am = (200u * dim_q + 50u) / 100u;
         }
         const uint32_t sa = (f * am + 127u) / 255u;
-        const uint32_t ba_scale = ((tc == 2 ? 140u : 255u) * dim_q + 50u) / 100u;
+        const uint32_t ba_scale = (255u * dim_q + 50u) / 100u;
         const uint32_t ba = (ha * ba_scale + 127u) / 255u;
         const uint32_t ba_rem = (ba * (255u - sa) + 127u) / 255u;
         const uint32_t oa = sa + ba_rem;

@@ -11,6 +11,10 @@
         </layoutGroup>
         <layoutGroup id="200" name="List">
             <property id="3" value="1"/>
+            <component id="91" type="label" widget="LT_Label_1Graphic_Scalable">
+                <property id="2" value="1"/>
+                <property id="3" value="0"/>
+            </component>
             <component id="92" type="label" widget="LT_Label_Header_1Row">
                 <property id="2" value="1"/>
                 <property id="3" value="0"/>
@@ -51,13 +55,17 @@
                 <property id="2" value="1"/>
                 <property id="3" value="3"/>
             </component>
+            <component id="93" type="label" widget="LT_Label_Header_1Row">
+                <property id="2" value="1"/>
+                <property id="3" value="0"/>
+            </component>
             <component id="39" type="button" widget="LT_Button_1Row">
                 <property id="2" value="1"/>
                 <property id="3" value="3"/>
             </component>
             <component id="102" type="button" widget="LT_Button_1Row">
                 <property id="2" value="0"/>
-                <property id="3" value="0"/>
+                <property id="3" value="3"/>
             </component>
         </layoutGroup>
     </container>
@@ -164,7 +172,7 @@
                 <property id="3" value="0"/>
             </component>
             <component id="45" type="dropDownMenu" widget="LT_DropDownMenu_1Row_2Col3070">
-                <property id="2" value="1"/>
+                <property id="2" value="0"/>
                 <property id="3" value="3"/>
             </component>
             <component id="42" type="checkBox" widget="LT_CheckBox_1Row">
@@ -223,10 +231,6 @@
         </layoutGroup>
         <layoutGroup id="800" name="List">
             <property id="3" value="1"/>
-            <component id="93" type="label" widget="LT_Label_Header_1Row">
-                <property id="2" value="1"/>
-                <property id="3" value="0"/>
-            </component>
             <component id="50" type="label" widget="LT_Label_1Row">
                 <property id="2" value="1"/>
                 <property id="3" value="0"/>

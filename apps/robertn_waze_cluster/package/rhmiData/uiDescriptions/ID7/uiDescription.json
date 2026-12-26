@@ -23,6 +23,28 @@
             }
           ]
         },
+        "91": {
+          "type": "label",
+          "name": "wocBanner",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 0,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Graphic": {
+                "value": "robertn_waze_cluster_banner.png",
+                "type": "ResourceId"
+              }
+            }
+          ]
+        },
         "92": {
           "type": "label",
           "name": "wocHeadGeneral",
@@ -274,7 +296,7 @@
               "type": "UInt"
             },
             "Focusable": {
-              "value": 0,
+              "value": 3,
               "type": "UInt"
             }
           },
@@ -335,6 +357,28 @@
               "eParam_RowSelected": {
                 "value": true,
                 "type": "Bool"
+              }
+            }
+          ]
+        },
+        "93": {
+          "type": "label",
+          "name": "wocHeadHud",
+          "properties": {
+            "Visible": {
+              "value": 1,
+              "type": "UInt"
+            },
+            "Focusable": {
+              "value": 0,
+              "type": "UInt"
+            }
+          },
+          "rows": [
+            {
+              "Text": {
+                "value": "Diagnostics",
+                "type": "Text"
               }
             }
           ]
@@ -847,7 +891,7 @@
               "type": "UInt"
             },
             "Focusable": {
-              "value": 0,
+              "value": 3,
               "type": "UInt"
             }
           },
@@ -1194,28 +1238,6 @@
               "Text": {
                 "value": "SID_WOC_HUD",
                 "type": "StringId"
-              }
-            }
-          ]
-        },
-        "93": {
-          "type": "label",
-          "name": "wocHeadHud",
-          "properties": {
-            "Visible": {
-              "value": 1,
-              "type": "UInt"
-            },
-            "Focusable": {
-              "value": 0,
-              "type": "UInt"
-            }
-          },
-          "rows": [
-            {
-              "Text": {
-                "value": "HUD",
-                "type": "Text"
               }
             }
           ]
