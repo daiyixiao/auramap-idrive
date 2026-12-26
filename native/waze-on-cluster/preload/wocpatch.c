@@ -4078,17 +4078,14 @@ static int uuid_of(const void *d, char *out) {
     return 0;
 }
 
-/* Sends the phone the cluster's mode, from the thread. */
-static void send_cluster(const char *why) {
-    char uuid[UUID_LEN + 1];
-    int m = cluster_mode();
-    lock(&uuid_lock);
-    memcpy(uuid, cluster_uuid, sizeof uuid);
-    unlock(&uuid_lock);
-    if (m < 0 || !uuid[0]) return;
+/* Sends the phone a setNightMode command, optionally scoped to uuid (NULL = global). */
+static void send_night_cmd(int m, const char *uuid, const char *why) {
+    if (m < 0) return;
     char *impl = (char *)view_obj + vp.f[VF_IMPL];
-    void *boolean, *u = ((cfstr_fn)VA(VF_CSTR))(NULL, uuid, VIEW_UTF8);
-    if (!u || safe_copy(&boolean, (void *)(view_base + (m ? vp.f[VF_TRUE] : vp.f[VF_FALSE])), sizeof boolean) < 0 || !boolean) {
+    void *u = (uuid && uuid[0]) ? ((cfstr_fn)VA(VF_CSTR))(NULL, uuid, VIEW_UTF8) : NULL;
+    if (uuid && uuid[0] && !u) return;
+    void *boolean;
+    if (safe_copy(&boolean, (void *)(view_base + (m ? vp.f[VF_TRUE] : vp.f[VF_FALSE])), sizeof boolean) < 0 || !boolean) {
         if (u) ((cfrel_fn)VA(VF_RELEASE))(u);
         return;
     }
@@ -4098,7 +4095,7 @@ static void send_cluster(const char *why) {
     if (cmd && params) {
         ((cfset_fn)VA(VF_SET))(cmd, key[K_TYPE], key[K_SETNIGHT]);
         ((cfset_fn)VA(VF_SET))(params, key[K_NIGHT], boolean);
-        ((cfset_fn)VA(VF_SET))(params, key[K_UUID], u);
+        if (u) ((cfset_fn)VA(VF_SET))(params, key[K_UUID], u);
         ((cfset_fn)VA(VF_SET))(cmd, key[K_PARAMS], params);
         pthread_mutex_t *mx = (pthread_mutex_t *)(impl + vp.f[VF_MUTEX]);
         pthread_mutex_lock(mx);
@@ -4114,18 +4111,36 @@ static void send_cluster(const char *why) {
     }
     if (params) ((cfrel_fn)VA(VF_RELEASE))(params);
     if (cmd) ((cfrel_fn)VA(VF_RELEASE))(cmd);
-    ((cfrel_fn)VA(VF_RELEASE))(u);
-    if (sent) view_say("the cluster's map %s (%s): sent, %d", m ? "night" : "day", why, r);
+    if (u) ((cfrel_fn)VA(VF_RELEASE))(u);
+    if (sent) view_say("%s map %s (%s): sent, %d", (uuid && uuid[0]) ? "the cluster's" : "global CarPlay", m ? "night" : "day", why, r);
+}
+
+/* Sends the phone the cluster's mode, from the thread. When forced Day (1) or
+ * Dark (2), also sends a global setNightMode so Amap/Baidu/Waze obey the lock
+ * even when they ignore per-display UUID nightMode. */
+static void send_cluster(const char *why) {
+    char uuid[UUID_LEN + 1];
+    int c = __atomic_load_n(&view_colours, __ATOMIC_ACQUIRE);
+    int m = cluster_mode();
+    lock(&uuid_lock);
+    memcpy(uuid, cluster_uuid, sizeof uuid);
+    unlock(&uuid_lock);
+    if (m < 0) return;
+    if (c == 1 || c == 2)
+        send_night_cmd(m, NULL, why);
+    if (uuid[0])
+        send_night_cmd(m, uuid, why);
 }
 
 /* ICinemoCarPlay::SetNightMode, BMW's.
- * BMW's global setNightMode (no uuid) overwrites both CID and cluster on iOS;
- * wake view_thread for any active colour mode (Auto=0, Day=1, Night=2) so
- * send_cluster() immediately re-asserts the cluster's forced Day/Night mode. */
+ * When forced Dark (2) or Day (1), override BMW's headlight mode right at the
+ * source so iOS CarPlay (and Amap/Baidu) never flips back to follow headlights. */
 static int view_night(void *self, int mode) {
-    int r = ((night_fn)orig_of(*(void ***)self)[view_slot])(self, mode);
     if (mode == 0 || mode == 1) __atomic_store_n(&car_mode, mode, __ATOMIC_RELEASE);
-    if (__atomic_load_n(&view_colours, __ATOMIC_ACQUIRE) >= 0) { char c = 'n'; (void)!write(view_wake, &c, 1); }
+    int c = __atomic_load_n(&view_colours, __ATOMIC_ACQUIRE);
+    int eff = (c == 2) ? 1 : (c == 1) ? 0 : mode;
+    int r = ((night_fn)orig_of(*(void ***)self)[view_slot])(self, eff);
+    if (c >= 0) { char ch = 'n'; (void)!write(view_wake, &ch, 1); }
     return r;
 }
 
@@ -4219,8 +4234,13 @@ static void *view_info(void *a, void *b, void *c) {
     lock(&uuid_lock);
     memcpy(cluster_uuid, uuid, sizeof uuid);
     unlock(&uuid_lock);
+    int vc = __atomic_load_n(&view_colours, __ATOMIC_ACQUIRE);
     int m = cluster_mode();
-    if (m >= 0) ((cfsetint_fn)VA(VF_SETINT))(d[1], key[K_NIGHT], m);
+    if (m >= 0) {
+        if (vc == 1 || vc == 2)
+            ((cfsetint_fn)VA(VF_SETINT))(d[0], key[K_NIGHT], m);
+        ((cfsetint_fn)VA(VF_SETINT))(d[1], key[K_NIGHT], m);
+    }
     if (__atomic_load_n(&view_panels, __ATOMIC_ACQUIRE) && !__atomic_load_n(&panels_dropped, __ATOMIC_ACQUIRE)) {
         void *list = ((cfarray_fn)VA(VF_ARRAY))(NULL, 0, VA(VF_ARRAYCB));
         void *p0 = list ? panel_of(d[0], 0) : NULL, *p1 = p0 ? panel_of(d[1], 1) : NULL;
