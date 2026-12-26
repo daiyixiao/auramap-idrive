@@ -525,8 +525,15 @@ void MapFeed::make_layer()
      * below is what makes it square instead of squeezed. */
     hud_square_ = MapRect();
     if (cfg_.target == "hud" && fv.enabled && fv.hud_mini &&
-        hud_square_rect(fv, tw, th, q, &hud_square_))
+        hud_square_rect(fv, tw, th, q, &hud_square_)) {
         q = crk::QuadRect{hud_square_.x, hud_square_.y, hud_square_.w, hud_square_.h};
+    } else if (cfg_.target == "hud" && cfg_.hud_side_cam && cfg_.hud_cards_only) {
+        const MapRect sr = cfg_.fullview.profile().hud_square;
+        if (sr.w && sr.h && sr.fits(tw, th)) {
+            hud_square_ = sr;
+            q = crk::QuadRect{sr.x, sr.y, sr.w, sr.h};
+        }
+    }
     if (hud_square_.set() && !cfg_.scale_down)
         log_warn("render: the HUD's square of map needs hud_scale_down = 1; without it the "
                  "picture is not cropped to the square");

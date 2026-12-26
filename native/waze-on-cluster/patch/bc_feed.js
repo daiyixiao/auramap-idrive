@@ -1823,10 +1823,9 @@ function createCam34Controller(initialProxy, initialCamProxy) {
     function isIdle(st) {
         if (!st || typeof st !== 'object') return false;
         var a = normVal(st.application);
-        var m = normVal(st.mode);
-        if (a === 'DR_STANDBY' || a === 50 || a === '50') return true;
-        if ((a === 'OFF' || a === 0 || a === '0') &&
-            (m === 'MODE_MOSAIK' || m === 50 || m === 'AUTOMATIC_CAMERA' || m === 0 || m === 'BIRDSEYE_VIEW' || m === 3))
+        if (a === 'DR_STANDBY' || a === 50 || a === '50' ||
+            a === 'OFF' || a === 0 || a === '0' ||
+            a === 'STANDBY' || a === 'NONE')
             return true;
         return false;
     }
@@ -1955,8 +1954,21 @@ function createCam34Controller(initialProxy, initialCamProxy) {
             detachCookie(prevCookie, sendStandby ? 'stop' : 'yield');
         }
     }
+    function hudSideCamEnabled() {
+        try {
+            var txt = fs.readFileSync('/var/opt/waze-on-cluster/map.state.conf', 'utf8');
+            var m = /^\s*hud_side_cam\s*=\s*(\d+)/m.exec(txt);
+            if (m) return m[1] !== '0';
+        } catch (e) {}
+        return true;
+    }
     function onTurn(sig) {
         if (sig !== 1 && sig !== 2) {
+            desiredView = 0;
+            if (owned || sock || cookie !== null) stop(true);
+            return;
+        }
+        if (!hudSideCamEnabled()) {
             desiredView = 0;
             if (owned || sock || cookie !== null) stop(true);
             return;

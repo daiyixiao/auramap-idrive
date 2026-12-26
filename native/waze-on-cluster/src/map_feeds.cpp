@@ -62,9 +62,11 @@ MapFeeds::MapFeeds(const FeedConfig &base, bool cluster, bool hud, unsigned hud_
 
 void MapFeeds::follow()
 {
-    const bool want_hud_cards_only = !hud_on_ && cluster_on_ && base_.fullview.enabled() &&
-                                     ((base_.fullview.profile().trip_pod.enabled && base_.fullview.profile().trip_pod.hud) ||
-                                      (base_.fullview.profile().guidance_pod.enabled && base_.fullview.profile().guidance_pod.hud));
+    const bool want_hud_cards_only = !hud_on_ &&
+                                     (base_.hud_side_cam ||
+                                      (cluster_on_ && base_.fullview.enabled() &&
+                                       ((base_.fullview.profile().trip_pod.enabled && base_.fullview.profile().trip_pod.hud) ||
+                                        (base_.fullview.profile().guidance_pod.enabled && base_.fullview.profile().guidance_pod.hud))));
     const bool want_hud = hud_on_ || want_hud_cards_only;
     if (hud_ && (!want_hud || hud_->hud_cards_only() != want_hud_cards_only)) {
         /* its connection closes: the renderer drops its layer and lets the
@@ -273,6 +275,7 @@ void MapFeeds::set_hud_side_cam(bool on)
     base_.hud_side_cam = on;
     if (hud_)
         hud_->set_hud_side_cam(on);
+    follow();
 }
 
 void MapFeeds::set_guide_hold(bool hold)

@@ -27,10 +27,9 @@ function normVal(x) {
 function isIdle(st) {
     if (!st || typeof st !== 'object') return false;
     const a = normVal(st.application);
-    const m = normVal(st.mode);
-    if (a === 'DR_STANDBY' || a === 50 || a === '50') return true;
-    if ((a === 'OFF' || a === 0 || a === '0') &&
-        (m === 'MODE_MOSAIK' || m === 50 || m === 'AUTOMATIC_CAMERA' || m === 0 || m === 'BIRDSEYE_VIEW' || m === 3)) {
+    if (a === 'DR_STANDBY' || a === 50 || a === '50' ||
+        a === 'OFF' || a === 0 || a === '0' ||
+        a === 'STANDBY' || a === 'NONE') {
         return true;
     }
     return false;

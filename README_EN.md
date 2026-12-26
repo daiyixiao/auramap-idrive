@@ -59,11 +59,11 @@ Deeply customized and performance-engineered on top of [`robertnisipeanu/idrive-
 
 ## 📦 Download & Installation
 
-Download the latest **`v2.1.6`** packages from **[GitHub Releases](https://github.com/daiyixiao/auramap-idrive/releases/tag/v2.1.6)** and install via `mgu-deploy` or the in-car App Store:
+Download the latest **`v2.1.7`** packages from **[GitHub Releases](https://github.com/daiyixiao/auramap-idrive/releases/tag/v2.1.7)** and install via `mgu-deploy` or the in-car App Store:
 
-- `cluster-render@2.1.6.tgz`: GPU compositor & `1632×608` dictionary-compressed renderer (with ID7 inner-arc mask and unclocked high-FPS HUD layer)
-- `waze-on-cluster@2.1.6.tgz`: Video decoder, built-in AVB 30 fps VPP blind-spot camera, BSM warning overlay, OEM turn/lane/trip/transparent-TPMS service
-- `robertn_waze_cluster@2.1.6.tgz`: Streamlined iDrive 7 RHMI control app (with new icon & full-width banner)
+- `cluster-render@2.1.7.tgz`: GPU compositor & `1632×608` dictionary-compressed renderer (with ID7 inner-arc mask and unclocked high-FPS HUD layer)
+- `waze-on-cluster@2.1.7.tgz`: Video decoder, built-in AVB 30 fps VPP blind-spot camera, BSM warning overlay, OEM turn/lane/trip/transparent-TPMS service
+- `robertn_waze_cluster@2.1.7.tgz`: Streamlined iDrive 7 RHMI control app (with new icon & full-width banner)
 
 ---
 
