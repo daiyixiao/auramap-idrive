@@ -10,7 +10,7 @@
 
 > **简约 · 安全 · 实用 · 性能优先 · 零外部依赖**
 
-本项目基于上游 [`robertnisipeanu/idrive-apps`](https://github.com/robertnisipeanu/idrive-apps) 深度定制与性能升级，专为 **BMW iDrive 7（HU_MGU）** 打造。支持将 CarPlay（高德 / 百度 / 苹果地图 / Waze）与 Android Auto 导航画面、原厂风格车道级指引、**30 fps HUD 转向盲区实时画面与盲区监测警示（BSM）** 无缝融合到全液晶仪表与 HUD 抬头显示中。
+本项目基于上游 [`robertnisipeanu/idrive-apps`](https://github.com/robertnisipeanu/idrive-apps) 深度定制与性能升级，专为 **BMW iDrive 7（HU_MGU）** 打造。**全面适配 CarPlay 与 Android Auto 下的全部主流导航地图**（高德、百度、腾讯、苹果地图、Google Maps、Waze 等），将导航画面、原厂风格车道级指引、**30 fps HUD 转向盲区实时画面与盲区监测警示（BSM）** 无缝融合到全液晶仪表与 HUD 抬头显示中。
 
 ---
 

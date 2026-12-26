@@ -10,7 +10,7 @@
 
 > **Minimal · Safe · Practical · Performance-First · Zero External Dependencies**
 
-Deeply customized and performance-engineered on top of [`robertnisipeanu/idrive-apps`](https://github.com/robertnisipeanu/idrive-apps) for **BMW iDrive 7 (HU_MGU)**. Baomi Cluster brings CarPlay (Amap, Baidu Maps, Apple Maps, Waze) and Android Auto navigation, OEM-styled lane guidance, and **30 fps HUD blind-spot live camera with BSM warning borders** natively into the BMW Live Cockpit Professional cluster and Head-Up Display.
+Deeply customized and performance-engineered on top of [`robertnisipeanu/idrive-apps`](https://github.com/robertnisipeanu/idrive-apps) for **BMW iDrive 7 (HU_MGU)**. **Fully compatible with all CarPlay and Android Auto navigation maps** (Amap, Baidu Maps, Tencent Maps, Apple Maps, Google Maps, Waze, and more), Baomi Cluster brings live maps, OEM-styled lane guidance, and **30 fps HUD blind-spot live camera with BSM warning borders** natively into the BMW Live Cockpit Professional cluster and Head-Up Display.
 
 ---
 
