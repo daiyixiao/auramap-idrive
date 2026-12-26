@@ -4118,11 +4118,14 @@ static void send_cluster(const char *why) {
     if (sent) view_say("the cluster's map %s (%s): sent, %d", m ? "night" : "day", why, r);
 }
 
-/* ICinemoCarPlay::SetNightMode, BMW's. */
+/* ICinemoCarPlay::SetNightMode, BMW's.
+ * BMW's global setNightMode (no uuid) overwrites both CID and cluster on iOS;
+ * wake view_thread for any active colour mode (Auto=0, Day=1, Night=2) so
+ * send_cluster() immediately re-asserts the cluster's forced Day/Night mode. */
 static int view_night(void *self, int mode) {
     int r = ((night_fn)orig_of(*(void ***)self)[view_slot])(self, mode);
     if (mode == 0 || mode == 1) __atomic_store_n(&car_mode, mode, __ATOMIC_RELEASE);
-    if (__atomic_load_n(&view_colours, __ATOMIC_ACQUIRE) == 0) { char c = 'n'; (void)!write(view_wake, &c, 1); }
+    if (__atomic_load_n(&view_colours, __ATOMIC_ACQUIRE) >= 0) { char c = 'n'; (void)!write(view_wake, &c, 1); }
     return r;
 }
 
